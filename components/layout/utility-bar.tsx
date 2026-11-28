@@ -1,3 +1,4 @@
+import { accountsEnabled } from "@/lib/site-accounts/config";
 import Link from "next/link";
 import { DEFAULT_SHOP, type ShopSettings } from "@/lib/site-shop/settings";
 
@@ -8,6 +9,7 @@ export function UtilityBar({ shop = DEFAULT_SHOP }: { shop?: ShopSettings }) {
         <p className="shrink-0 font-medium">{shop.openingHours}</p>
         <p className="hidden font-medium xl:block">{shop.deliveryNotice}</p>
         <nav aria-label="Liens utiles" className="flex items-center gap-1 sm:gap-3">
+          {accountsEnabled() && <Link href="/compte" className="inline-flex min-h-11 items-center px-1 hover:underline">Mon compte</Link>}
           <Link href="/faq" className="hidden min-h-11 items-center px-1 hover:underline sm:inline-flex">FAQ</Link>
           <Link href="/contact" className="inline-flex min-h-11 items-center px-1 hover:underline">Nous contacter</Link>
           <Link href="/recherche" className="hidden min-h-11 items-center px-1 hover:underline sm:inline-flex">Catalogue</Link>

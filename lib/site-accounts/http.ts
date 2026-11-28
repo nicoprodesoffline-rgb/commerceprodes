@@ -1,0 +1,139 @@
+import type { Pool } from "pg";
+import { setTimeout as delay } from "node:timers/promises";
+import { accountsEnabled, accountConfig, registration, validEmail, type Env } from "./config";
+import { createAccountAuth, type AccountAuth } from "./auth";
+import { accountMail, tokenHash } from "./mail";
+import { checkTurnstile } from "./turnstile";
+import { accountLimit } from "../site-ratelimit/accounts";
+import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
+const GENERIC = "Si cette adresse permet ce geste, un message de compte est préparé. Consultez votre messagerie.";
+const BAD_LOGIN = "Connexion refusée. Vérifiez vos informations ou retrouvez votre accès.";
+const TEMPORARY = "Service momentanément indisponible, réessayez dans un instant.";
+const POSTS = new Set(["register", "login", "logout", "request-reset", "resend-confirm", "confirm", "reset", "two-factor/enable", "two-factor/disable", "two-factor/verify-totp", "two-factor/verify-backup-code", "two-factor/generate-backup-codes"]);
+const PADDED = new Set(["register", "login", "request-reset", "resend-confirm"]);
+const response = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { "cache-control": "no-store", "pragma": "no-cache" } });
+const refusal = (message: string, status: number): Response => response({ message }, status);
+function cookies(source: Response, target: Response): Response {
+  for (const value of source.headers.getSetCookie()) target.headers.append("set-cookie", value);
+  return target;
+}
+async function readBody(req: Request): Promise<Record<string, unknown>> {
+  if (Number(req.headers.get("content-length")) > 16384) throw new Error("BODY_TOO_LARGE");
+  const reader = req.body?.getReader();
+  if (!reader) throw new Error("BODY_INVALID");
+  let bytes = 0; const chunks: Uint8Array[] = [];
+  try {
+    for (;;) { const { done, value } = await reader.read(); if (done) break; bytes += value.length; if (bytes > 16384) { await reader.cancel(); throw new Error("BODY_TOO_LARGE"); } chunks.push(value); }
+  } finally { reader.releaseLock(); }
+  const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("BODY_INVALID");
+  return body;
+}
+export function createAccountService(pool: Pool, env: Env, challenge: typeof checkTurnstile = checkTurnstile) {
+  let auth: AccountAuth | undefined;
+  const getAuth = () => (auth ??= createAccountAuth(pool, env));
+  async function invoke(path: string, req: Request, body?: Record<string, unknown>): Promise<Response> {
+    const headers = new Headers({ origin: accountConfig(env).origin, "content-type": "application/json" });
+    const cookie = req.headers.get("cookie"); if (cookie) headers.set("cookie", cookie);
+    return getAuth().handler(new Request(`${accountConfig(env).origin}/api/compte/interne/${path}`, { method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) }));
+  }
+  /** Source unique des accès authentifiés, sans cache cookie ; échéances absolue et d'inactivité. */
+  async function session(req: Request) {
+    const result = await invoke("get-session", req);
+    const data = await result.json();
+    if (!result.ok || !data?.session || !data?.user?.emailVerified) return { result, data: null };
+    const touched = await pool.query('UPDATE site_account_session SET "lastSeenAt"=now() WHERE id=$1 AND "expiresAt">now() AND "createdAt">now()-interval \'7 days\' AND "lastSeenAt">now()-interval \'1 day\' RETURNING id', [data.session.id]);
+    if (!touched.rowCount) { await pool.query('DELETE FROM site_account_session WHERE id=$1', [data.session.id]); return { result, data: null }; }
+    return { result, data };
+  }
+  async function consume(req: Request, action: "confirm" | "reset", body: Record<string, unknown>) {
+    if (typeof body.token !== "string" || body.token.length > 256 || body.token.length < 20) return refusal("Lien invalide ou périmé. Demandez un nouveau lien.", 400);
+    if (action === "reset" && (typeof body.newPassword !== "string" || body.newPassword.length < 15 || body.newPassword.length > 128)) return refusal("Choisissez un mot de passe de 15 à 128 caractères.", 400);
+    if (action === "reset") {
+      // BetterAuth consomme sa preuve et révoque les sessions dans SA transaction.
+      // Ne jamais garder une connexion/verrou externe en attendant une seconde connexion du même pool.
+      const link = await pool.query("SELECT user_id FROM site_account_link WHERE token_hash=$1 AND purpose='reset' AND expires_at>now()", [tokenHash(body.token)]);
+      if (!link.rowCount) return refusal("Lien invalide ou périmé. Demandez un nouveau lien.", 400);
+      const result = await invoke("reset-password", req, { token: body.token, newPassword: body.newPassword });
+      if (!result.ok) return refusal("Lien invalide ou périmé. Demandez un nouveau lien.", 400);
+      await pool.query("DELETE FROM site_account_link WHERE token_hash=$1", [tokenHash(body.token)]);
+      return cookies(result, response({ status: true }));
+    }
+    const used = await pool.query(`WITH used AS (
+      DELETE FROM site_account_link WHERE token_hash=$1 AND purpose='confirm' AND expires_at>now() RETURNING user_id
+    ) UPDATE site_account_user SET "emailVerified"=true,"updatedAt"=now() FROM used WHERE id=used.user_id RETURNING id`, [tokenHash(body.token)]);
+    return used.rowCount ? response({ status: true }) : refusal("Lien invalide ou périmé. Demandez un nouveau lien.", 400);
+  }
+
+  async function execute(req: Request, action: string): Promise<Response> {
+    const config = accountConfig(env);
+    const mode = ackMailMode(env); // SMTP et modes inconnus : refus explicite avant toute opération.
+    if (mode === "fichier") privateAckDirectory(env.SITE_ACK_MAIL_DIR);
+    if (req.method === "GET") {
+      const state = await session(req);
+      const u = state.data?.user;
+      return cookies(state.result, response({ user: u ? { name: u.name, email: u.email, phone: u.phone, customerType: u.customerType, twoFactorEnabled: !!u.twoFactorEnabled } : null }));
+    }
+    if ((req.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() !== "application/json") return refusal("Format JSON requis.", 415);
+    const site = req.headers.get("sec-fetch-site");
+    if (req.headers.get("origin") !== config.origin || (site && site !== "same-origin" && site !== "none")) return refusal("Origine refusée.", 403);
+    const early = action === "logout" ? null : accountLimit(req.headers, "all", "", env);
+    if (early) return early;
+    let body: Record<string, unknown>;
+    try { body = await readBody(req); } catch (e) { return refusal("Formulaire invalide.", (e as Error).message === "BODY_TOO_LARGE" ? 413 : 400); }
+    const email = validEmail(body.email) ? body.email.toLowerCase() : "";
+    // Pas de seau dépendant de l'existence du compte : toute saisie valide compte également.
+    const identity = email || (typeof body.token === "string" ? tokenHash(body.token) : req.headers.get("cookie") || "");
+    const limited = action === "logout" ? null : accountLimit(req.headers, action, identity, env);
+    if (limited) return limited;
+    if (["register", "request-reset", "resend-confirm"].includes(action)) {
+      if (body.website) return response({ message: GENERIC }, 202);
+      if (!email) return refusal("Saisissez une adresse e-mail valide.", 400);
+      if (action !== "resend-confirm" && !await challenge(env, typeof body.turnstileToken === "string" ? body.turnstileToken : "", action === "register" ? "signup" : "reset")) return refusal(TEMPORARY, 503);
+    }
+    if (action === "confirm" || action === "reset") return consume(req, action, body);
+    if (action === "register") {
+      const user = registration(body); if (!user) return refusal("Complétez le nom, l’e-mail, le téléphone, votre catégorie et un mot de passe de 15 à 128 caractères.", 400);
+      const result = await invoke("sign-up/email", req, user);
+      if (!result.ok) return refusal(TEMPORARY, 503);
+      return response({ message: GENERIC }, 202);
+    }
+    if (action === "request-reset" || action === "resend-confirm") {
+      // En-têtes de session volontairement absents pour ne pas changer la réponse selon l'identité connectée.
+      const anon = new Request(req.url);
+      const result = await invoke(action === "request-reset" ? "request-password-reset" : "send-verification-email", anon, { email });
+      if (!result.ok) console.error("[site-accounts] ACCOUNT_MAIL_PREPARATION_FAILED");
+      return response({ message: GENERIC }, 202);
+    }
+    if (action === "login") {
+      const result = await invoke("sign-in/email", req, { email, password: typeof body.password === "string" ? body.password : "" });
+      if (!result.ok) return refusal(BAD_LOGIN, 401);
+      const data = await result.json();
+      if (data.user?.id && !data.twoFactorRedirect) await pool.query('UPDATE site_account_user SET "lastLoginAt"=now() WHERE id=$1', [data.user.id]);
+      return cookies(result, response({ status: true, twoFactorRedirect: !!data.twoFactorRedirect }));
+    }
+    if (action === "logout") { const result = await invoke("sign-out", req, {}); return cookies(result, response({ status: true })); }
+    const state = await session(req);
+    if (["two-factor/enable", "two-factor/disable", "two-factor/generate-backup-codes"].includes(action) && !state.data) return refusal(BAD_LOGIN, 401);
+    const mapped: Record<string, unknown> = action === "two-factor/enable" ? { password: body.password, method: "totp" } : action === "two-factor/disable" || action === "two-factor/generate-backup-codes" ? { password: body.password } : { code: body.code, trustDevice: false };
+    const result = await invoke(action, req, mapped);
+    if (!result.ok) return refusal("Code ou mot de passe refusé. Réessayez ou utilisez un code de secours.", 401);
+    const data = await result.json();
+    if (data.user?.id) await pool.query('UPDATE site_account_user SET "lastLoginAt"=now() WHERE id=$1', [data.user.id]);
+    if (state.data && (action === "two-factor/disable" || action === "two-factor/generate-backup-codes" || (action === "two-factor/verify-totp" && !state.data.user.twoFactorEnabled))) await accountMail(pool, env, state.data.user, "two_factor_changed");
+    return cookies(result, response({ status: true, ...(data.totpURI ? { totpURI: data.totpURI } : {}), ...(data.backupCodes ? { backupCodes: data.backupCodes } : {}) }));
+  }
+  return {
+    session,
+    async handle(req: Request): Promise<Response> {
+      if (!accountsEnabled(env)) return refusal("Introuvable.", 404);
+      const url = new URL(req.url);
+      const action = url.pathname.replace(/^\/api\/compte\//, "");
+      if (url.search || !((req.method === "GET" && action === "session") || (req.method === "POST" && POSTS.has(action)))) return refusal("Introuvable.", 404);
+      const start = Date.now();
+      try { return await execute(req, action); }
+      catch { console.error("[site-accounts] ACCOUNT_OPERATION_FAILED"); return refusal(TEMPORARY, 503); }
+      finally { if (PADDED.has(action)) await delay(Math.max(0, 750 - (Date.now() - start))); }
+    },
+  };
+}

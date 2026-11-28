@@ -1,0 +1,51 @@
+// Recette navigateur de comptes, sans téléchargement : PLAYWRIGHT_DIR et CHROMIUM déjà installés.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import path from 'node:path';
+import pg from 'pg';
+import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { migrate } from '../../scripts/db/migrate.mjs';
+const ROOT=path.resolve(import.meta.dirname,'../..');
+const require=createRequire(path.join(process.env.PLAYWRIGHT_DIR,'package.json'));
+const {chromium}=require('playwright');
+const baseUrl=process.env.SITE_TEST_DATABASE_URL || 'postgres://prodes_site:local-dev-only@localhost:54318/prodes_site_accounts_test';
+assert.match(new URL(baseUrl).pathname,/^\/prodes_site_[a-z0-9_]*_test$/);
+const name=`prodes_site_accounts_ui_${process.pid}_${randomUUID().replaceAll('-', '').slice(0,12)}_test`;
+const testUrl=new URL(baseUrl);testUrl.pathname=`/${name}`;
+const URL_DB=testUrl.href;const adminUrl=new URL(URL_DB);adminUrl.pathname='/postgres';adminUrl.username='postgres';adminUrl.password='';
+test('comptes navigateur : mobile, clavier, inscription, confirmation, connexion et déconnexion',async()=>{
+ const admin=new pg.Client({connectionString:adminUrl.href});await admin.connect();await admin.query(`CREATE DATABASE "${name}" OWNER prodes_site`);
+ let pool,browser,server,shots;
+ const base='http://127.0.0.1:3382';
+ const logs=[];
+ try {
+  shots=await mkdtemp(path.join(tmpdir(),'accounts-ui-'));
+  pool=new pg.Pool({connectionString:URL_DB});await migrate(URL_DB,()=>{});
+  server=spawn(process.execPath,[path.join(ROOT,'node_modules/next/dist/bin/next'),'start','-H','127.0.0.1','-p','3382'],{cwd:ROOT,env:{PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:'1',SITE_ACCOUNTS_ENABLED:'1',SITE_ACCOUNTS_SECRET:'factice-navigateur-pour-tests-0123456789',SITE_PUBLIC_ORIGIN:base,SITE_DATABASE_URL:URL_DB,SITE_CATALOG_SOURCE:'fixture',SITE_CATALOG_FIXTURE:'F_SELL_WINDOWS/snapshot_s7.json',SITE_NOW_UTC:'2026-10-20T09:00:00Z'},stdio:['ignore','pipe','pipe']});server.stdout.on('data',d=>logs.push(String(d)));server.stderr.on('data',d=>logs.push(String(d)));
+  let ready=false;for(let i=0;i<200;i++){if(server.exitCode!==null)throw Error(logs.join(''));try{await fetch(base+'/compte');ready=true;break;}catch{await delay(100);}}assert.ok(ready);
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM,headless:true});
+  const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(base+'/compte/inscription');await page.keyboard.press('Tab');assert.notEqual(await page.evaluate(()=>document.activeElement.tagName),'BODY');
+  await page.getByLabel('Nom',{exact:true}).fill('Camille Exemple');await page.getByLabel('E-mail',{exact:true}).fill('camille-ui@example.invalid');await page.getByLabel('Mot de passe',{exact:true}).fill('Phrase fictive de navigateur 123456!');await page.getByLabel('Téléphone',{exact:true}).fill('0100000000');await page.getByLabel('Vous êtes').selectOption('collectivite');
+  await page.screenshot({path:path.join(shots,'account-mobile.png'),fullPage:true});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.getByRole('button',{name:'Créer mon compte'}).click();await page.getByRole('status').waitFor();
+  const text=(await pool.query("SELECT body FROM site_account_mail WHERE kind='confirm'")).rows[0].body;
+  const token=/#token=([^\s]+)/.exec(text)[1];
+  await page.goto(base+'/compte/confirmation#token='+token);await page.getByRole('button',{name:'Confirmer mon adresse',exact:true}).waitFor();assert.equal(new URL(page.url()).hash,'');
+  await page.getByRole('button',{name:'Confirmer mon adresse',exact:true}).click();await page.getByText('Votre adresse est confirmée.',{exact:false}).waitFor();
+  await page.goto(base+'/compte/connexion');await page.getByLabel('E-mail',{exact:true}).fill('camille-ui@example.invalid');await page.getByLabel('Mot de passe',{exact:true}).fill('Phrase fictive de navigateur 123456!');await page.getByRole('button',{name:'Se connecter',exact:true}).click();await page.getByTestId('account-profile').waitFor();
+  const sessionCookie=(await page.context().cookies()).find(c=>c.name.includes('prodes-account.session_token'));assert.ok(sessionCookie?.httpOnly);
+  const storage=await page.evaluate(()=>JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]));assert.ok(!storage.includes(sessionCookie.value));assert.ok(!storage.includes('camille-ui@example.invalid'));assert.ok(!storage.includes('Phrase fictive de navigateur'));
+  assert.ok(!(await page.evaluate(()=>document.cookie)).includes('prodes-account.session_token'));
+  await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:path.join(shots,'account-desktop.png'),fullPage:true});
+  await page.getByRole('button',{name:'Se déconnecter'}).click();await page.getByRole('button',{name:'Se connecter',exact:true}).waitFor();assert.deepEqual(errors,[]);
+ } finally {
+  await browser?.close();if(server?.exitCode===null){const done=new Promise(r=>server.once('exit',r));server.kill('SIGTERM');await done;}await pool?.end();await admin.query(`DROP DATABASE "${name}"`);await admin.end();if(shots)await rm(shots,{recursive:true});
+ }
+});

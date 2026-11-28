@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext", "lib": ["ES2022", "dom"], "types": ["node"], "strict": true, "noUncheckedIndexedAccess": true, "esModuleInterop": true, "skipLibCheck": true, "rootDir": ".", "outDir": ".accounts-build", "sourceMap": false },
+  "include": ["lib/site-accounts/**/*.ts", "lib/site-ratelimit/accounts.ts"]
+}

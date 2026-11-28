@@ -1,0 +1,76 @@
+# Comptes du site — cercle C, PR 2
+
+Livraison locale préparée le 28 novembre 2026, depuis `3bf2db9b`. Aucune activation publique, aucun commit, aucun envoi réel. Ce fichier porte le fonctionnement et le constat de recette de cette PR.
+
+## Fichiers et dépendance
+
+- `db/migrations/028_site_accounts.sql` : cinq tables BetterAuth préfixées `site_account_*`, liens et messages de compte distincts de B-3. Aucune ancienne migration modifiée. Revue humaine requise avant application hors recette.
+- `lib/site-accounts/{config,auth,http,mail,service,turnstile}.ts` : configuration fermée par défaut, BetterAuth, façade HTTP, messages et défi serveur.
+- `lib/site-ratelimit/accounts.ts` : groupes propres aux comptes, fenêtre par adresse et identité protégée par HMAC avec sel de processus. Réutilise le limiteur existant.
+- `app/api/compte/[...action]/route.ts`, `app/compte/page.tsx`, `app/compte/[...page]/page.tsx`, `components/account/` : routes, formulaires, TOTP et secours.
+- `components/layout/utility-bar.tsx`, `proxy.ts`, `next.config.ts` : lien conditionnel, fermeture avant routage, CSP du défi, BetterAuth externe au bundle serveur.
+- `.env.example`, `package.json`, `package-lock.json`, `tsconfig.accounts.json`, `tests/accounts.test.mjs`, `tests/accounts/` : réglages documentés et recette reproductible.
+
+Seul paquet ajouté : **`better-auth` exactement `1.7.25`**, publié **2026-11-14T17:49:48.199Z**. Source consultée : `npm view better-auth time --json`, entrée `1.7.25`. Le plugin TOTP est inclus dans cette version. `pg@8.23.1` était déjà figé dans le dépôt. Aucun paquet Turnstile ajouté ; ses scripts ne sont pas des dépendances npm versionnables.
+
+## Réglages à poser par l'Owner
+
+Quatre nouvelles variables, toutes vides dans `.env.example` :
+
+| Variable | Rôle |
+|---|---|
+| `SITE_ACCOUNTS_ENABLED` | Seule la valeur exacte `1` ouvre les routes et affiche le lien. |
+| `SITE_ACCOUNTS_SECRET` | Secret aléatoire serveur d'au moins 32 caractères ; protège cookies et secrets TOTP. |
+| `SITE_TURNSTILE_SITE_KEY` | Clé publique du défi. |
+| `SITE_TURNSTILE_SECRET_KEY` | Clé secrète du contrôle serveur. |
+
+Réutilisés : `SITE_DATABASE_URL`, `SITE_PUBLIC_ORIGIN`, `SITE_ACK_MAIL_MODE`, `SITE_ACK_MAIL_DIR`, `SITE_TRUSTED_PROXY_HOPS`, `SITE_CLIENT_ADDRESS_HEADER`. L'origine publique est obligatoire, HTTPS hors boucle locale ; elle sert aussi d'autorité CSRF et d'hôte attendu du défi. Les deux clés Turnstile absentes éteignent le défi ; une seule clé posée ferme les envois concernés. Succès, hôte et action `signup`/`reset` sont vérifiés par appel serveur au service officiel, avec délai maximal de 5 secondes. Refus ou panne : 503 et invitation à réessayer.
+
+Avant tout essai d'ouverture, l'Owner doit relire/appliquer 028 sur le serveur autorisé, poser le secret et l'origine, régler les clés du défi si souhaité, puis choisir le mode de messages. Garder l'interrupteur éteint au public jusqu'à la validation des dépendances B et de l'effacement complet des PR suivantes, conformément au cadrage C. Aucun réglage réel n'a été lu ou posé ici.
+
+## Parcours et garanties vérifiables
+
+Le compte exige nom, e-mail, mot de passe de 15 à 128 caractères, téléphone et catégorie. BetterAuth fournit son hachage scrypt natif, sans substitution. Aucun accès avant confirmation. Les seules routes exposées sont les gestes explicitement listés dans la façade ; les endpoints internes de BetterAuth, changement d'e-mail compris, ne sont pas accessibles.
+
+Les liens durent 15 minutes depuis la fabrication du message. Ils sont transportés dans le fragment, effacé par le navigateur ; un bouton POST explicite consomme la preuve, jamais le GET de l'e-mail. La confirmation utilise un DELETE/UPDATE SQL atomique ; le JWT réutilisable de BetterAuth n'est pas exposé. La récupération utilise la consommation transactionnelle native de BetterAuth, une empreinte de lien et l'invalidation de la preuve antérieure. Un reset concurrent ne réserve pas un client du pool en attendant un autre client du même pool. Le reset révoque toutes les sessions et les défis TOTP en attente. Les tables de preuve ne contiennent que les empreintes ; le message gardé contient nécessairement le lien utilisable et doit rester dans le stockage privé autorisé.
+
+Les cookies sont HttpOnly, SameSite=Lax, sans domaine élargi, Secure hors HTTP local. Aucun jeton de session n'est renvoyé dans le JSON de la façade ni écrit par les composants de compte dans le stockage du navigateur. La lecture de session retourne à la base : pas de cache cookie. Inactivité maximale : un jour ; durée absolue : sept jours. La date `lastLoginAt` est mise à jour après authentification réussie, y compris après seconde preuve. La purge à trois ans reste hors périmètre.
+
+TOTP reste facultatif. L'application se configure par saisie de la clé, sans service QR extérieur ; son premier code confirme l'activation. Dix codes de secours de douze caractères sont fabriqués par le plugin et gardés chiffrés. L'activation confirmée et la désactivation préparent un message de sécurité. Un code de secours consommé ne fonctionne plus.
+
+Inscription, connexion, récupération et nouvelle confirmation ont un délai plancher de 750 ms ; les échecs de connexion sont indistincts et la récupération garde la même réponse pour une adresse absente, présente ou une panne d'écriture du message. Cela réduit les différences mesurées en recette ; ce n'est pas une preuve de temps constant sous toute charge. Les quotas sont identiques indépendamment de l'existence du compte : 20 gestes par minute et adresse (groupe global et groupes de gestes), 5 par dix minutes et identité lorsqu'elle est disponible. La déconnexion reste possible après épuisement des quotas. L'état est par processus, comme l'existant : conserver le déploiement à un seul processus et son frontal de confiance.
+
+Tous les POST exigent JSON et l'origine publique exacte ; `Sec-Fetch-Site` étranger est refusé. Corps limités à 16 Kio. Réponses de compte sans cache, pages sans indexation et sans référent. CSP : ajout du seul domaine `https://challenges.cloudflare.com` pour le défi, sans joker. Le champ piège reste actif avec ou sans défi.
+
+## Messages : aucune expédition
+
+`SITE_ACK_MAIL_MODE` absent ou `garde` écrit immédiatement le message dans `site_account_mail`. `fichier` ajoute un fichier `.eml` privé, mode 0600, sous `SITE_ACK_MAIL_DIR`, avec date et lien fabriqués pour cette écriture. `smtp` est refusé, comme les modes inconnus. Les erreurs sont journalisées par codes fixes, sans e-mail, mot de passe, corps, jeton ni erreur SQL brute. Une panne d'écriture de récupération reste une réponse publique générique pour ne pas révéler l'existence d'un compte ; le journal porte `ACCOUNT_MAIL_PREPARATION_FAILED`.
+
+Ces messages gardés ne forment pas une file à expédier telle quelle après B : un futur envoi devra régénérer un lien frais et sa durée au moment de l'expédition. Aucun transport SMTP n'est implémenté ni appelé.
+
+## Recette du 28 novembre
+
+Les bases sont locales et respectent la garde `^prodes_site_[a-z0-9_]*_test$`. La commande des comptes utilise par défaut `prodes_site_accounts_test` ; les scénarios PostgreSQL et navigateur en dérivent une base neuve `prodes_site_accounts_<suffixe>_test`, supprimée en fin de course. Les suites BC4 utilisent par défaut `prodes_site_bc4_test`. PostgreSQL admin local crée la base avec propriétaire `prodes_site` ; les tests travaillent avec le rôle restreint. Données des nouveaux tests entièrement inventées sous `example.invalid`.
+
+| Item prévu | Statut | Preuve reproductible | Caveat |
+|---|---|---|---|
+| Comptes et schéma | ✅ vérifié | `npm run test:accounts` : 23 tests, 23 réussis | Inclut contrôles unitaires, schéma BetterAuth réel, PostgreSQL et HTTP Next. |
+| Demandes existantes | ✅ vérifié | `npm run test:bc4` : 163/163 ; `npm run test:bc4:http` : 8/8 | Aucun envoi réel. |
+| Navigation et variables | ✅ vérifié | `npm run test:nav:unit` : 478/478 | Prérequis C0/C0v2 compilés, aucun changement de leurs sources. |
+| Typage et compilation | ✅ vérifié | `npm run typecheck` et `npm run build` : code 0 | Un avertissement Turbopack sur le traçage dynamique du helper B-3 existant `lib/site-ack-mail/config.ts`. |
+| Navigateur | ⚠️ partiel | `npm run test:ui` et `node --test tests/accounts/ui.mjs` tentés | Chromium interdit par le sandbox macOS : MachPortRendezvous, Permission denied (1100). Suite existante : 18 tests annulés au hook ; nouveau scénario : échec au lancement. Chrome via l'outil UI : autorisation refusée. Aucune validation visuelle revendiquée. |
+| Livraison | ⏸️ différé | Diff local ; aucun commit, push, CI ou déploiement | Revue et intégration à effectuer après validation locale. |
+
+Reproduire les comptes après `npm ci` et `npm run build` :
+
+```sh
+npm run test:accounts
+```
+
+La compilation des tests est placée dans `.accounts-build/`, ignoré par Git. Le scénario PostgreSQL crée sa base avec un suffixe unique, la migre et la supprime dans ses hooks ; PostgreSQL administrateur local doit être disponible. `tests/accounts/ui.mjs` se lance séparément avec `PLAYWRIGHT_DIR` et `CHROMIUM` déjà installés, hors des restrictions qui empêchent leur lancement ici. Les fichiers de messages et captures de test sont créés dans le dossier temporaire système puis supprimés en fin de scénario. Ne pas reconstruire `.next` pendant une recette HTTP.
+
+Échecs intermédiaires nommés : les premiers tests étaient rouges sur les modules absents ; la première création SQL avec le rôle restreint a été refusée, puis la création a été séparée du rôle d'essai. Le test renforcé a révélé un défi TOTP encore valable après reset ; corrigé puis rejoué. La revue a relevé un quota anonyme partagé, une attente circulaire possible du pool et un oracle de panne mail ; correctifs relus et régressions passées. Le premier essai HTTP BC4 a croisé un rebuild (`BUILD_ID` temporairement absent) ; deuxième course après build : 8/8. La première suite navigation manquait de sorties C0/C0v2 et son test de liens exigeait une route racine explicite ; prérequis compilés et page racine ajoutée, puis 478/478.
+
+Les tests ne prouvent **ni la délivrabilité des e-mails, ni la résistance à une vraie attaque**, ni le fonctionnement du défi Cloudflare avec des clés réelles. Pas de migration appliquée en production, pas de test de charge. La revue séparée est une revue de code, pas une certification.
+
+Ouvert / fermé : bases de recette, serveurs locaux, essais de navigateur et fichiers temporaires fermés/supprimés à la clôture ; seuls les changements destinés à la revue restent dans le worktree fourni, jusqu'à leur intégration. Aucune branche ni copie de travail supplémentaire créée.

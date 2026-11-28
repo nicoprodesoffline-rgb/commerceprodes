@@ -33,12 +33,15 @@
     "db:migrate": "node scripts/db/migrate.mjs",
     "test:basis:unit": "node --test tests/basis/*.test.mjs",
     "test:e2e:flow": "npm run c0:build && npm run bc2:build && node --test --test-concurrency=1 tests/e2e/order-flow.ui.mjs",
-    "test:basis:ui": "npm run c0:build && node --test --test-concurrency=1 tests/basis/basis.ui.mjs tests/basis/escape.ui.mjs"
+    "test:basis:ui": "npm run c0:build && node --test --test-concurrency=1 tests/basis/basis.ui.mjs tests/basis/escape.ui.mjs",
+    "accounts:build": "tsc -p tsconfig.accounts.json",
+    "test:accounts": "npm run accounts:build && SITE_TEST_DATABASE_URL=${SITE_TEST_DATABASE_URL:-postgres://prodes_site:local-dev-only@localhost:54318/prodes_site_accounts_test} node --test --test-concurrency=1 tests/accounts.test.mjs tests/accounts/*.test.mjs"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
+    "better-auth": "1.7.25",
     "next": "16.4.5",
     "pdfkit": "0.21.0",
     "pg": "8.23.1",
