@@ -55,6 +55,22 @@ test('parcours réel PostgreSQL : confirmation atomique, sessions, récupératio
    const stored=(await pool.query('SELECT password FROM site_account_credential')).rows[0].password;assert.notEqual(stored,input.password);assert.match(stored,/:/);
  });
  await t.test('non confirmé : même refus que mauvais mot de passe et compte absent',async()=>{pauseLimits();const a=await call('login',input);const b=await call('login',{...input,password:'mot-de-passe-faux'});const c=await call('login',{...input,email:'absent@example.invalid'});assert.equal(a.status,401);assert.deepEqual(a.body,b.body);assert.deepEqual(b.body,c.body);assert.equal((await call('session')).body.user,null);});
+ await t.test('redemande : deux clés exigent un jeton valide avant tout message ; sans clé elle fonctionne',async()=>{
+   const { checkTurnstile }=require('../../.accounts-build/lib/site-accounts/turnstile.js');
+   const keyed={...env,SITE_TURNSTILE_SITE_KEY:'publique-fictive',SITE_TURNSTILE_SECRET_KEY:'secrete-fictive'};
+   const count=async()=>(await pool.query("SELECT count(*)::int n FROM site_account_mail WHERE kind='confirm'")).rows[0].n;
+   const before=await count();
+   const keyedService=createAccountService(pool,keyed,(e,token,action)=>checkTurnstile(e,token,action,async()=>Response.json({success:token==='valide-fictif',hostname:'localhost',action:'signup'})));
+   const resend=turnstileToken=>keyedService.handle(new Request(env.SITE_PUBLIC_ORIGIN+'/api/compte/resend-confirm',{method:'POST',headers:{origin:env.SITE_PUBLIC_ORIGIN,'content-type':'application/json'},body:JSON.stringify({email:input.email,turnstileToken})}));
+   for(const token of [undefined,'invalide-fictif']) {
+     assert.equal((await resend(token)).status,503);
+     assert.equal(await count(),before);
+   }
+   assert.equal((await resend('valide-fictif')).status,202);
+   assert.equal(await count(),before+1);
+   assert.equal((await call('resend-confirm',{email:input.email})).status,202);
+   assert.equal(await count(),before+2);
+ });
  await t.test('confirmation périmée, remplacée puis consommée en parallèle et rejouée',async()=>{
    const old=await link('confirm');await pool.query("UPDATE site_account_link SET expires_at=now()-interval '1 second'");assert.equal((await call('confirm',{token:old})).status,400);
    await call('resend-confirm',input); const fresh=await link('confirm');assert.notEqual(old,fresh);assert.equal((await call('confirm',{token:old})).status,400);

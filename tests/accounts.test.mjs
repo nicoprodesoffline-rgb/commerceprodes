@@ -26,11 +26,17 @@ test('limites indépendantes : adresse et destination protégée, sans blocage p
   assert.equal(accountLimit(h, 'reset', 'camille@example.invalid', {}, 1000), null);
   assert.equal(accountLimit(h, 'signup', 'camille@example.invalid', {}, 601001), null);
 });
-test('Turnstile sans clé : éteint et journal unique ; clé partielle : refus', async () => {
+test('Turnstile sans clé : éteint et journal unique', async () => {
   const log=[];
   for(let i=0;i<2;i++) assert.equal(await checkTurnstile({}, '', 'signup', async()=>{throw Error('réseau interdit');}, x=>log.push(x)), true);
   assert.equal(log.length, 1);
-  assert.equal(await checkTurnstile({ SITE_TURNSTILE_SECRET_KEY: 'fictive' }, '', 'signup'), false);
+});
+test('Turnstile clé partielle : refus et journal explicite une seule fois', async () => {
+  const log=[];
+  for(const env of [{SITE_TURNSTILE_SECRET_KEY:'fictive'}, {SITE_TURNSTILE_SITE_KEY:'publique-fictive'}]) {
+    for(const action of ['signup','reset']) assert.equal(await checkTurnstile(env, 'token-fictif', action, async()=>{throw Error('réseau interdit');}, x=>log.push(x)), false);
+  }
+  assert.deepEqual(log, ["Turnstile : une seule des deux clés est posée ; création de compte et accès perdu refusés jusqu'à ce que les deux soient posées"]);
 });
 test('Turnstile valide succès, hôte, action ; panne ou refus : fermé', async () => {
   const env = { SITE_TURNSTILE_SECRET_KEY: 'fictive', SITE_TURNSTILE_SITE_KEY: 'publique-fictive', SITE_PUBLIC_ORIGIN: 'https://shop.example.invalid' };

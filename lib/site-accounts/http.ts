@@ -89,7 +89,7 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     if (["register", "request-reset", "resend-confirm"].includes(action)) {
       if (body.website) return response({ message: GENERIC }, 202);
       if (!email) return refusal("Saisissez une adresse e-mail valide.", 400);
-      if (action !== "resend-confirm" && !await challenge(env, typeof body.turnstileToken === "string" ? body.turnstileToken : "", action === "register" ? "signup" : "reset")) return refusal(TEMPORARY, 503);
+      if (!await challenge(env, typeof body.turnstileToken === "string" ? body.turnstileToken : "", action === "request-reset" ? "reset" : "signup")) return refusal(TEMPORARY, 503);
     }
     if (action === "confirm" || action === "reset") return consume(req, action, body);
     if (action === "register") {
