@@ -6,7 +6,7 @@ import { accountMail, tokenHash } from "./mail";
 import { refreshAccountTexts } from "./texts";
 import { checkTurnstile } from "./turnstile";
 import { accountRequestsEnabled, linkRequests, listRequests, readDocument, readRequest } from "./requests";
-import { eraseAccount, erasureEnabled, erasureState } from "./erasure";
+import { ERASURE_CLOSED, eraseAccount, erasureEnabled, erasureState } from "./erasure";
 import { accountLimit } from "../site-ratelimit/accounts";
 import { CART_BODY_LIMIT, accountCartEnabled, ownerToken, parseCartBody, readCart, saveCart } from "./cart";
 import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
@@ -71,7 +71,7 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
   }
   /** Fermer son compte : session confirmée, mot de passe revérifié, code exigé si la deuxième preuve est active ; puis tout d'un coup. */
   async function erase(req: Request, body: Record<string, unknown>): Promise<Response> {
-    if (!erasureEnabled(env)) return refusal("Introuvable.", 404);
+    if (!erasureEnabled(env)) return refusal(ERASURE_CLOSED, 404);
     const state = await session(req);
     const user = state.data?.user as { id: string; twoFactorEnabled?: boolean } | undefined;
     if (!user) return refusal(BAD_LOGIN, 401);
@@ -164,7 +164,7 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     if (action === "confirm" || action === "reset") return consume(req, action, body);
     if (action === "effacer") return erase(req, body);
     if (action === "effacement") {
-      if (!erasureEnabled(env)) return refusal("Introuvable.", 404);
+      if (!erasureEnabled(env)) return refusal(ERASURE_CLOSED, 404);
       const token = typeof body.suivi === "string" ? body.suivi : "";
       const found = token.length >= 20 && token.length <= 128 ? await erasureState(pool, token, env) : null;
       return found ? response(found) : refusal(UNKNOWN_LINK, 404);

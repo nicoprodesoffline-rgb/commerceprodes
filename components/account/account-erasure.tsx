@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { disableAccountCart, forgetAccountCart, SESSION_EVENT } from "@/lib/site-accounts/cart-sync";
+import { disableAccountCart, forgetAccountCart, noteLogin, SESSION_EVENT } from "@/lib/site-accounts/cart-sync";
 
 /**
  * Cercle C, PR 8 : fermer son compte, puis suivre l'effacement par un lien privé. Le compte disparaît au clic : l'état ne se lit plus
@@ -33,9 +33,13 @@ export function AccountErasureForm({ twoFactor }: { twoFactor: boolean }) {
     window.dispatchEvent(new Event(SESSION_EVENT));
     const r = await post("effacer", { password: data.password, ...(twoFactor ? { code: data.code, backup } : {}) });
     if (r.ok && typeof r.data.suivi === "string") { try { forgetAccountCart(window.localStorage); } catch { /* stockage indisponible */ } window.location.assign(r.data.suivi); return; }
+    // Refus (revue c3) : la session reste ouverte, le panier du compte reprend comme après une connexion.
+    try { noteLogin(window.localStorage); } catch { /* stockage indisponible */ }
+    window.dispatchEvent(new Event(SESSION_EVENT));
     setBusy(false); setMessage(typeof r.data.message === "string" ? r.data.message : "Réessayez dans un instant.");
-    setTimeout(() => result.current?.focus(), 0);
   }
+  // Revue c3 : le refus reçoit le focus une fois affiché.
+  useEffect(() => { if (message) result.current?.focus(); }, [message]);
   return <section className="mt-10 border-t border-line pt-6" aria-labelledby="account-erase-title" data-testid="account-erasure">
     <h2 id="account-erase-title" className="text-xl">Fermer mon compte</h2>
     <p className="mt-2 text-ink-2">Votre compte est supprimé tout de suite, et ses connexions sont fermées sur tous vos appareils. Vos coordonnées sont effacées de vos demandes, sur le site puis chez PRODES. Les numéros et montants de vos demandes restent chez PRODES. <strong className="text-ink">Ce geste ne s’annule pas.</strong></p>

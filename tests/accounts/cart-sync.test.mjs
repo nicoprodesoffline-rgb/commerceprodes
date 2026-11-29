@@ -225,6 +225,30 @@ test('connexion réelle du panneau : invalider A avant le POST et pendant la lec
   assert.deepEqual(navigations, ['/compte']);
 });
 
+test('fermer son compte, refusé : le panier du compte reprend (revue c3) ; accepté : le brouillon du compte est oublié', async () => {
+  const { readFileSync } = require('node:fs');
+  const { runInNewContext } = require('node:vm');
+  const ts = require('typescript');
+  const source = readFileSync(new URL('../../components/account/account-erasure.tsx', import.meta.url), 'utf8');
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  for (const ok of [false, true]) {
+    const st = memory(); st.setItem(S.HINT_KEY, 'A');
+    const events = [], navigations = [], exports = {};
+    runInNewContext(js, {
+      exports, Event, setTimeout() {}, FormData: class extends Map { constructor() { super([['password', 'phrase-fictive-pour-test']]); } },
+      window: { localStorage: st, dispatchEvent: (e) => events.push(e.type), location: { assign: (p) => navigations.push(p) } },
+      fetch: async () => { assert.equal(st.getItem(S.HINT_KEY), null, 'panier du compte arrêté avant l’envoi'); return { ok, json: async () => ok ? { state: 'en_cours', suivi: '/compte/effacement#suivi=x' } : { message: 'refus' } }; },
+      require: (name) => name === 'react' ? { useState: (value) => [value, () => {}], useRef: (current) => ({ current }), useEffect() {} }
+        : name === '@/lib/site-accounts/cart-sync' ? S : name === 'next/link' ? { default: () => null } : require(name),
+    });
+    const tree = exports.AccountErasureForm({ twoFactor: false });
+    const find = (node) => node?.type === 'form' ? node : (Array.isArray(node?.props?.children) ? node.props.children : [node?.props?.children]).map((c) => c && typeof c === 'object' ? find(c) : null).find(Boolean);
+    await find(tree).props.onSubmit({ preventDefault() {}, currentTarget: {} });
+    if (ok) { assert.equal(st.getItem(S.HINT_KEY), null); assert.deepEqual(navigations, ['/compte/effacement#suivi=x']); }
+    else { assert.ok(st.getItem(S.HINT_KEY), 'refus : le panier du compte reprend'); assert.notEqual(st.getItem(S.HINT_KEY), 'A'); assert.deepEqual(events, [S.SESSION_EVENT, S.SESSION_EVENT]); assert.deepEqual(navigations, []); }
+  }
+});
+
 test('chargement refusé : relecture bornée qui respecte Retry-After, puis arrêt', () => {
   assert.deepEqual(S.loadRetry(429, '7', 1), { retry: true, delayMs: 7000 });
   assert.deepEqual(S.loadRetry(429, '0', 1), { retry: true, delayMs: 1000 }); // jamais plus vite qu'une seconde

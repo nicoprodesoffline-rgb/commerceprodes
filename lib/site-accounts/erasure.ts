@@ -19,6 +19,8 @@ import type { CommerceDocument } from "../site-commerce/document";
  */
 export const erasureEnabled = (env: Env = process.env): boolean => accountsEnabled(env) && env.SITE_ACCOUNT_ERASURE_ENABLED === "1";
 export const NOTICE_DAYS = 7;
+/** Revue c3 : interrupteur éteint, le suivi le dit avec les mots du client plutôt qu'« Introuvable. ». */
+export const ERASURE_CLOSED = "La fermeture des comptes et son suivi sont momentanément indisponibles. Réessayez plus tard.";
 const hash = (token: string): string => createHash("sha256").update(token).digest("hex");
 const instant = (at: Date): string => at.toISOString().replace(/\.\d{3}Z$/, "Z");
 const ignoreMissing = (error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; };
