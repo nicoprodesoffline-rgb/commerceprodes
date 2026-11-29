@@ -1,0 +1,14 @@
+{
+  "case_id": "link_in_erased",
+  "document_text": "{\"account_messages\":{\"confirm\":{\"body\":\"Confirmez votre adresse. Ouvrez ce lien pour continuer :\\n{lien}\\n\\nCe lien sert une seule fois pendant 15 minutes.\",\"subject\":\"Confirmez votre compte (essai)\"},\"erased\":{\"body\":\"Effacé. Voir {lien}\",\"subject\":\"Votre compte est effacé (essai)\"},\"reset\":{\"body\":\"Choisissez un nouveau mot de passe. Ouvrez ce lien pour continuer :\\n{lien}\\n\\nCe lien sert une seule fois pendant 15 minutes.\",\"subject\":\"Retrouvez votre accès (essai)\"}},\"acknowledgement\":{\"message\":{\"body\":\"Message {numero} reçu.\\n\\nReçu : {lien_recu}\",\"subject\":\"Votre message {numero}\"},\"order\":{\"body\":\"Commande {numero} enregistrée.\\n\\n{recapitulatif}\\n\\nReçu : {lien_recu}\",\"subject\":\"Votre commande {numero}\"},\"quote\":{\"body\":\"Demande {numero} reçue.\\n\\n{recapitulatif}\\n\\nReçu : {lien_recu}\",\"subject\":\"Votre demande de devis {numero}\"}},\"cgv_version\":\"attente-1\",\"commerce_sequence\":2,\"contract_version\":\"site_commerce.v2\",\"delivery_rendez_vous\":{\"amount_ht\":\"20.00\",\"label\":\"Livraison sur rendez-vous\"},\"generated_at_utc\":\"2026-11-18T10:00:00Z\",\"payload_sha256\":\"13d806304a10194cc66e8488f3b8b4d16783a25d37a3e34b4802ef3a7d63ae83\",\"payment\":{\"cheque\":{\"instructions\":\"Texte d'attente : ordre et adresse d'envoi du chèque.\",\"label\":\"Chèque\"},\"mandat_administratif\":{\"instructions\":\"Texte d'attente : bon de commande signé.\",\"label\":\"Mandat administratif\"},\"virement\":{\"instructions\":\"Texte d'attente : coordonnées bancaires.\\nRéférence : le numéro de commande.\",\"label\":\"Virement\"}},\"privacy_notice\":{\"text\":\"Texte d'attente : vos coordonnées servent à répondre à votre demande.\",\"version\":\"attente-1\"},\"publication_id\":\"00000000-0000-4000-8000-000000000001\",\"sender\":{\"address\":\"ne-pas-repondre@val-fictif.example\",\"name\":\"Boutique d'essai\"},\"tax_rate\":\"20.00\"}",
+  "expected": {
+    "accepted": false,
+    "error_codes": [
+      "DOCUMENT_INVALID"
+    ],
+    "rules": [
+      "account_messages.placeholder"
+    ]
+  },
+  "note": "La marque {lien} dans l'effacement, qui n'a pas de lien."
+}

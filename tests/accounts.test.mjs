@@ -46,3 +46,21 @@ test('Turnstile valide succès, hôte, action ; panne ou refus : fermé', async 
   }
   assert.equal(await checkTurnstile(env, 'token-fictif', 'signup', async()=>{throw Error('panne');}), false);
 });
+
+// Cercle C, étape 7 (EC, 29/11) : les textes des messages du compte viennent du document site_commerce.v2 actif ; sinon ceux du site.
+const { accountText, BUILTIN } = require('../.accounts-build/lib/site-accounts/texts.js');
+test('textes du compte : site_commerce.v2 actif, sinon les textes du site ; deuxième preuve toujours du site', () => {
+  const link = 'https://shop.example.invalid/compte/confirmation#token=FICTIF';
+  const builtin = accountText(null, 'confirm', link);
+  assert.equal(builtin.subject, 'Confirmez votre compte PRODES');
+  assert.equal(builtin.body, `Confirmez votre adresse e-mail en ouvrant ce lien puis en validant le formulaire :\n${link}\n\nCe lien est utilisable une seule fois pendant 15 minutes à partir de l'écriture de ce message. Un nouveau lien remplace le précédent. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.`);
+  assert.deepEqual(accountText({ contract_version: 'site_commerce.v1' }, 'reset', link), accountText(null, 'reset', link), 'document v1 : textes du site');
+  const v2 = { contract_version: 'site_commerce.v2', account_messages: {
+    confirm: { subject: 'Confirmez (essai)', body: 'Ouvrez {lien}, puis encore {lien}.' },
+    reset: { subject: 'Accès (essai)', body: 'Nouveau mot de passe : {lien}' },
+    erased: { subject: 'Effacé (essai)', body: 'Effacé.' } } };
+  assert.deepEqual(accountText(v2, 'confirm', link), { subject: 'Confirmez (essai)', body: `Ouvrez ${link}, puis encore ${link}.` });
+  assert.deepEqual(accountText(v2, 'reset', '$&$1'), { subject: 'Accès (essai)', body: 'Nouveau mot de passe : $&$1' }, 'le lien est recopié tel quel');
+  assert.deepEqual(accountText(v2, 'two_factor_changed', null), { subject: BUILTIN.two_factor_changed.subject, body: BUILTIN.two_factor_changed.body });
+  assert.doesNotMatch(accountText(v2, 'confirm', link).body, /\{lien\}/);
+});
