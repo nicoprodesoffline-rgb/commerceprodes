@@ -74,3 +74,11 @@ La compilation des tests est placée dans `.accounts-build/`, ignoré par Git. L
 Les tests ne prouvent **ni la délivrabilité des e-mails, ni la résistance à une vraie attaque**, ni le fonctionnement du défi Cloudflare avec des clés réelles. Pas de migration appliquée en production, pas de test de charge. La revue séparée est une revue de code, pas une certification.
 
 Ouvert / fermé : bases de recette, serveurs locaux, essais de navigateur et fichiers temporaires fermés/supprimés à la clôture ; seuls les changements destinés à la revue restent dans le worktree fourni, jusqu'à leur intégration. Aucune branche ni copie de travail supplémentaire créée.
+
+## « Mes demandes » (cercle C, PR 3)
+
+- **Interrupteur** : `SITE_ACCOUNT_REQUESTS_ENABLED=1`, en plus de `SITE_ACCOUNTS_ENABLED=1`. Sinon, `/compte/demandes` dit que la rubrique est indisponible, et l'API `/api/compte/demandes…` répond 404. Le lien privé de suivi reste inchangé.
+- **Rattachement** : une demande de devis ou une commande (numérotée, non effacée) se rattache au compte confirmé dont l'e-mail est celui de son contact, sans tenir compte des majuscules. Le geste se fait à chaque lecture de « Mes demandes » ; une demande faite avant le compte arrive donc après la confirmation. Un compte non confirmé ne rattache rien. Une demande ne se rattache qu'à un compte (table `site_account_request`, migration 029), et le rattachement part avec le compte.
+- **Cloisonnement** : la liste, le détail et le PDF passent par le rattachement au compte de la session. Une demande d'autrui répond comme une demande inconnue (404). Le PDF ne s'ouvre qu'une fois la demande transmise, comme sur le lien de suivi.
+- **Conservation** (décision de l'Owner, 93e série) : sans compte, les coordonnées s'effacent 30 jours après l'acquittement (`SITE_REQUESTS_RETENTION_DAYS`). Avec un compte confirmé (même e-mail), elles se gardent `SITE_ACCOUNT_REQUESTS_RETENTION_DAYS` jours (1095 d'usine), ou jusqu'à l'effacement du compte (PR 8). Cette durée ne peut pas être plus courte que la première. Les messages libres ne s'affichent pas dans le compte et gardent 30 jours.
+- **Non couvert** : les demandes déjà effacées ne reviennent pas ; l'ancien historique et le partage par organisme sont hors de cette PR.

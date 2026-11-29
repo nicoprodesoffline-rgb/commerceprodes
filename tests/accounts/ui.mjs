@@ -27,7 +27,7 @@ test('comptes navigateur : mobile, clavier, inscription, confirmation, connexion
  try {
   shots=await mkdtemp(path.join(tmpdir(),'accounts-ui-'));
   pool=new pg.Pool({connectionString:URL_DB});await migrate(URL_DB,()=>{});
-  server=spawn(process.execPath,[path.join(ROOT,'node_modules/next/dist/bin/next'),'start','-H','127.0.0.1','-p','3382'],{cwd:ROOT,env:{PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:'1',SITE_ACCOUNTS_ENABLED:'1',SITE_ACCOUNTS_SECRET:'factice-navigateur-pour-tests-0123456789',SITE_PUBLIC_ORIGIN:base,SITE_DATABASE_URL:URL_DB,SITE_CATALOG_SOURCE:'fixture',SITE_CATALOG_FIXTURE:'F_SELL_WINDOWS/snapshot_s7.json',SITE_NOW_UTC:'2026-10-20T09:00:00Z'},stdio:['ignore','pipe','pipe']});server.stdout.on('data',d=>logs.push(String(d)));server.stderr.on('data',d=>logs.push(String(d)));
+  server=spawn(process.execPath,[path.join(ROOT,'node_modules/next/dist/bin/next'),'start','-H','127.0.0.1','-p','3382'],{cwd:ROOT,env:{PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:'1',SITE_ACCOUNTS_ENABLED:'1',SITE_ACCOUNT_REQUESTS_ENABLED:'1',SITE_ACCOUNTS_SECRET:'factice-navigateur-pour-tests-0123456789',SITE_PUBLIC_ORIGIN:base,SITE_DATABASE_URL:URL_DB,SITE_CATALOG_SOURCE:'fixture',SITE_CATALOG_FIXTURE:'F_SELL_WINDOWS/snapshot_s7.json',SITE_NOW_UTC:'2026-10-20T09:00:00Z'},stdio:['ignore','pipe','pipe']});server.stdout.on('data',d=>logs.push(String(d)));server.stderr.on('data',d=>logs.push(String(d)));
   let ready=false;for(let i=0;i<200;i++){if(server.exitCode!==null)throw Error(logs.join(''));try{await fetch(base+'/compte');ready=true;break;}catch{await delay(100);}}assert.ok(ready);
   browser=await chromium.launch({executablePath:process.env.CHROMIUM,headless:true});
   const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -45,6 +45,19 @@ test('comptes navigateur : mobile, clavier, inscription, confirmation, connexion
   const storage=await page.evaluate(()=>JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]));assert.ok(!storage.includes(sessionCookie.value));assert.ok(!storage.includes('camille-ui@example.invalid'));assert.ok(!storage.includes('Phrase fictive de navigateur'));
   assert.ok(!(await page.evaluate(()=>document.cookie)).includes('prodes-account.session_token'));
   await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:path.join(shots,'account-desktop.png'),fullPage:true});
+  // Cercle C, PR 3 : une demande transmise du même e-mail, retrouvée dans « Mes demandes » avec ses lignes et son PDF.
+  const H='a'.repeat(64);const c=await pool.connect();
+  try{await c.query('BEGIN');const q=await c.query(`INSERT INTO site_quote_request (quote_ref,idempotency_key,request_fingerprint,contact,status,access_token_sha256,created_at_utc,number,privacy_notice,amounts,acked_at,document_kind,document_pdf,document_sha256,document_deposited_at)
+    VALUES ('Q-ui-1','idem-Q-ui-1',$1,$2,'RECEIVED',$1,'2026-11-01T10:00:00Z','DEV-2026-000001','v1',$3,now(),'demande_de_devis',$4,$1,now()) RETURNING id`,[H,{organisation:null,name:'Camille Exemple',email:'camille-ui@example.invalid',phone:null},{total_ht:'10.00',total_tva:'2.00',total_ttc:'12.00'},Buffer.from('%PDF-1.4 essai')]);
+    await c.query(`INSERT INTO site_quote_line (quote_id,line_no,public_item_key,variant_axes,quantity,priced,item_label) VALUES ($1,1,'PI-012345678','{}',2,false,'Article fictif')`,[q.rows[0].id]);await c.query('COMMIT');}
+  catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('link',{name:'Mes demandes'}).click();await page.getByTestId('account-requests').waitFor();
+  await page.getByRole('link',{name:/Demande de devis DEV-2026-000001/}).click();await page.getByTestId('account-request').waitFor();
+  await page.getByRole('cell',{name:'Article fictif'}).waitFor();await page.getByRole('link',{name:'Télécharger le PDF'}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'détail sans défilement en largeur à 390 px');
+  await page.screenshot({path:path.join(shots,'account-request-mobile.png'),fullPage:true});
+  await page.goto(base+'/compte');await page.getByTestId('account-profile').waitFor();await page.setViewportSize({width:1440,height:1000});
   // Revue c3 : QR code fabriqué par le site, clé à copier, codes à garder, et activation possible seulement une fois la case cochée.
   await page.getByLabel('Votre mot de passe actuel').fill('Phrase fictive de navigateur 123456!');await page.getByRole('button',{name:'Préparer mon application'}).click();
   const qr=page.getByRole('img',{name:'QR code à scanner avec votre application d’authentification'});await qr.waitFor();assert.match(await qr.getAttribute('src'),/^data:image\/svg\+xml;base64,/);

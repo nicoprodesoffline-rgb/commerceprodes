@@ -282,6 +282,18 @@ export async function ackEvents(deps: EventsDeps, headers: HeaderBag, bytes: Uin
 /** Cercle 5 (5.22, 5.3) : la conservation sur le site, en jours après l'acquittement (`SITE_REQUESTS_RETENTION_DAYS`, défaut 30, au moins 1). */
 export const DEFAULT_REQUESTS_RETENTION_DAYS = 30;
 
+/** Cercle C, PR 3 (décision de l'Owner, 93e série) : avec un compte confirmé, la conservation va jusqu'à la fin de la durée du compte
+ * (`SITE_ACCOUNT_REQUESTS_RETENTION_DAYS`, défaut 1095 jours, soit trois ans), ou jusqu'à l'effacement du compte. */
+export const DEFAULT_ACCOUNT_REQUESTS_RETENTION_DAYS = 1095;
+
+export function accountRequestsRetentionDays(env: Record<string, string | undefined> = process.env): number {
+  const raw = env["SITE_ACCOUNT_REQUESTS_RETENTION_DAYS"];
+  if (raw === undefined || raw === "") return DEFAULT_ACCOUNT_REQUESTS_RETENTION_DAYS;
+  const n = /^[1-9][0-9]{0,3}$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isSafeInteger(n)) throw new TransactionsConfigError(`SITE_ACCOUNT_REQUESTS_RETENTION_DAYS doit être un entier de 1 à 9999 (reçu : ${JSON.stringify(raw)})`);
+  return n;
+}
+
 export function requestsRetentionDays(env: Record<string, string | undefined> = process.env): number {
   const raw = env["SITE_REQUESTS_RETENTION_DAYS"];
   if (raw === undefined || raw === "") return DEFAULT_REQUESTS_RETENTION_DAYS;
@@ -293,10 +305,12 @@ export function requestsRetentionDays(env: Record<string, string | undefined> = 
 /**
  * Cercle 5 : l'acquittement de la Factory est l'instant où la demande devient « transmise à notre équipe » (P02) et le point de départ de sa
  * conservation (D05). Pose `acked_at` sur la demande de chaque événement acquitté (une fois), puis efface les demandes acquittées depuis plus
- * de la durée de conservation ; une demande jamais acquittée n'est jamais effacée (D06). Une erreur ici ne défait pas l'acquittement : elle est
+ * de la durée de conservation ; une demande jamais acquittée n'est jamais effacée (D06). Cercle C : la demande d'un client qui a un compte
+ * confirmé attend la durée du compte. Une erreur ici ne défait pas l'acquittement : elle est
  * journalisée et l'opération se refait au tour suivant.
  */
-export async function markRequestsAcked(pool: Pool, eventIds: readonly string[], retentionDays: number = requestsRetentionDays()): Promise<number> {
+export async function markRequestsAcked(pool: Pool, eventIds: readonly string[], retentionDays: number = requestsRetentionDays(),
+  accountRetentionDays: number = Math.max(retentionDays, accountRequestsRetentionDays())): Promise<number> {
   try {
     for (const [type, table, column] of [["quote.requested", "site_quote_request", "quote_ref"], ["order.received", "site_order", "order_ref"], ["message.received", "site_message", "message_ref"]] as const) {
       await pool.query(
@@ -305,7 +319,7 @@ export async function markRequestsAcked(pool: Pool, eventIds: readonly string[],
         [eventIds, type],
       );
     }
-    const { rows } = await pool.query<{ erased: number }>("SELECT site_purge_acknowledged_requests(make_interval(days => $1)) AS erased", [retentionDays]);
+    const { rows } = await pool.query<{ erased: number }>("SELECT site_purge_acknowledged_requests(make_interval(days => $1), make_interval(days => $2)) AS erased", [retentionDays, accountRetentionDays]);
     const erased = rows[0]?.erased ?? 0;
     if (erased > 0) await appendLog(pool, { operation: "REQUESTS_PURGE", outcome: "ERASED", detail: { erased } });
     return erased;
