@@ -13,8 +13,9 @@ import type { CommerceDocument } from "../site-commerce/document";
  *
  * Au clic, une transaction : les demandes de même e-mail confirmé se rattachent (règle de « Mes demandes »), leurs références entrent dans
  * un ordre (`site_account_erasure`), leurs coordonnées et PDF sont effacés sur le site, puis le compte est supprimé avec tout ce qui lui
- * est rattaché (sessions, mot de passe, deuxième preuve, liens, messages, rattachements) ; les fichiers des messages déjà écrits sont
- * supprimés avant la validation. La Factory lit l'ordre et répond par un accusé ; « effacement effectué » se lit alors par le lien privé.
+ * est rattaché (sessions, mot de passe, deuxième preuve, liens, messages, panier, rattachements) ; les fichiers des messages déjà écrits
+ * entrent dans une file durable et sont supprimés après la validation. La Factory lit l'ordre et répond par un accusé ; « effacement
+ * effectué » se lit alors par le lien privé.
  */
 export const erasureEnabled = (env: Env = process.env): boolean => accountsEnabled(env) && env.SITE_ACCOUNT_ERASURE_ENABLED === "1";
 export const NOTICE_DAYS = 7;
@@ -32,23 +33,43 @@ async function keepAddressForNotice(client: PoolClient, statusHash: string, emai
   await client.query(`INSERT INTO site_account_erasure_notice (status_hash, recipient, keep_until) VALUES ($1, $2, now() + make_interval(days => $3))`, [statusHash, email, NOTICE_DAYS]);
 }
 
-/** Les fichiers privés du mode « fichier » qui portent une coordonnée : messages du compte et accusés des demandes effacées. */
-async function filesToRemove(client: PoolClient, userId: string, refs: string[], directory: string | null): Promise<string[]> {
-  if (directory === null) return [];
-  const mails = await client.query<{ id: string }>("SELECT id FROM site_account_mail WHERE user_id=$1 AND file_written_at IS NOT NULL", [userId]);
-  const acks = await client.query<{ number: string; created_at: Date }>("SELECT number, created_at FROM site_ack_mail WHERE object_ref = ANY($1::text[]) AND mode='fichier'", [refs]);
-  return [...mails.rows.map((r) => join(directory, `compte-${r.id}.eml`)),
-    ...acks.rows.map((r) => join(directory, `${r.number}-${r.created_at.toISOString().replace(/[-:.]/g, "")}.eml`))];
+/**
+ * Les fichiers privés qui portent une coordonnée, quel que soit le mode du moment (un fichier écrit avant un passage au mode gardé
+ * compte aussi) : messages du compte et accusés des demandes effacées. Mis en file dans la transaction, dus tout de suite.
+ */
+async function queueAccountFiles(client: PoolClient, userId: string, refs: string[]): Promise<void> {
+  await client.query(`INSERT INTO site_account_erasure_file (name, due_at)
+      SELECT 'compte-' || id || '.eml', now() FROM site_account_mail WHERE user_id=$1 AND file_written_at IS NOT NULL
+      UNION SELECT number || '-' || to_char(created_at AT TIME ZONE 'UTC', 'YYYYMMDD"T"HH24MISSMS"Z"') || '.eml', now() FROM site_ack_mail WHERE object_ref = ANY($2::text[]) AND mode='fichier'
+    ON CONFLICT (name) DO NOTHING`, [userId, refs]);
+}
+
+/**
+ * L'entretien, repris à chaque geste de l'effacement et à chaque relève des événements par la Factory : adresses gardées au-delà de sept
+ * jours oubliées, fichiers dus supprimés. Sans dossier des messages réglé, la file attend. Ne lève jamais : une panne se reprend au geste suivant.
+ */
+export async function erasureHousekeeping(pool: Pool, env: Env = process.env): Promise<{ forgotten: number; removed: number }> {
+  let forgotten = 0, removed = 0;
+  try {
+    forgotten = (await pool.query<{ n: number }>("SELECT site_account_erasure_forget_addresses() AS n")).rows[0]?.n ?? 0;
+    if (!env.SITE_ACK_MAIL_DIR) return { forgotten, removed };
+    const directory = privateAckDirectory(env.SITE_ACK_MAIL_DIR);
+    const due = await pool.query<{ name: string }>("SELECT name FROM site_account_erasure_file WHERE due_at <= now() ORDER BY name LIMIT 500");
+    for (const { name } of due.rows) {
+      await unlink(/* turbopackIgnore: true */ join(directory, name)).catch(ignoreMissing);
+      await pool.query("DELETE FROM site_account_erasure_file WHERE name=$1", [name]);
+      removed++;
+    }
+  } catch { console.error("[site-accounts] ACCOUNT_ERASURE_HOUSEKEEPING_DEFERRED"); }
+  return { forgotten, removed };
 }
 
 /** Efface le compte `userId` (session déjà vérifiée et réauthentifiée par l'appelant). `null` : le compte n'existe plus. */
 export async function eraseAccount(pool: Pool, env: Env, userId: string): Promise<ErasureResult | null> {
-  const mode = ackMailMode(env);
-  const directory = mode === "fichier" ? privateAckDirectory(env.SITE_ACK_MAIL_DIR) : null;
   const client = await pool.connect();
+  let released = false;
   try {
     await client.query("BEGIN");
-    await client.query("SELECT site_account_erasure_forget_addresses()");
     const user = await client.query<{ email: string; verified: boolean }>('SELECT email, "emailVerified" AS verified FROM site_account_user WHERE id=$1 FOR UPDATE', [userId]);
     const row = user.rows[0];
     if (!row) { await client.query("ROLLBACK"); return null; }
@@ -60,7 +81,7 @@ export async function eraseAccount(pool: Pool, env: Env, userId: string): Promis
        ON CONFLICT (kind, request_ref) DO NOTHING`, [userId, row.email]);
     const linked = await client.query<{ request_ref: string }>('SELECT request_ref FROM site_account_request WHERE user_id=$1 ORDER BY request_ref COLLATE "C"', [userId]);
     const refs = [...new Set(linked.rows.map((r) => r.request_ref))].sort(byteOrder);
-    const files = await filesToRemove(client, userId, refs, directory);
+    await queueAccountFiles(client, userId, refs);
     const token = randomBytes(32).toString("base64url");
     const statusHash = hash(token);
     const orders: string[] = [];
@@ -78,29 +99,29 @@ export async function eraseAccount(pool: Pool, env: Env, userId: string): Promis
     await client.query("DELETE FROM site_account_verification WHERE value=$1 OR identifier IN (SELECT verification_identifier FROM site_account_link WHERE user_id=$1 AND verification_identifier IS NOT NULL)", [userId]);
     await client.query("DELETE FROM site_account_user WHERE id=$1", [userId]);
     await keepAddressForNotice(client, statusHash, row.email);
-    // Avant la validation : un fichier qui ne part pas annule tout, rien n'est annoncé effacé à moitié.
-    for (const file of files) await unlink(/* turbopackIgnore: true */ file).catch(ignoreMissing);
     await client.query("COMMIT");
+    client.release(); released = true;
+    await erasureHousekeeping(pool, env);
     return { token, orders };
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => undefined);
+    if (!released) await client.query("ROLLBACK").catch(() => undefined);
     throw error;
-  } finally { client.release(); }
+  } finally { if (!released) client.release(); }
 }
 
 export type ErasureState = { state: "en_cours" | "effectue"; requested_at: string };
 
 /** L'état lu par le lien privé : tous les ordres accusés = effectué. Lien inconnu : `null` (même réponse qu'un lien faux). */
-export async function erasureState(pool: Pool, token: string): Promise<ErasureState | null> {
-  await pool.query("SELECT site_account_erasure_forget_addresses()");
+export async function erasureState(pool: Pool, token: string, env: Env = process.env): Promise<ErasureState | null> {
+  await erasureHousekeeping(pool, env);
   const { rows } = await pool.query<{ requested_at: Date; acked: boolean }>("SELECT requested_at, ack IS NOT NULL AS acked FROM site_account_erasure WHERE status_hash=$1", [hash(token)]);
   if (!rows.length) return null;
   return { state: rows.every((r) => r.acked) ? "effectue" : "en_cours", requested_at: instant(rows[0]!.requested_at) };
 }
 
 /** Le lot lu par la Factory : les 100 premiers ordres sans accusé, dans l'ordre des octets. Vérifié par le contrat avant de partir. */
-export async function pendingErasureOrders(pool: Pool): Promise<{ contract_version: string; orders: Order[] }> {
-  await pool.query("SELECT site_account_erasure_forget_addresses()");
+export async function pendingErasureOrders(pool: Pool, env: Env = process.env): Promise<{ contract_version: string; orders: Order[] }> {
+  await erasureHousekeeping(pool, env);
   const { rows } = await pool.query<{ order_id: string; requested_at: Date; request_refs: string[] }>(
     `SELECT order_id, requested_at, request_refs FROM site_account_erasure WHERE ack IS NULL ORDER BY order_id COLLATE "C" LIMIT ${MAX_ORDERS}`);
   const document = { contract_version: ORDERS_VERSION, orders: rows.map((r) => ({ order_id: r.order_id, requested_at: instant(r.requested_at), request_refs: [...r.request_refs].sort(byteOrder) })) };
@@ -118,11 +139,14 @@ function erasedText(document: Pick<CommerceDocument, "contract_version" | "accou
   return (document?.contract_version === "site_commerce.v2" ? document.account_messages?.erased : undefined) ?? ERASED_BUILTIN;
 }
 
-/** Tous les ordres du lien accusés : le message est écrit (mode fichier), puis l'adresse supprimée, dans la transaction de l'accusé. */
+/**
+ * Tous les ordres du lien accusés : le message est écrit (mode fichier), puis l'adresse supprimée, dans la transaction de l'accusé. Le fichier
+ * entre dans la file, dû à la fin des sept jours : l'adresse ne survit nulle part au-delà.
+ */
 async function writeNotice(client: PoolClient, env: Env, statusHash: string): Promise<string | null> {
   const open_ = await client.query("SELECT 1 FROM site_account_erasure WHERE status_hash=$1 AND ack IS NULL", [statusHash]);
   if (open_.rowCount) return null;
-  const gone = await client.query<{ recipient: string }>("DELETE FROM site_account_erasure_notice WHERE status_hash=$1 AND keep_until > now() RETURNING recipient", [statusHash]);
+  const gone = await client.query<{ recipient: string; keep_until: Date }>("DELETE FROM site_account_erasure_notice WHERE status_hash=$1 AND keep_until > now() RETURNING recipient, keep_until", [statusHash]);
   await client.query("DELETE FROM site_account_erasure_notice WHERE status_hash=$1", [statusHash]);
   const recipient = gone.rows[0]?.recipient;
   if (!recipient || ackMailMode(env) !== "fichier") return null;
@@ -131,14 +155,22 @@ async function writeNotice(client: PoolClient, env: Env, statusHash: string): Pr
   privateAckDirectory(directory);
   const { subject, body } = erasedText(await currentAccountTexts(client));
   const id = randomUUID();
-  const file = join(directory, `compte-effacement-${id}.eml`);
+  const name = `compte-effacement-${id}.eml`;
+  const file = join(directory, name);
   const created = new Date();
+  await client.query("INSERT INTO site_account_erasure_file (name, due_at) VALUES ($1, $2)", [name, gone.rows[0]!.keep_until]);
   const handle = await open(/* turbopackIgnore: true */ file, "wx", 0o600);
   try {
     // Même forme que les autres messages du compte : objet et corps encodés, aucun en-tête tiré d'une saisie.
     const mime = `From: compte@example.invalid\r\nTo: undisclosed-recipients:;\r\nSubject: =?UTF-8?B?${Buffer.from(subject).toString("base64")}?=\r\nDate: ${created.toUTCString()}\r\nMessage-ID: <${id}@example.invalid>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${Buffer.from(`Destinataire d'essai : ${recipient}\n\n${body}`).toString("base64").match(/.{1,76}/g)!.join("\r\n")}\r\n`;
     await handle.writeFile(mime); await handle.sync();
-  } finally { await handle.close(); }
+  } catch (error) {
+    // Un fichier à moitié écrit ne reste jamais : il porte l'adresse.
+    await handle.close().catch(() => undefined);
+    await unlink(/* turbopackIgnore: true */ file).catch(() => undefined);
+    throw error;
+  }
+  await handle.close();
   return file;
 }
 
@@ -154,6 +186,8 @@ export async function recordErasureAck(pool: Pool, env: Env, document: unknown):
       "SELECT request_refs, status_hash, ack FROM site_account_erasure WHERE order_id=$1 FOR UPDATE", [ack["order_id"]]);
     const order = found.rows[0];
     if (!order) { await client.query("ROLLBACK"); return { status: 404, code: "NOT_FOUND" }; }
+    // Les accusés d'un même effacement passent un par un : le dernier voit les autres fermés et écrit le message.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`account-erasure:${order.status_hash}`]);
     const check = validateErasureAck(ack, { order_id: ack["order_id"] as string, request_refs: order.request_refs });
     if (check.verdict !== "ACCEPTED") { await client.query("ROLLBACK"); return { status: 422, code: check.verdict }; }
     if (order.ack !== null) {
@@ -163,6 +197,7 @@ export async function recordErasureAck(pool: Pool, env: Env, document: unknown):
     await client.query("UPDATE site_account_erasure SET ack=$2::jsonb, acked_at=now() WHERE order_id=$1", [ack["order_id"], JSON.stringify(ack)]);
     written = await writeNotice(client, env, order.status_hash);
     await client.query("COMMIT");
+    written = null;
     return { status: 200, accepted: true };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);

@@ -49,6 +49,14 @@ CREATE TABLE site_account_erasure_notice (
 );
 COMMENT ON TABLE site_account_erasure_notice IS 'Cercle C - adresse gardée au plus 7 jours pour écrire « effacement effectué » ; donnée personnelle';
 
+-- Les fichiers privés du mode « fichier » à supprimer, par leur nom seul (aucune coordonnée) : ceux du compte effacé, dus tout de suite,
+-- et le message « effacement effectué », dû à la fin des sept jours. Supprimés après la validation, repris à chaque geste tant qu'il en reste :
+-- une panne au milieu ne perd ni n'oublie aucun fichier.
+CREATE TABLE site_account_erasure_file (
+  name   text        PRIMARY KEY CHECK (name ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}[.]eml$'),
+  due_at timestamptz NOT NULL
+);
+
 CREATE FUNCTION site_account_erasure_forget_addresses() RETURNS integer LANGUAGE sql AS $$
   WITH gone AS (DELETE FROM site_account_erasure_notice WHERE keep_until <= now() RETURNING 1) SELECT count(*)::integer FROM gone
 $$;

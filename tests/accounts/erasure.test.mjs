@@ -16,6 +16,7 @@ const { createAccountService }=require(`${build}/site-accounts/http.js`);
 const { resetAccountLimits }=require(`${build}/site-ratelimit/accounts.js`);
 const { validateErasureOrders, validateErasureAck, byteOrder }=require(`${build}/site-accounts/erasure-contract.js`);
 const { erasureOrdersHttp, erasureAckHttp }=require(`${build}/site-accounts/erasure-routes.js`);
+const { erasureHousekeeping }=require(`${build}/site-accounts/erasure.js`);
 const { signRoute }=require(`${build}/site-requests-routes/keyring.js`);
 const { sha256Hex, signResponse, RESPONSE_DOMAIN }=require(`${build}/site-publish/transport-gate.js`);
 const { verify }=require('../../.accounts-build/c0/ts/src/signing.js');
@@ -138,8 +139,9 @@ test('effacer son compte : réauthentification, tout supprimé d’un coup, suiv
  await t.test('interrupteur éteint : ni bouton ni route, la Factory lit « pas encore »',async()=>{
   const off={...env,SITE_ACCOUNT_ERASURE_ENABLED:''};
   assert.equal((await call('effacer',{body:{password},svc:createAccountService(pool,off)})).status,404);
-  assert.equal((await readOrders({env:off})).status,404);
-  assert.equal((await sendAck({},{env:off})).status,404);
+  assert.equal((await call('effacement',{body:{suivi:'x'.repeat(43)},svc:createAccountService(pool,off)})).status,404,'le suivi aussi');
+  // Sans base fournie : l'interrupteur répond avant toute ouverture de base ou de trousseau (sinon 503).
+  for(const route of [erasureOrdersHttp,erasureAckHttp]) assert.equal((await route(new Request(ORDERS,{method:route===erasureAckHttp?'POST':'GET',...(route===erasureAckHttp?{body:'{}'}:{})}),{env:off})).status,404);
  });
 
  await t.test('mauvais mot de passe : refus, le compte et ses demandes restent',async()=>{
@@ -163,8 +165,16 @@ test('effacer son compte : réauthentification, tout supprimé d’un coup, suiv
 
  await t.test('le bon mot de passe : sessions coupées, compte supprimé, coordonnées et fichiers effacés ; numéros et montants gardés',async()=>{
   const second=jar(); assert.equal((await call('login',{body:{email:alice,password},cookies:second})).status,200,'une deuxième session, sur un autre appareil');
-  const r=await call('effacer',{body:{password},cookies:aCookies});
-  assert.equal(r.status,200); assert.equal(r.body.state,'en_cours'); assert.match(r.body.suivi,/^\/compte\/effacement#suivi=[A-Za-z0-9_-]{43}$/);
+  // Le site est passé au mode gardé depuis : les fichiers écrits avant restent à supprimer. Le dossier refuse d'abord la suppression.
+  const garde=createAccountService(pool,{...env,SITE_ACK_MAIL_MODE:'garde'});
+  await chmod(dir,0o500);
+  let r;
+  try { r=await call('effacer',{body:{password},cookies:aCookies,svc:garde}); } finally { await chmod(dir,0o700); }
+  assert.equal(r.status,200,'une suppression de fichier refusée n’annule pas l’effacement validé'); assert.equal(r.body.state,'en_cours');
+  assert.deepEqual((await pool.query('SELECT name FROM site_account_erasure_file ORDER BY name')).rows.map(x=>x.name),[...aliceFiles].sort(),'les fichiers attendent dans la file');
+  for(const f of aliceFiles) assert.ok((await readdir(dir)).includes(f),`encore là : ${f}`);
+  assert.deepEqual(await erasureHousekeeping(pool,{...env,SITE_ACK_MAIL_MODE:'garde'}),{forgotten:0,removed:2},'repris au geste suivant');
+  assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_erasure_file')).rows[0].n,0); assert.match(r.body.suivi,/^\/compte\/effacement#suivi=[A-Za-z0-9_-]{43}$/);
   suivi=r.body.suivi.split('=')[1];
   assert.ok(r.headers.getSetCookie().some(c=>/^prodes-account\.session_token=;.*Max-Age=0/.test(c)),'cookie de session rendu caduc');
   for(const cookies of [aCookies,second]) assert.equal((await call('session',{method:'GET',cookies})).body.user,null,'aucune session ne survit');
@@ -228,6 +238,12 @@ test('effacer son compte : réauthentification, tout supprimé d’un coup, suiv
   const eml=await readFile(path.join(dir,notes[0]),'utf8');
   assert.match(Buffer.from(eml.split('\r\n\r\n')[1].replace(/\s/g,''),'base64').toString(),/Destinataire d'essai : alice\.effacement@example\.invalid\n\nVotre compte PRODES est effacé/);
   assert.deepEqual(await traces(alice),[],'plus aucune trace de l’adresse en base');
+  const queued=(await pool.query('SELECT name, due_at FROM site_account_erasure_file')).rows;
+  assert.equal(queued.length,1); assert.equal(queued[0].name,notes[0]);
+  assert.ok(queued[0].due_at>new Date(Date.now()+6.9*86400000)&&queued[0].due_at<=new Date(Date.now()+7*86400000),'le message lui-même est dû à la fin des sept jours');
+  await pool.query("UPDATE site_account_erasure_file SET due_at=now()");
+  assert.equal((await erasureHousekeeping(pool,env)).removed,1);
+  assert.ok(!(await readdir(dir)).includes(notes[0]),'au-delà de sept jours, l’adresse ne survit pas non plus en fichier');
  });
 
  await t.test('aucune réapparition : un nouveau compte à la même adresse ne retrouve pas les demandes effacées',async()=>{
@@ -256,4 +272,21 @@ test('deuxième preuve active : le code est exigé ; adresse oubliée après sep
  const before=(await readdir(dir)).length;
  assert.equal((await sendAck({contract_version:'site_account_erasure_ack.v1',order_id:order.order_id,erased:[],unknown:[],done_at:'2026-11-29T10:00:00Z'})).status,200);
  assert.equal((await readdir(dir)).length,before,'sans adresse, aucun message écrit');
+});
+
+test('deux derniers accusés d’un même effacement, simultanés : un seul message, l’adresse supprimée', async()=>{
+ const statusHash='b'.repeat(64);
+ for(const n of [900001,900002]) await pool.query("INSERT INTO site_account_erasure (order_id,requested_at,request_refs,status_hash) VALUES ($1,date_trunc('second',now()),'{}',$2)",[`AE-2026-${n}`,statusHash]);
+ await pool.query("INSERT INTO site_account_erasure_notice (status_hash,recipient,keep_until) VALUES ($1,'dora.effacement@example.invalid',now()+interval '7 days')",[statusHash]);
+ const before=(await readdir(dir)).filter(f=>f.startsWith('compte-effacement-')).length;
+ const ack=n=>({contract_version:'site_account_erasure_ack.v1',order_id:`AE-2026-${n}`,erased:[],unknown:[],done_at:'2026-11-29T10:00:00Z'});
+ // Base d'essai seulement : une pause après la mise à jour d'un ordre fait se chevaucher les deux transactions.
+ await pool.query("CREATE FUNCTION essai_pause() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.5); RETURN NEW; END $$");
+ await pool.query("CREATE TRIGGER essai_pause AFTER UPDATE ON site_account_erasure FOR EACH ROW EXECUTE FUNCTION essai_pause()");
+ let answers;
+ try { answers=await Promise.all([sendAck(ack(900001)),sendAck(ack(900002))]); }
+ finally { await pool.query('DROP TRIGGER essai_pause ON site_account_erasure'); await pool.query('DROP FUNCTION essai_pause()'); }
+ assert.deepEqual(answers.map(a=>a.status),[200,200]);
+ assert.equal((await readdir(dir)).filter(f=>f.startsWith('compte-effacement-')).length,before+1,'le message est écrit une fois');
+ assert.deepEqual(await traces('dora.effacement@example.invalid'),[]);
 });

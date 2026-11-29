@@ -164,8 +164,9 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     if (action === "confirm" || action === "reset") return consume(req, action, body);
     if (action === "effacer") return erase(req, body);
     if (action === "effacement") {
+      if (!erasureEnabled(env)) return refusal("Introuvable.", 404);
       const token = typeof body.suivi === "string" ? body.suivi : "";
-      const found = token.length >= 20 && token.length <= 128 ? await erasureState(pool, token) : null;
+      const found = token.length >= 20 && token.length <= 128 ? await erasureState(pool, token, env) : null;
       return found ? response(found) : refusal(UNKNOWN_LINK, 404);
     }
     if (action === "register") {

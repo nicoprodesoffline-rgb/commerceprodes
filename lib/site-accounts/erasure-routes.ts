@@ -30,8 +30,9 @@ async function gate(req: Request, scope: RouteScope, maxBytes: number, run: (dep
   };
   if (!transportSecure(req.url, req.headers)) return refuse(403, "HTTPS_REQUIRED");
   try {
+    // L'interrupteur avant toute base ou trousseau : éteint, c'est toujours 404.
+    if (!erasureEnabled(injected?.env ?? process.env)) return refuse(404, "NOT_FOUND");
     const deps = resolve(injected);
-    if (!erasureEnabled(deps.env)) return refuse(404, "NOT_FOUND");
     const keyring = deps.keyring();
     if (keyring.keys.filter((k) => k["scope"] === scope && k["status"] === "ACTIVE").length !== 1) return refuse(503, "KEY_NOT_SET");
     const body = await readBoundedBody(req, maxBytes).catch(() => null);
@@ -51,7 +52,7 @@ async function gate(req: Request, scope: RouteScope, maxBytes: number, run: (dep
 export function erasureOrdersHttp(req: Request, injected?: Partial<Deps>): Promise<Response> {
   return gate(req, SCOPE_ACCOUNT_ERASURES_READ, 0, async (deps) => {
     if (new URL(req.url).search) return json(400, { accepted: false, error_codes: ["QUERY_REFUSED"] });
-    return json(200, await pendingErasureOrders(deps.pool));
+    return json(200, await pendingErasureOrders(deps.pool, deps.env));
   }, injected);
 }
 
