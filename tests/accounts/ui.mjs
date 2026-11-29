@@ -27,7 +27,7 @@ test('comptes navigateur : mobile, clavier, inscription, confirmation, connexion
  try {
   shots=await mkdtemp(path.join(tmpdir(),'accounts-ui-'));
   pool=new pg.Pool({connectionString:URL_DB});await migrate(URL_DB,()=>{});
-  server=spawn(process.execPath,[path.join(ROOT,'node_modules/next/dist/bin/next'),'start','-H','127.0.0.1','-p','3382'],{cwd:ROOT,env:{PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:'1',SITE_ACCOUNTS_ENABLED:'1',SITE_ACCOUNT_REQUESTS_ENABLED:'1',SITE_ACCOUNTS_SECRET:'factice-navigateur-pour-tests-0123456789',SITE_PUBLIC_ORIGIN:base,SITE_DATABASE_URL:URL_DB,SITE_CATALOG_SOURCE:'fixture',SITE_CATALOG_FIXTURE:'F_SELL_WINDOWS/snapshot_s7.json',SITE_NOW_UTC:'2026-10-20T09:00:00Z'},stdio:['ignore','pipe','pipe']});server.stdout.on('data',d=>logs.push(String(d)));server.stderr.on('data',d=>logs.push(String(d)));
+  server=spawn(process.execPath,[path.join(ROOT,'node_modules/next/dist/bin/next'),'start','-H','127.0.0.1','-p','3382'],{cwd:ROOT,env:{PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:'1',SITE_ACCOUNTS_ENABLED:'1',SITE_ACCOUNT_REQUESTS_ENABLED:'1',SITE_ACCOUNT_BOOK_ENABLED:'1',SITE_ACCOUNTS_SECRET:'factice-navigateur-pour-tests-0123456789',SITE_PUBLIC_ORIGIN:base,SITE_DATABASE_URL:URL_DB,SITE_CATALOG_SOURCE:'fixture',SITE_CATALOG_FIXTURE:'F_SELL_WINDOWS/snapshot_s7.json',SITE_NOW_UTC:'2026-10-20T09:00:00Z'},stdio:['ignore','pipe','pipe']});server.stdout.on('data',d=>logs.push(String(d)));server.stderr.on('data',d=>logs.push(String(d)));
   let ready=false;for(let i=0;i<200;i++){if(server.exitCode!==null)throw Error(logs.join(''));try{await fetch(base+'/compte');ready=true;break;}catch{await delay(100);}}assert.ok(ready);
   browser=await chromium.launch({executablePath:process.env.CHROMIUM,headless:true});
   const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -61,6 +61,21 @@ test('comptes navigateur : mobile, clavier, inscription, confirmation, connexion
   const edges=await page.evaluate(()=>{const t=document.querySelector('[data-testid="account-request"] table').getBoundingClientRect();const d=document.querySelector('[data-testid="account-request-totals"]').getBoundingClientRect();return {table:t.right,totals:d.right};});
   assert.ok(Math.abs(edges.table-edges.totals)<=2,`totaux sous la colonne « Total HT » en 1440 (${JSON.stringify(edges)})`);
   await page.screenshot({path:path.join(shots,'account-request-desktop.png'),fullPage:true});
+  // Cercle C, PR 4 : le carnet, à 390 px puis en 1440.
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(base+'/compte');await page.getByTestId('account-profile').waitFor();
+  await page.getByRole('link',{name:'Mes coordonnées et adresses'}).click();await page.getByTestId('account-book').waitFor();
+  await page.getByLabel('Téléphone').fill('01 00 00 00 09');await page.getByRole('button',{name:'Enregistrer mes coordonnées'}).click();await page.getByText('Coordonnées enregistrées.').waitFor();
+  await page.getByRole('button',{name:'Ajouter une adresse de livraison'}).click();
+  await page.getByRole('button',{name:'Enregistrer l’adresse'}).click();await page.getByText('Complétez le nom, l’adresse, le code postal et la ville.').first().waitFor();
+  const form=page.getByTestId('account-address-form');
+  await form.getByLabel('Nom ou service destinataire').fill('Service technique fictif');await form.locator('#f-book-delivery-line1').fill('1 rue de l’Exemple');
+  await form.getByLabel('Code postal').fill('00000');await form.getByLabel('Ville').fill('Ville-Fictive');
+  await page.getByRole('button',{name:'Enregistrer l’adresse'}).click();await page.getByText('Adresse ajoutée.').waitFor();
+  await page.getByTestId('account-delivery').getByText('Service technique fictif, 1 rue de l’Exemple, 00000 Ville-Fictive').waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'carnet sans défilement en largeur à 390 px');
+  await page.screenshot({path:path.join(shots,'account-book-mobile.png'),fullPage:true});
+  await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:path.join(shots,'account-book-desktop.png'),fullPage:true});
   await page.goto(base+'/compte');await page.getByTestId('account-profile').waitFor();await page.setViewportSize({width:1440,height:1000});
   // Revue c3 : QR code fabriqué par le site, clé à copier, codes à garder, et activation possible seulement une fois la case cochée.
   await page.getByLabel('Votre mot de passe actuel').fill('Phrase fictive de navigateur 123456!');await page.getByRole('button',{name:'Préparer mon application'}).click();

@@ -1,0 +1,151 @@
+// Cercle C, PR 4 : carnet du compte. Personnes, adresses et demandes entièrement inventées, sous example.invalid.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { migrate } from '../../scripts/db/migrate.mjs';
+const require=createRequire(import.meta.url);
+const { createAccountService }=require('../../.accounts-build/lib/site-accounts/http.js');
+const { resetAccountLimits }=require('../../.accounts-build/lib/site-ratelimit/accounts.js');
+const { prefill }=require('../../.accounts-build/lib/site-accounts/prefill.js');
+const baseUrl=process.env.SITE_TEST_DATABASE_URL;
+assert.ok(baseUrl && /^prodes_site_[a-z0-9_]*_test$/.test(new URL(baseUrl).pathname.slice(1)), 'base dédiée requise, terminée par _test');
+const dbName=`prodes_site_accounts_book_${process.pid}_${randomUUID().replaceAll('-', '').slice(0,12)}_test`;
+const testUrl=new URL(baseUrl); testUrl.pathname=`/${dbName}`;
+const adminUrl=new URL(testUrl.href); adminUrl.pathname='/postgres'; adminUrl.username='postgres'; adminUrl.password='';
+const admin=new pg.Client({connectionString:adminUrl.href});
+const env={SITE_ACCOUNTS_ENABLED:'1',SITE_ACCOUNT_BOOK_ENABLED:'1',SITE_ACCOUNTS_SECRET:'uniquement-factice-pour-tests-0123456789',SITE_PUBLIC_ORIGIN:'http://localhost:3377'};
+let pool, service, created=false;
+before(async()=>{await admin.connect(); await admin.query(`CREATE DATABASE "${dbName}" OWNER prodes_site`); created=true; pool=new pg.Pool({connectionString:testUrl.href,max:10}); await migrate(testUrl.href,()=>{}); service=createAccountService(pool,env);});
+after(async()=>{if(pool) await pool.end(); if(created) await admin.query(`DROP DATABASE IF EXISTS "${dbName}"`); await admin.end();});
+
+function jar(){return new Map();}
+async function call(action,{method='POST',body={},cookies=jar(),svc=service,origin=env.SITE_PUBLIC_ORIGIN}={}){
+ const req=new Request(`${env.SITE_PUBLIC_ORIGIN}/api/compte/${action}`,{method,headers:{origin,'content-type':'application/json',cookie:[...cookies].map(([k,v])=>`${k}=${v}`).join('; ')},...(method==='POST'?{body:JSON.stringify(body)}:{})});
+ const r=await svc.handle(req);
+ for(const c of r.headers.getSetCookie()){const pair=c.split(';')[0];const i=pair.indexOf('=');if(pair.slice(i+1))cookies.set(pair.slice(0,i),pair.slice(i+1));else cookies.delete(pair.slice(0,i));}
+ return {status:r.status,body:(r.headers.get('content-type')??'').includes('json')?await r.json():null};
+}
+const get=(action,cookies,svc)=>call(action,{method:'GET',cookies,svc});
+const post=(action,body,cookies,opts={})=>{resetAccountLimits();return call(action,{body,cookies,...opts});};
+async function confirmLink(email){const r=await pool.query("SELECT m.body FROM site_account_mail m JOIN site_account_user u ON u.id=m.user_id WHERE m.kind='confirm' AND u.email=$1 ORDER BY m.created_at DESC LIMIT 1",[email]);return /#token=([^\s]+)/.exec(r.rows[0].body)[1];}
+const password='Une phrase fictive assez longue 123!';
+async function account(email){
+ resetAccountLimits(); assert.equal((await call('register',{body:{name:'Personne fictive',email,password,phone:'0100000000',customerType:'collectivite'}})).status,202);
+ resetAccountLimits(); assert.equal((await call('confirm',{body:{token:await confirmLink(email)}})).status,200);
+ resetAccountLimits(); const cookies=jar(); assert.equal((await call('login',{body:{email,password},cookies})).status,200); return cookies;
+}
+const address=(n,kind='delivery')=>({kind,name:`Service fictif ${n}`,line1:`${n} rue de l’Exemple`,line2:'',postal_code:'00000',city:'Ville-Fictive'});
+
+test('carnet du compte : coordonnées, adresses, cloisonnement, interrupteur et demandes déjà envoyées',async t=>{
+ const alice='alice-carnet@example.invalid', bruno='bruno-carnet@example.invalid';
+ let a, b;
+
+ await t.test('coordonnées : lues de l’inscription, modifiées avec les règles de l’inscription',async()=>{
+   a=await account(alice);
+   const start=await get('carnet',a);
+   assert.equal(start.status,200); assert.deepEqual(start.body.book,{profile:{name:'Personne fictive',email:alice,phone:'0100000000',customerType:'collectivite'},delivery:[],billing:null});
+   const ok=await post('carnet/profil',{name:'  Alice Exemple ',phone:'01 00 00 00 01',customerType:'entreprise'},a);
+   assert.equal(ok.status,200); assert.deepEqual(ok.body.book.profile,{name:'Alice Exemple',email:alice,phone:'01 00 00 00 01',customerType:'entreprise'});
+   for(const bad of [{name:'',phone:'0100000000',customerType:'autres'},{name:'A',phone:'12',customerType:'autres'},{name:'A',phone:'0100000000',customerType:'inconnue'},{name:'A\u0007',phone:'0100000000',customerType:'autres'}])
+     assert.equal((await post('carnet/profil',bad,a)).status,400,JSON.stringify(bad));
+   assert.equal((await post('carnet/profil',{name:'Autre',phone:'0100000000',customerType:'autres',email:'pirate@example.invalid'},a)).body.book.profile.email,alice,'l’e-mail ne change pas ici');
+ });
+
+ await t.test('adresses : plusieurs livraisons, une seule facturation, contrôle des champs, 20 livraisons au plus',async()=>{
+   const one=await post('carnet/adresses',address(1),a), two=await post('carnet/adresses',address(2),a);
+   assert.equal(one.status,200); assert.deepEqual(two.body.book.delivery.map(x=>x.name),['Service fictif 1','Service fictif 2']);
+   await post('carnet/adresses',address(10,'billing'),a);
+   const billing=await post('carnet/adresses',address(11,'billing'),a);
+   assert.equal(billing.body.book.billing.name,'Service fictif 11','la nouvelle facturation remplace l’ancienne');
+   assert.equal((await pool.query("SELECT count(*)::int n FROM site_account_address WHERE kind='billing'")).rows[0].n,1);
+   for(const bad of [{...address(3),city:''},{...address(3),kind:'autre'},{...address(3),postal_code:'0'.repeat(11)},{...address(3),name:'x'.repeat(121)}])
+     assert.equal((await post('carnet/adresses',bad,a)).status,400,JSON.stringify(bad));
+   for(let i=3;i<=20;i++) assert.equal((await post('carnet/adresses',address(i),a)).status,200);
+   const full=await post('carnet/adresses',address(21),a);
+   assert.equal(full.status,409); assert.match(full.body.message,/20 adresses/);
+   const id=two.body.book.delivery[1].id;
+   const edited=await post(`carnet/adresses/${id}`,{...address(2),city:'Autre-Ville-Fictive'},a);
+   assert.equal(edited.body.book.delivery.find(x=>x.id===id).city,'Autre-Ville-Fictive');
+   assert.equal((await post(`carnet/adresses/${id}`,{...address(2),line1:''},a)).status,400);
+ });
+
+ await t.test('deux personnes : l’adresse de l’autre est introuvable, en lecture comme en écriture',async()=>{
+   b=await account(bruno);
+   assert.deepEqual((await get('carnet',b)).body.book.delivery,[]);
+   const aliceAddress=(await get('carnet',a)).body.book.delivery[0];
+   const unknown=randomUUID();
+   const foreignEdit=await post(`carnet/adresses/${aliceAddress.id}`,address(99),b), unknownEdit=await post(`carnet/adresses/${unknown}`,address(99),b);
+   assert.equal(foreignEdit.status,404); assert.deepEqual(foreignEdit.body,unknownEdit.body,'adresse d’autrui = adresse inconnue');
+   const foreignDelete=await post(`carnet/adresses/${aliceAddress.id}/supprimer`,{},b), unknownDelete=await post(`carnet/adresses/${unknown}/supprimer`,{},b);
+   assert.equal(foreignDelete.status,404); assert.deepEqual(foreignDelete.body,unknownDelete.body);
+   const still=(await get('carnet',a)).body.book.delivery[0];
+   assert.deepEqual(still,aliceAddress,'l’adresse d’Alice est intacte');
+   assert.equal((await post('carnet/profil',{name:'Bruno Exemple',phone:'0100000002',customerType:'autres',userId:'compte-d-alice'},b)).status,200);
+   assert.equal((await get('carnet',a)).body.book.profile.name,'Autre','un identifiant envoyé par le navigateur ne change pas de compte');
+ });
+
+ await t.test('une demande envoyée garde sa copie des adresses quand le carnet change',async()=>{
+   const book=(await get('carnet',a)).body.book; const chosen=book.delivery[0];
+   const snapshot={delivery:{name:chosen.name,line1:chosen.line1,line2:null,postal_code:chosen.postal_code,city:chosen.city,country:'FR'},billing:null};
+   const H='a'.repeat(64); const c=await pool.connect();
+   try{
+    await c.query('BEGIN');
+    const o=await c.query(`INSERT INTO site_order (order_ref,idempotency_key,request_fingerprint,catalogue_sequence,contact,addresses,currency,total_amount,total_cents,status,access_token_sha256,created_at_utc,number,privacy_notice,amounts)
+      VALUES ('O-carnet-1','idem-O-carnet-1',$1,1,$2,$3,'EUR','20.00',2000,'RECEIVED',$1,'2026-11-02T10:00:00Z','CMD-2026-000001','v1',$4) RETURNING id`,
+      [H,{organisation:'Mairie fictive',name:'Alice Exemple',email:alice,phone:null},snapshot,{total_ht:'20.00',total_tva:'4.00',total_ttc:'24.00'}]);
+    await c.query(`INSERT INTO site_order_line (order_id,line_no,public_item_key,variant_axes,quantity,catalogue_sequence,rate_id,unit_amount,unit_cents,currency,tax_basis_or_status,offer_price_version_public,line_total,line_total_cents,item_label)
+      VALUES ($1,1,'PI-012345678','{}',2,1,'rate-1','10.00',1000,'EUR','HT','v1','20.00',2000,'Article fictif')`,[o.rows[0].id]);
+    await c.query('COMMIT');
+   } catch(e){await c.query('ROLLBACK');throw e;} finally{c.release();}
+   await post(`carnet/adresses/${chosen.id}`,{...address(1),city:'Ville-Changée'},a);
+   await post(`carnet/adresses/${chosen.id}/supprimer`,{},a);
+   const kept=(await pool.query("SELECT addresses FROM site_order WHERE order_ref='O-carnet-1'")).rows[0].addresses;
+   assert.deepEqual(kept,snapshot,'la commande garde l’adresse d’origine');
+   assert.ok(!(await get('carnet',a)).body.book.delivery.some(x=>x.id===chosen.id),'retirée du carnet');
+ });
+
+ await t.test('sans session : 401 ; compte non confirmé : 401 ; autre origine : 403 ; interrupteur éteint : 404',async()=>{
+   assert.equal((await get('carnet',jar())).status,401);
+   assert.equal((await post('carnet/adresses',address(50),jar())).status,401);
+   assert.equal((await post('carnet/adresses',address(50),a,{origin:'https://ailleurs.example.invalid'})).status,403);
+   assert.equal((await get('carnet?x=1',a)).status,404,'aucun paramètre admis');
+   assert.equal((await post('carnet/adresses/pas-un-identifiant',address(50),a)).status,404);
+   const off=createAccountService(pool,{...env,SITE_ACCOUNT_BOOK_ENABLED:''});
+   assert.equal((await get('carnet',a,off)).status,404);
+   resetAccountLimits(); assert.equal((await call('carnet/adresses',{body:address(50),cookies:a,svc:off})).status,404);
+   assert.equal((await get('session',a,off)).status,200,'les comptes restent ouverts');
+   const eve='eve-carnet@example.invalid'; const e=await account(eve);
+   await pool.query('UPDATE site_account_user SET "emailVerified"=false WHERE email=$1',[eve]);
+   assert.equal((await get('carnet',e)).status,401);
+   assert.equal((await post('carnet/adresses',address(51),e)).status,401);
+ });
+
+ await t.test('compte supprimé : son carnet part avec lui',async()=>{
+   const id=(await pool.query('SELECT id FROM site_account_user WHERE email=$1',[alice])).rows[0].id;
+   assert.ok((await pool.query('SELECT count(*)::int n FROM site_account_address WHERE user_id=$1',[id])).rows[0].n>0);
+   await pool.query('DELETE FROM site_account_user WHERE id=$1',[id]);
+   assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_address WHERE user_id=$1',[id])).rows[0].n,0);
+ });
+});
+
+test('préremplissage : seulement les champs vides ; adresses pour une commande seulement',()=>{
+ const book={profile:{name:'Alice Exemple',email:'alice@example.invalid',phone:'0100000001'},
+  delivery:[{name:'Service 1',line1:'1 rue de l’Exemple',line2:null,postal_code:'00000',city:'Ville-Fictive'},{name:'Service 2',line1:'2 rue',line2:'Bât. B',postal_code:'00001',city:'Autre'}],
+  billing:{name:'Compta',line1:'3 rue',line2:null,postal_code:'00002',city:'Facture-Ville'}};
+ const E={name:'',line1:'',line2:'',postal_code:'',city:''};
+ const blank={contact:{organisation_name:'',contact_name:'',email:'',phone:''},delivery:E,billing:E,billingOther:false};
+ const order=prefill(book,'order',blank);
+ assert.deepEqual(order.contact,{organisation_name:'',contact_name:'Alice Exemple',email:'alice@example.invalid',phone:'0100000001'},'organisation jamais devinée');
+ assert.deepEqual(order.delivery,{name:'Service 1',line1:'1 rue de l’Exemple',line2:'',postal_code:'00000',city:'Ville-Fictive'},'la première livraison du carnet');
+ assert.equal(order.billing.city,'Facture-Ville'); assert.equal(order.billingOther,true);
+ const quote=prefill(book,'quote',blank);
+ assert.deepEqual(quote.delivery,E,'un devis ne reçoit aucune adresse'); assert.equal(quote.billingOther,false); assert.equal(quote.contact.email,'alice@example.invalid');
+ const typed={contact:{organisation_name:'Mairie',contact_name:'Déjà tapé',email:'autre@example.invalid',phone:''},delivery:{...E,city:'Tapée'},billing:E,billingOther:false};
+ const kept=prefill(book,'order',typed);
+ assert.equal(kept.contact.contact_name,'Déjà tapé'); assert.equal(kept.contact.email,'autre@example.invalid'); assert.equal(kept.contact.phone,'0100000001');
+ assert.deepEqual(kept.delivery,{...E,city:'Tapée'},'une saisie commencée n’est jamais écrasée');
+ const none=prefill({...book,delivery:[],billing:null},'order',blank);
+ assert.deepEqual(none.delivery,E); assert.equal(none.billingOther,false);
+});

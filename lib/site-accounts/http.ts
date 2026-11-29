@@ -5,6 +5,7 @@ import { createAccountAuth, type AccountAuth } from "./auth";
 import { accountMail, tokenHash } from "./mail";
 import { checkTurnstile } from "./turnstile";
 import { accountRequestsEnabled, linkRequests, listRequests, readDocument, readRequest } from "./requests";
+import { accountBookEnabled, addAddress, readBook, removeAddress, updateAddress, updateProfile } from "./book";
 import { accountLimit } from "../site-ratelimit/accounts";
 import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
 import { renderSVG } from "uqr";
@@ -87,6 +88,7 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     if (early) return early;
     let body: Record<string, unknown>;
     try { body = await readBody(req); } catch (e) { return refusal("Formulaire invalide.", (e as Error).message === "BODY_TOO_LARGE" ? 413 : 400); }
+    if (action.startsWith("carnet/")) return book(req, action.slice("carnet/".length), body);
     const email = validEmail(body.email) ? body.email.toLowerCase() : "";
     // Pas de seau dépendant de l'existence du compte : toute saisie valide compte également.
     const identity = email || (typeof body.token === "string" ? tokenHash(body.token) : req.headers.get("cookie") || "");
@@ -147,6 +149,27 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     const detail = await readRequest(pool, user.id, ref);
     return detail ? cookies(state.result, response({ request: detail })) : refusal("Demande introuvable.", 404);
   }
+  /** Carnet du compte (PR 4) : écritures après les contrôles d'origine, de format et de taille de `execute`. */
+  async function book(req: Request, rest: string, body: Record<string, unknown>): Promise<Response> {
+    if (!accountBookEnabled(env)) return refusal("Introuvable.", 404);
+    const state = await session(req);
+    const user = state.data?.user as { id: string } | undefined;
+    if (!user) return cookies(state.result, refusal("Connectez-vous pour modifier votre carnet.", 401));
+    const limited = accountLimit(req.headers, "carnet", user.id, env);
+    if (limited) return limited;
+    const INVALID = "Complétez le nom, l’adresse, le code postal et la ville.";
+    const UNKNOWN = "Adresse introuvable dans votre carnet.";
+    const done = async () => cookies(state.result, response({ book: await readBook(pool, user.id) }));
+    if (rest === "profil") return await updateProfile(pool, user.id, body) === "ok" ? done() : refusal("Complétez le nom, un téléphone valide et votre catégorie.", 400);
+    if (rest === "adresses") {
+      const added = await addAddress(pool, user.id, body);
+      return added === "invalid" ? refusal(INVALID, 400) : added === "full" ? refusal("Votre carnet compte déjà 20 adresses de livraison. Retirez-en une avant d’en ajouter.", 409) : done();
+    }
+    const edit = /^adresses\/([0-9a-f-]{36})(\/supprimer)?$/.exec(rest);
+    if (!edit) return refusal("Introuvable.", 404);
+    const outcome = edit[2] ? await removeAddress(pool, user.id, edit[1]!) : await updateAddress(pool, user.id, edit[1]!, body);
+    return outcome === "ok" ? done() : outcome === "invalid" ? refusal(INVALID, 400) : refusal(UNKNOWN, 404);
+  }
   return {
     session,
     async handle(req: Request): Promise<Response> {
@@ -158,7 +181,17 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
         try { return await requests(req, action.slice("demandes".length + 1)); }
         catch { console.error("[site-accounts] ACCOUNT_REQUESTS_FAILED"); return refusal(TEMPORARY, 503); }
       }
-      if (url.search || !((req.method === "GET" && action === "session") || (req.method === "POST" && POSTS.has(action)))) return refusal("Introuvable.", 404);
+      if (req.method === "GET" && action === "carnet" && !url.search) {
+        try {
+          if (!accountBookEnabled(env)) return refusal("Introuvable.", 404);
+          const state = await session(req);
+          const user = state.data?.user as { id: string } | undefined;
+          if (!user) return cookies(state.result, refusal("Connectez-vous pour retrouver votre carnet.", 401));
+          return cookies(state.result, response({ book: await readBook(pool, user.id) }));
+        } catch { console.error("[site-accounts] ACCOUNT_BOOK_FAILED"); return refusal(TEMPORARY, 503); }
+      }
+      const bookWrite = req.method === "POST" && /^carnet\/(profil|adresses|adresses\/[0-9a-f-]{36}(\/supprimer)?)$/.test(action);
+      if (url.search || !((req.method === "GET" && action === "session") || (req.method === "POST" && POSTS.has(action)) || bookWrite)) return refusal("Introuvable.", 404);
       const start = Date.now();
       try { return await execute(req, action); }
       catch { console.error("[site-accounts] ACCOUNT_OPERATION_FAILED"); return refusal(TEMPORARY, 503); }
