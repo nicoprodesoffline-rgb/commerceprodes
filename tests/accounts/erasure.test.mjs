@@ -290,3 +290,16 @@ test('deux derniers accusés d’un même effacement, simultanés : un seul mess
  assert.equal((await readdir(dir)).filter(f=>f.startsWith('compte-effacement-')).length,before+1,'le message est écrit une fois');
  assert.deepEqual(await traces('dora.effacement@example.invalid'),[]);
 });
+
+test('file des fichiers : un fichier refusé reste en file sans retenir les suivants', async()=>{
+ const { mkdir }=await import('node:fs/promises');
+ await mkdir(path.join(dir,'a-refuse.eml')); // un dossier à ce nom : la suppression échoue, autrement que par « absent »
+ await writeFile(path.join(dir,'b-libre.eml'),'fictif',{mode:0o600});
+ await pool.query("INSERT INTO site_account_erasure_file (name,due_at) VALUES ('a-refuse.eml',now()-interval '1 minute'),('b-libre.eml',now())");
+ for(const pass of [1,2]){
+  const r=await erasureHousekeeping(pool,env);
+  assert.equal(r.removed,pass===1?1:0,`passage ${pass}`);
+  assert.deepEqual((await pool.query("SELECT name FROM site_account_erasure_file WHERE name IN ('a-refuse.eml','b-libre.eml')")).rows.map(x=>x.name),['a-refuse.eml']);
+ }
+ assert.ok(!(await readdir(dir)).includes('b-libre.eml'));
+});

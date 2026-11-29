@@ -54,12 +54,17 @@ export async function erasureHousekeeping(pool: Pool, env: Env = process.env): P
     forgotten = (await pool.query<{ n: number }>("SELECT site_account_erasure_forget_addresses() AS n")).rows[0]?.n ?? 0;
     if (!env.SITE_ACK_MAIL_DIR) return { forgotten, removed };
     const directory = privateAckDirectory(env.SITE_ACK_MAIL_DIR);
-    const due = await pool.query<{ name: string }>("SELECT name FROM site_account_erasure_file WHERE due_at <= now() ORDER BY name LIMIT 500");
+    const due = await pool.query<{ name: string }>("SELECT name FROM site_account_erasure_file WHERE due_at <= now() ORDER BY due_at, name LIMIT 500");
+    let refused = 0;
     for (const { name } of due.rows) {
-      await unlink(/* turbopackIgnore: true */ join(directory, name)).catch(ignoreMissing);
-      await pool.query("DELETE FROM site_account_erasure_file WHERE name=$1", [name]);
-      removed++;
+      // Un fichier refusé n'arrête pas les autres : il reste en file, les suivants partent.
+      try {
+        await unlink(/* turbopackIgnore: true */ join(directory, name)).catch(ignoreMissing);
+        await pool.query("DELETE FROM site_account_erasure_file WHERE name=$1", [name]);
+        removed++;
+      } catch { refused++; }
     }
+    if (refused) console.error(`[site-accounts] ACCOUNT_ERASURE_FILES_DEFERRED n=${refused}`);
   } catch { console.error("[site-accounts] ACCOUNT_ERASURE_HOUSEKEEPING_DEFERRED"); }
   return { forgotten, removed };
 }
@@ -160,17 +165,19 @@ async function writeNotice(client: PoolClient, env: Env, statusHash: string): Pr
   const created = new Date();
   await client.query("INSERT INTO site_account_erasure_file (name, due_at) VALUES ($1, $2)", [name, gone.rows[0]!.keep_until]);
   const handle = await open(/* turbopackIgnore: true */ file, "wx", 0o600);
+  let written = false;
   try {
     // Même forme que les autres messages du compte : objet et corps encodés, aucun en-tête tiré d'une saisie.
     const mime = `From: compte@example.invalid\r\nTo: undisclosed-recipients:;\r\nSubject: =?UTF-8?B?${Buffer.from(subject).toString("base64")}?=\r\nDate: ${created.toUTCString()}\r\nMessage-ID: <${id}@example.invalid>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${Buffer.from(`Destinataire d'essai : ${recipient}\n\n${body}`).toString("base64").match(/.{1,76}/g)!.join("\r\n")}\r\n`;
-    await handle.writeFile(mime); await handle.sync();
-  } catch (error) {
-    // Un fichier à moitié écrit ne reste jamais : il porte l'adresse.
-    await handle.close().catch(() => undefined);
-    await unlink(/* turbopackIgnore: true */ file).catch(() => undefined);
-    throw error;
+    await handle.writeFile(mime); await handle.sync(); await handle.close();
+    written = true;
+  } finally {
+    // Un fichier à moitié écrit ou mal fermé ne reste jamais : il porte l'adresse.
+    if (!written) {
+      await handle.close().catch(() => undefined);
+      await unlink(/* turbopackIgnore: true */ file).catch(() => undefined);
+    }
   }
-  await handle.close();
   return file;
 }
 
