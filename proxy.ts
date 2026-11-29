@@ -45,14 +45,16 @@ function isStorePage(pathname: string): boolean {
 }
 
 function csp(nonce: string): string {
+  const challenge = process.env.SITE_ACCOUNTS_ENABLED === "1" && !!process.env.SITE_TURNSTILE_SITE_KEY && !!process.env.SITE_TURNSTILE_SECRET_KEY;
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${challenge ? ' https://challenges.cloudflare.com' : ''}`,
+    `frame-src 'self'${challenge ? ' https://challenges.cloudflare.com' : ''}`,
     // Attributs `style` de React/Next (aucun CSS venu de l'utilisateur) : 'unsafe-inline' limité aux styles.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${challenge ? " https://challenges.cloudflare.com" : ""}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -107,6 +109,9 @@ export async function proxy(req: NextRequest) {
   const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64");
   const { pathname } = req.nextUrl;
 
+  const accountRoute = pathname === "/compte" || pathname.startsWith("/compte/") || pathname === "/api/compte" || pathname.startsWith("/api/compte/");
+  if (accountRoute && process.env.SITE_ACCOUNTS_ENABLED !== "1") return secure(new NextResponse(null, { status: 404, headers: { "cache-control": "no-store" } }), req, nonce);
+
   if (req.method === "POST" && CSRF_ROUTES.has(pathname)) {
     const refused = csrfRefusal(req);
     if (refused) return secure(refused, req, nonce);
@@ -153,7 +158,9 @@ export async function proxy(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp(nonce));
-  return secure(NextResponse.next({ request: { headers } }), req, nonce);
+  const next = secure(NextResponse.next({ request: { headers } }), req, nonce);
+  if (accountRoute) { next.headers.set("Cache-Control", "no-store"); next.headers.set("Referrer-Policy", "no-referrer"); next.headers.set("X-Robots-Tag", "noindex, nofollow"); }
+  return next;
 }
 
 export const config = {

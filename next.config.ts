@@ -6,7 +6,7 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
   // pdfkit lit les métriques Helvetica standard sur disque, depuis son propre paquet.
-  serverExternalPackages: ["pdfkit"],
+  serverExternalPackages: ["pdfkit", "better-auth"],
   images: { unoptimized: true },
   async headers() {
     return [
