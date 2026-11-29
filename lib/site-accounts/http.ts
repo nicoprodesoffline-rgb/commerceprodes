@@ -5,6 +5,7 @@ import { createAccountAuth, type AccountAuth } from "./auth";
 import { accountMail, tokenHash } from "./mail";
 import { refreshAccountTexts } from "./texts";
 import { checkTurnstile } from "./turnstile";
+import { accountRequestsEnabled, linkRequests, listRequests, readDocument, readRequest } from "./requests";
 import { accountLimit } from "../site-ratelimit/accounts";
 import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
 import { renderSVG } from "uqr";
@@ -131,12 +132,35 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     if (state.data && (action === "two-factor/disable" || action === "two-factor/generate-backup-codes" || (action === "two-factor/verify-totp" && !state.data.user.twoFactorEnabled))) await accountMail(pool, env, state.data.user, "two_factor_changed");
     return cookies(result, response({ status: true, ...(typeof data.totpURI === "string" ? { totpURI: data.totpURI, totpQr: totpQr(data.totpURI) } : {}), ...(data.backupCodes ? { backupCodes: data.backupCodes } : {}) }));
   }
+  /** « Mes demandes » : liste, détail, PDF. Session confirmée exigée ; rattachement par l'e-mail du compte à chaque lecture. */
+  async function requests(req: Request, rest: string): Promise<Response> {
+    if (!accountRequestsEnabled(env)) return refusal("Introuvable.", 404);
+    const state = await session(req);
+    const user = state.data?.user as { id: string; email: string } | undefined;
+    if (!user) return cookies(state.result, refusal("Connectez-vous pour retrouver vos demandes.", 401));
+    await linkRequests(pool, user.id, user.email);
+    const [ref, part] = rest.split("/");
+    if (!ref) return cookies(state.result, response({ requests: await listRequests(pool, user.id) }));
+    if (part === "document") {
+      const doc = await readDocument(pool, user.id, ref);
+      if (!doc) return refusal("Document introuvable.", 404);
+      return cookies(state.result, new Response(new Uint8Array(doc.pdf), { headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${doc.number}.pdf"`,
+        "content-length": String(doc.pdf.length), "cache-control": "no-store", "x-content-type-options": "nosniff" } }));
+    }
+    const detail = await readRequest(pool, user.id, ref);
+    return detail ? cookies(state.result, response({ request: detail })) : refusal("Demande introuvable.", 404);
+  }
   return {
     session,
     async handle(req: Request): Promise<Response> {
       if (!accountsEnabled(env)) return refusal("Introuvable.", 404);
       const url = new URL(req.url);
       const action = url.pathname.replace(/^\/api\/compte\//, "");
+      const mine = /^demandes(?:\/([A-Za-z0-9][A-Za-z0-9._:-]{0,63})(\/document)?)?$/.exec(action);
+      if (mine && req.method === "GET" && !url.search) {
+        try { return await requests(req, action.slice("demandes".length + 1)); }
+        catch { console.error("[site-accounts] ACCOUNT_REQUESTS_FAILED"); return refusal(TEMPORARY, 503); }
+      }
       if (url.search || !((req.method === "GET" && action === "session") || (req.method === "POST" && POSTS.has(action)))) return refusal("Introuvable.", 404);
       const start = Date.now();
       try { return await execute(req, action); }
