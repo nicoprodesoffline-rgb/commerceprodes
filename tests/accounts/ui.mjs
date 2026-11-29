@@ -67,12 +67,28 @@ test('comptes navigateur : mobile, clavier, inscription, confirmation, connexion
   await page.getByRole('link',{name:'Mes coordonnées et adresses'}).click();await page.getByTestId('account-book').waitFor();
   await page.getByLabel('Téléphone').fill('01 00 00 00 09');await page.getByRole('button',{name:'Enregistrer mes coordonnées'}).click();await page.getByText('Coordonnées enregistrées.').waitFor();
   await page.getByRole('button',{name:'Ajouter une adresse de livraison'}).click();
-  await page.getByRole('button',{name:'Enregistrer l’adresse'}).click();await page.getByText('Complétez le nom, l’adresse, le code postal et la ville.').first().waitFor();
+  await page.getByRole('button',{name:'Enregistrer l’adresse'}).click();
   const form=page.getByTestId('account-address-form');
+  // Revue c3 : à 390 px, le refus s'affiche dans le formulaire, sous les boutons, sans défiler.
+  const refusal=form.getByRole('alert');await refusal.waitFor();assert.match(await refusal.textContent(),/Complétez le nom/);
+  assert.ok(await refusal.evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),'le refus est visible sans défiler');
   await form.getByLabel('Nom ou service destinataire').fill('Service technique fictif');await form.locator('#f-book-delivery-line1').fill('1 rue de l’Exemple');
   await form.getByLabel('Code postal').fill('00000');await form.getByLabel('Ville').fill('Ville-Fictive');
   await page.getByRole('button',{name:'Enregistrer l’adresse'}).click();await page.getByText('Adresse ajoutée.').waitFor();
   await page.getByTestId('account-delivery').getByText('Service technique fictif, 1 rue de l’Exemple, 00000 Ville-Fictive').waitFor();
+  // Revue c3 : « Retirer » demande une confirmation dans la page ; jamais une boîte de dialogue du navigateur.
+  let dialogs=0;page.on('dialog',d=>{dialogs++;void d.dismiss();});
+  await page.getByRole('button',{name:'Retirer l’adresse Service technique fictif'}).click();
+  const ask=page.getByRole('group',{name:'Confirmer le retrait de l’adresse Service technique fictif'});await ask.waitFor();
+  await ask.getByRole('button',{name:'Annuler'}).click();
+  assert.equal(await page.getByTestId('book-address').count(),1,'annulé : l’adresse reste');
+  await page.getByRole('button',{name:'Retirer l’adresse Service technique fictif'}).click();await ask.getByRole('button',{name:'Oui, retirer'}).click();
+  await page.getByTestId('account-delivery').getByText('Adresse retirée du carnet. Les demandes déjà envoyées la gardent.').waitFor();
+  assert.equal(await page.getByTestId('book-address').count(),0);assert.equal(dialogs,0,'aucune boîte de dialogue du navigateur');
+  await page.getByRole('button',{name:'Ajouter une adresse de livraison'}).click();
+  await form.getByLabel('Nom ou service destinataire').fill('Service technique fictif');await form.locator('#f-book-delivery-line1').fill('1 rue de l’Exemple');
+  await form.getByLabel('Code postal').fill('00000');await form.getByLabel('Ville').fill('Ville-Fictive');
+  await page.getByRole('button',{name:'Enregistrer l’adresse'}).click();await page.getByText('Adresse ajoutée.').waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'carnet sans défilement en largeur à 390 px');
   await page.screenshot({path:path.join(shots,'account-book-mobile.png'),fullPage:true});
   await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:path.join(shots,'account-book-desktop.png'),fullPage:true});

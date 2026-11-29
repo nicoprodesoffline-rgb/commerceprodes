@@ -6,7 +6,7 @@ import { accountMail, tokenHash } from "./mail";
 import { refreshAccountTexts } from "./texts";
 import { checkTurnstile } from "./turnstile";
 import { accountRequestsEnabled, linkRequests, listRequests, readDocument, readRequest } from "./requests";
-import { accountBookEnabled, addAddress, readBook, removeAddress, updateAddress, updateProfile } from "./book";
+import { BOOK_WRITES, accountBookEnabled, addAddress, checkBookWrite, readBook, removeAddress, updateAddress, updateProfile } from "./book";
 import { accountLimit } from "../site-ratelimit/accounts";
 import { CART_BODY_LIMIT, accountCartEnabled, ownerToken, parseCartBody, readCart, saveCart } from "./cart";
 import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
@@ -192,7 +192,10 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     const reply = (r: Response): Response => cookies(state.result, personal(r));
     const user = state.data?.user as { id: string } | undefined;
     if (!user) return reply(refusal("Connectez-vous pour modifier votre carnet.", 401));
-    const limited = accountLimit(req.headers, "carnet", user.id, env);
+    // Un refus de validation ne coûte rien au serveur : il ne compte pas dans la limite du carnet (30 écritures en 10 minutes).
+    const invalid = checkBookWrite(rest, body);
+    if (invalid) return reply(refusal(invalid, 400));
+    const limited = accountLimit(req.headers, "carnet", user.id, env, Date.now(), BOOK_WRITES);
     if (limited) return reply(limited);
     try { return await bookWrite(user.id, rest, body, reply); }
     catch { console.error("[site-accounts] ACCOUNT_BOOK_FAILED"); return reply(refusal(TEMPORARY, 503)); }

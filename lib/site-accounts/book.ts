@@ -6,6 +6,10 @@ import { accountsEnabled, type Env } from "./config";
 export const accountBookEnabled = (env: Env = process.env): boolean => accountsEnabled(env) && env.SITE_ACCOUNT_BOOK_ENABLED === "1";
 
 export const MAX_DELIVERY_ADDRESSES = 20;
+/** Écritures acceptées par compte : 30 en 10 minutes, refus de validation non comptés (EC, 29/11). */
+export const BOOK_WRITES = { limit: 30, windowMs: 600_000 };
+export const ADDRESS_INVALID = "Complétez le nom, l’adresse, le code postal et la ville.";
+export const PROFILE_INVALID = "Complétez le nom, un téléphone valide et votre catégorie.";
 export const CUSTOMER_TYPES = ["collectivite", "particulier", "entreprise", "autres"] as const;
 export type AddressKind = "delivery" | "billing";
 export type BookAddress = Address & { id: string; kind: AddressKind };
@@ -22,6 +26,14 @@ export function checkProfile(body: Record<string, unknown>): Omit<Profile, "emai
   if (typeof phone !== "string" || !/^[+0-9 ().-]{6,30}$/.test(phone) || phone.replace(/\D/g, "").length < 6) return null;
   if (typeof customerType !== "string" || !(CUSTOMER_TYPES as readonly string[]).includes(customerType)) return null;
   return { name: name.trim(), phone: phone.trim(), customerType };
+}
+
+/** Le message de refus d'une écriture du carnet mal remplie, ou null si elle peut être tentée. Pure, sans lecture de base. */
+export function checkBookWrite(rest: string, body: Record<string, unknown>): string | null {
+  if (rest === "profil") return checkProfile(body) ? null : PROFILE_INVALID;
+  if (rest === "adresses") return (body.kind === "delivery" || body.kind === "billing") && checkAddress(body).ok ? null : ADDRESS_INVALID;
+  if (/^adresses\/[0-9a-f-]{36}$/.test(rest)) return checkAddress(body).ok ? null : ADDRESS_INVALID;
+  return null;
 }
 
 type Row = { id: string; kind: AddressKind; name: string; line1: string; line2: string | null; postal_code: string; city: string; country: "FR" };

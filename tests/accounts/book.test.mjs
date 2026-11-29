@@ -141,6 +141,21 @@ test('carnet du compte : coordonnées, adresses, cloisonnement, interrupteur et 
    assert.ok(r.headers.getSetCookie().some(c=>/session_token=[^;]+/.test(c)),'le cookie renouvelé repart avec le 503');
  });
 
+ await t.test('limite du carnet : 30 écritures acceptées par compte en 10 minutes ; les refus de validation ne comptent pas',async()=>{
+   // Une adresse réseau différente à chaque envoi (plage de documentation) : seul le seau du compte est mis à l'épreuve.
+   const proxied=createAccountService(pool,{...env,SITE_TRUSTED_PROXY_HOPS:'1'});
+   const cookie=[...b].map(([k,v])=>`${k}=${v}`).join('; '); let n=0;
+   const write=async body=>{ n++; const r=await proxied.handle(new Request(`${env.SITE_PUBLIC_ORIGIN}/api/compte/carnet/profil`,{method:'POST',
+     headers:{origin:env.SITE_PUBLIC_ORIGIN,'content-type':'application/json',cookie,'x-forwarded-for':`198.51.100.${n%250+1}`},body:JSON.stringify(body)})); return r.status; };
+   const valid={name:'Bruno Exemple',phone:'0100000002',customerType:'autres'}, invalid={...valid,phone:'12'};
+   resetAccountLimits();
+   for(let i=0;i<12;i++) assert.equal(await write(invalid),400,`refus ${i+1}`);
+   for(let i=0;i<30;i++) assert.equal(await write(valid),200,`écriture ${i+1}, après 12 refus non comptés`);
+   assert.equal(await write(valid),429,'la 31e écriture acceptée en 10 minutes est refusée');
+   assert.equal(await write(invalid),400,'un refus de validation reste un refus, pas une limite');
+   resetAccountLimits();
+ });
+
  await t.test('sans session : 401 ; compte non confirmé : 401 ; autre origine : 403 ; interrupteur éteint : 404',async()=>{
    assert.equal((await get('carnet',jar())).status,401);
    assert.equal((await post('carnet/adresses',address(50),jar())).status,401);
