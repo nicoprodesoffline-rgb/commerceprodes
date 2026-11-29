@@ -25,7 +25,7 @@ async function fake(behaviour = () => 200) {
 }
 function run(url, extra = [], { onStart } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [TOOL, "--target", url, "--visitors", "3", "--seconds", "20", "--think", "100-300", ...extra], { env: { PATH: process.env.PATH, HOME: process.env.HOME }, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [TOOL, "--target", url, "--visitors", "3", "--seconds", "20", ...(extra.includes("--think") ? [] : ["--think", "100-300"]), ...extra], { env: { PATH: process.env.PATH, HOME: process.env.HOME }, stdio: ["ignore", "pipe", "pipe"] });
     let out = ""; let err = "";
     child.stdout.on("data", (d) => { out += d; });
     child.stderr.on("data", (d) => { err += d; });
@@ -58,11 +58,11 @@ test("--target : arrêt en moins de 2 s quand le fichier d'arrêt apparaît (mê
   const stop = path.join(dir, "stop");
   const f = await fake();
   let at = 0;
-  const r = await run(f.url, ["--abort-file", stop, "--think", "3000-4000"], { onStart: () => setTimeout(() => { writeFileSync(stop, ""); at = Date.now(); }, 2500) });
+  const r = await run(f.url, ["--abort-file", stop, "--think", "6000-7000"], { onStart: () => setTimeout(() => { writeFileSync(stop, ""); at = Date.now(); }, 2500) });
   const took = Date.now() - at;
   f.server.close(); rmSync(dir, { recursive: true, force: true });
   assert.match(r.aborted, /fichier d'arrêt/);
-  assert.ok(took < 2500, `arrêt ${took} ms après le fichier`);
+  assert.ok(took < 1500, `arrêt ${took} ms après le fichier`);
 });
 
 test("--target : arrêt quand le site disparaît (connexion refusée)", async () => {
