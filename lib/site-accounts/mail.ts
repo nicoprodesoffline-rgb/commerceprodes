@@ -4,8 +4,7 @@ import { join } from "node:path";
 import type { Pool } from "pg";
 import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
 import { accountConfig, LINK_SECONDS, type Env } from "./config";
-import { readActiveCommerce } from "../site-commerce/store";
-import { accountText } from "./texts";
+import { accountText, currentAccountTexts } from "./texts";
 export const tokenHash = (token: string): string => createHash("sha256").update(token).digest("hex");
 export const verificationIdentifier = (token: string): string => createHash("sha256").update(`reset-password:${token}`).digest("base64url");
 type User = { id: string; email: string };
@@ -17,8 +16,8 @@ export async function accountMail(pool: Pool, env: Env, user: User, kind: Kind, 
   const client = await pool.connect();
   let file: string | undefined;
   try {
-    // Cercle C, étape 7 : les textes réglés dans la Factory (site_commerce.v2 actif), sinon ceux du site ; un document illisible n'est jamais servi.
-    const commerce = await readActiveCommerce(client);
+    // Cercle C, étape 7 : les textes déjà lus par la façade pour ce geste (site_commerce.v2 actif), sinon ceux du site.
+    const commerce = await currentAccountTexts(client);
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`account-mail:${user.id}:${kind}`]);
     const id = randomUUID();
@@ -26,7 +25,7 @@ export async function accountMail(pool: Pool, env: Env, user: User, kind: Kind, 
     const expires = new Date(created.getTime() + LINK_SECONDS * 1000);
     const token = kind === "two_factor_changed" ? null : resetToken ?? randomBytes(32).toString("base64url");
     const link = token ? `${accountConfig(env).origin}/compte/${kind === "confirm" ? "confirmation" : "nouveau-mot-de-passe"}#token=${encodeURIComponent(token)}` : null;
-    const { subject, body } = accountText(commerce?.document ?? null, kind, link);
+    const { subject, body } = accountText(commerce, kind, link);
     if (token) {
       // L'ancienne preuve BetterAuth de récupération est supprimée, en plus du remplacement du lien public.
       const old = await client.query("DELETE FROM site_account_link WHERE user_id=$1 AND purpose=$2 RETURNING verification_identifier", [user.id, kind]);

@@ -1,4 +1,6 @@
+import type { Pool, PoolClient } from "pg";
 import type { CommerceDocument } from "../site-commerce/document";
+import { readActiveCommerce } from "../site-commerce/store";
 
 /**
  * Cercle C, étape 7 (docs/site_commerce_v2.md) : l'objet et le texte d'un message du compte. Avec un document `site_commerce.v2` actif,
@@ -14,6 +16,25 @@ export const BUILTIN: Record<MailKind, { subject: string; body: string }> = {
   reset: { subject: "Retrouvez votre accès PRODES", body: `Choisissez un nouveau mot de passe en ouvrant ce lien puis en validant le formulaire :\n${LINK_MARK}${LINK_FOOTER}` },
   two_factor_changed: { subject: "Deuxième preuve de connexion modifiée", body: "La deuxième preuve de connexion de votre compte a été modifiée. Si vous n'êtes pas à l'origine de ce geste, retrouvez votre accès et contactez PRODES." },
 };
+
+type Texts = Pick<CommerceDocument, "contract_version" | "account_messages">;
+let latest: Texts | null = null;
+let loaded = false;
+
+/**
+ * Lu par la façade à chaque geste qui écrit un message (inscription, accès perdu, redemande), pour toute adresse, connue ou non :
+ * aucune requête de plus quand le compte existe. Une erreur de lecture ne bloque jamais le message : les textes du site s'appliquent.
+ */
+export async function refreshAccountTexts(q: Pool | PoolClient): Promise<void> {
+  try { latest = (await readActiveCommerce(q))?.document ?? null; } catch { latest = null; }
+  loaded = true;
+}
+
+/** Les textes lus en dernier ; lus maintenant seulement si aucun geste ne l'a encore fait dans ce processus. */
+export async function currentAccountTexts(q: Pool | PoolClient): Promise<Texts | null> {
+  if (!loaded) await refreshAccountTexts(q);
+  return latest;
+}
 
 export function accountText(document: Pick<CommerceDocument, "contract_version" | "account_messages"> | null, kind: MailKind, link: string | null): { subject: string; body: string } {
   const set = kind !== "two_factor_changed" && document?.contract_version === "site_commerce.v2" ? document.account_messages?.[kind] : undefined;

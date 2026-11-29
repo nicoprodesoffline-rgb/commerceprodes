@@ -12,6 +12,9 @@ import path from 'node:path';
 import { migrate } from '../../scripts/db/migrate.mjs';
 const require = createRequire(import.meta.url);
 const { accountMail } = require('../../.accounts-build/lib/site-accounts/mail.js');
+const { refreshAccountTexts } = require('../../.accounts-build/lib/site-accounts/texts.js');
+const { createAccountService } = require('../../.accounts-build/lib/site-accounts/http.js');
+const { resetAccountLimits } = require('../../.accounts-build/lib/site-ratelimit/accounts.js');
 const baseUrl = process.env.SITE_TEST_DATABASE_URL;
 assert.ok(baseUrl && /^prodes_site_[a-z0-9_]*_test$/.test(new URL(baseUrl).pathname.slice(1)), 'base dédiée requise, terminée par _test');
 const dbName = `prodes_site_accounts_texts_${process.pid}_${randomUUID().replaceAll('-', '').slice(0, 12)}_test`;
@@ -42,6 +45,7 @@ test('document v2 actif : objet et texte de la Factory, lien posé à la place d
   const doc = JSON.parse(valid.document_text);
   await pool.query('INSERT INTO site_commerce_active(singleton,commerce_sequence,publication_id,payload_sha256,document_bytes,ack_bytes) VALUES(1,$1,$2,$3,$4,$5)',
     [doc.commerce_sequence, doc.publication_id, doc.payload_sha256, Buffer.from(valid.document_text, 'utf8'), Buffer.from('{}', 'utf8')]);
+  await refreshAccountTexts(pool);
   for (const kind of ['confirm', 'reset']) {
     await accountMail(pool, { ...env, SITE_ACK_MAIL_MODE: 'fichier', SITE_ACK_MAIL_DIR: dir }, u, kind);
     const mail = await lastMail(u, kind);
@@ -57,6 +61,40 @@ test('document v2 actif : objet et texte de la Factory, lien posé à la place d
   await accountMail(pool, env, u, 'two_factor_changed');
   assert.equal((await lastMail(u, 'two_factor_changed')).subject, 'Deuxième preuve de connexion modifiée', 'hors du document : toujours le texte du site');
   await pool.query('UPDATE site_commerce_active SET payload_sha256=$1', ['0'.repeat(64)]);
+  await refreshAccountTexts(pool);
   await accountMail(pool, env, u, 'reset');
   assert.equal((await lastMail(u, 'reset')).subject, 'Retrouvez votre accès PRODES', 'document altéré : jamais servi, textes du site');
+});
+
+test('lecture du document en échec : le message est quand même écrit, avec les textes du site', async () => {
+  const u = await user();
+  await refreshAccountTexts({ query: async () => { throw Object.assign(new Error('refus simulé'), { code: '42501' }); } });
+  await accountMail(pool, env, u, 'confirm');
+  assert.equal((await lastMail(u, 'confirm')).subject, 'Confirmez votre compte PRODES');
+});
+
+test('accès perdu : la même lecture des textes pour une adresse connue ou absente (aucun délai propre au compte)', async () => {
+  const known = await user();
+  const service = createAccountService(pool, env);
+  const original = pool.query.bind(pool);
+  let reads = 0;
+  pool.query = (text, ...rest) => { if (typeof text === 'string' && text.includes('site_commerce_active')) reads += 1; return original(text, ...rest); };
+  const clientReads = [];
+  // pg appelle aussi connect(rappel) depuis pool.query : les deux formes sont gardées ; chaque client n'est enveloppé qu'une fois.
+  const connect = pool.connect.bind(pool);
+  const wrapped = new WeakSet();
+  const wrap = (c) => { if (c && !wrapped.has(c)) { wrapped.add(c); const q = c.query.bind(c); c.query = (text, ...rest) => { if (typeof text === 'string' && text.includes('site_commerce_active')) clientReads.push(text); return q(text, ...rest); }; } return c; };
+  pool.connect = (callback) => callback ? connect((err, c, done) => callback(err, wrap(c), done)) : connect().then(wrap);
+  try {
+    const ask = async (email) => {
+      resetAccountLimits(); reads = 0; clientReads.length = 0;
+      const r = await service.handle(new Request(`${env.SITE_PUBLIC_ORIGIN}/api/compte/request-reset`, { method: 'POST', headers: { origin: env.SITE_PUBLIC_ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify({ email }) }));
+      return [r.status, reads, clientReads.length];
+    };
+    const absent = await ask('absent-textes@example.invalid');
+    const present = await ask(known.email);
+    // Toute requête passe par un client (pool.query y compris) : une seule lecture du document, pour l'adresse absente comme connue.
+    assert.deepEqual([absent[0], absent[2]], [202, 1]);
+    assert.deepEqual(present, absent, 'une lecture dans les deux cas, aucune de plus quand le compte existe');
+  } finally { pool.query = original; pool.connect = connect; }
 });

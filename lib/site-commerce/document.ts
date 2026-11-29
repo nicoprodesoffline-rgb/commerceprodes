@@ -139,7 +139,8 @@ export function validateCommerce(bytes: Uint8Array): CommerceVerdict {
         if (!exact(entry, ["subject", "body"], `account_messages.${kind}`)) continue;
         if (!text(entry["subject"], 200)) bad(`account_messages.${kind}.subject`);
         else if ((entry["subject"].match(MARK) ?? []).length > 0) bad("account_messages.placeholder");
-        if (!text(entry["body"], 4000, true)) { bad(`account_messages.${kind}.body`); continue; }
+        // Contrat v2 §2 : `\n` seul permis, comme la Factory (`\r` refusé ici aussi).
+        if (!text(entry["body"], 4000, true) || entry["body"].includes("\r")) { bad(`account_messages.${kind}.body`); continue; }
         const marks: string[] = entry["body"].match(MARK) ?? [];
         if (marks.some((mark) => mark !== LINK_MARK || !LINKED.includes(kind))) bad("account_messages.placeholder");
         if (LINKED.includes(kind) && !marks.includes(LINK_MARK)) bad("account_messages.link_missing");
