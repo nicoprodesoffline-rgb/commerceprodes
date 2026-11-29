@@ -14,7 +14,7 @@ function download(codes: string[]) {
   const a = document.createElement("a"); a.href = url; a.download = "prodes-codes-de-secours.txt"; document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
 const TITLES: Record<string, string> = { "": "Votre compte", connexion: "Se connecter", inscription: "Créer votre compte", "acces-perdu": "Retrouver votre accès", confirmation: "Confirmer votre adresse e-mail", "nouveau-mot-de-passe": "Choisir un nouveau mot de passe" };
-export function AccountPanel({ page, siteKey, nonce }: { page: string; siteKey: string; nonce?: string }) {
+export function AccountPanel({ page, siteKey, nonce, requests = false }: { page: string; siteKey: string; nonce?: string; requests?: boolean }) {
   const [user, setUser] = useState<User | null>(null);
   const [loaded, setLoaded] = useState(page !== "");
   const [message, setMessage] = useState("");
@@ -65,7 +65,7 @@ export function AccountPanel({ page, siteKey, nonce }: { page: string; siteKey: 
   }
   if (!loaded) return <p role="status">Chargement de votre compte…</p>;
   if (page === "" && user) return <section className="mx-auto max-w-2xl" data-testid="account-profile">
-    <div className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-3xl">Votre compte</h1><p className="mt-4 break-words">{user.name} · {user.email}</p></div>
+    <div className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-3xl">Votre compte</h1><p className="mt-4 break-words">{user.name} · {user.email}</p>{requests && <Link href="/compte/demandes" className="mt-3 inline-flex min-h-11 items-center font-semibold underline">Mes demandes</Link>}</div>
     <button className={SECONDARY} disabled={busy} onClick={async () => { if (await send("logout", {})) window.location.assign("/compte/connexion"); }}>Se déconnecter</button></div>
     <section className="mt-10 border-t border-line pt-6"><h2 className="text-xl">Deuxième preuve de connexion</h2><p className="mt-2 text-ink-2">{user.twoFactorEnabled ? "Le code de votre application est activé." : "Facultatif : ajoutez le code d’une application d’authentification après votre mot de passe."} Gardez vos codes de secours à l’abri pour vous connecter si vous perdez votre téléphone.</p>
       <form className="mt-5 space-y-4" onSubmit={async e => { e.preventDefault(); const form=e.currentTarget; const password=new FormData(form).get("password"); const r=await send(user.twoFactorEnabled ? "two-factor/disable" : "two-factor/enable", { password }); if (r) { form.reset(); if (r.totpURI) { setSetup(r); setKept(false); setCopied(""); } else { setUser({...user,twoFactorEnabled:false}); setSetup(null); setMessage("La deuxième preuve est désactivée."); } } }}>
