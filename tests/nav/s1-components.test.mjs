@@ -229,3 +229,31 @@ test("image publiée : montrée avec son texte alternatif échappé quand la pol
   assert.match(hidden, /Visuel non disponible/);
   assert.match(render(true, { sha256: null, alt: "Chaise" }), /data-testid="media-missing"/);
 });
+
+test("page panier : chargement du panier du compte refusé = avis et bouton, jamais « Votre panier est vide »", () => {
+  const retries = [];
+  const sync = (accountSync) => ({ ready: true, ackSequence: null, acknowledge() {}, setQuantity() {}, remove() {}, lines: [], accountSync, resolveConflict() {}, dismissAccountNotice() {}, retryAccountCart: () => retries.push(1) });
+  const render = (accountSync) => {
+    const cart = sync(accountSync);
+    const { CartView } = load("components/cart/cart-view.tsx", {
+      "next/link": ({ children, href }) => React.createElement("a", { href }, children),
+      "@/components/cart/cart-provider": { MAX_QUANTITY: 1000000, useCart: () => cart },
+      "@/components/cart/use-cart-preview": { quoteAllowed: () => false, useCartPreview: () => ({ state: { kind: "empty" }, lines: [], refresh() {}, stale: false }) },
+      "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "idle" }, needsReconfirm: false, acknowledge() {} }) },
+    });
+    return renderToStaticMarkup(React.createElement(CartView));
+  };
+  const refused = render({ status: "unavailable", notice: "Votre panier n'a pas pu être chargé.", retrying: false, deviceLines: 2 });
+  assert.match(refused, /Votre panier n&#x27;a pas pu être chargé|Votre panier n'a pas pu être chargé/);
+  assert.match(refused, /Réessayer/); assert.match(refused, /Le panier de cet appareil est conservé/);
+  const emptyDevice = render({ status: "unavailable", notice: "Votre panier n'a pas pu être chargé.", retrying: false, deviceLines: 0 });
+  assert.match(emptyDevice, /Réessayer/); assert.doesNotMatch(emptyDevice, /conservé/); // appareil sans ligne : rien à « conserver »
+  assert.doesNotMatch(refused, /Votre panier est vide/);
+  assert.doesNotMatch(refused, /<button[^>]*disabled/);
+  const waiting = render({ status: "unavailable", notice: "Votre panier n'a pas pu être chargé.", retrying: true, deviceLines: 0 });
+  assert.match(waiting, /<button[^>]*disabled/); assert.doesNotMatch(waiting, /Votre panier est vide/);
+  assert.match(render({ status: "checking", notice: null }), /Chargement de votre panier/);
+  assert.doesNotMatch(render({ status: "checking", notice: null }), /Votre panier est vide/);
+  assert.match(render({ status: "synced", notice: null }), /Votre panier est vide/); // un panier réellement vide reste « vide »
+  assert.match(render({ status: "off", notice: null }), /Votre panier est vide/);
+});
