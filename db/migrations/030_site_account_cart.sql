@@ -1,4 +1,4 @@
--- Cercle C, PR 5 : panier du compte, retrouvé sur un autre appareil. Un panier par compte ; ni prix, ni coordonnées, ni lien avec les demandes ou les statistiques.
+-- Cercle C, PR 5 (migration 030) : panier du compte, retrouvé sur un autre appareil. Un panier par compte ; ni prix, ni coordonnées, ni lien avec les demandes ou les statistiques.
 -- `revision` sert à la concurrence optimiste : une écriture partie d'une version périmée est refusée, jamais écrasée en silence.
 CREATE TABLE site_account_cart (
   user_id text PRIMARY KEY REFERENCES site_account_user(id) ON DELETE CASCADE,
