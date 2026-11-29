@@ -42,6 +42,17 @@ Inscription, connexion, récupération et nouvelle confirmation ont un délai pl
 
 Tous les POST exigent JSON et l'origine publique exacte ; `Sec-Fetch-Site` étranger est refusé. Corps limités à 16 Kio. Réponses de compte sans cache, pages sans indexation et sans référent. CSP : ajout du seul domaine `https://challenges.cloudflare.com` pour le défi, sans joker. Le champ piège reste actif avec ou sans défi.
 
+## Panier du compte (PR 5)
+
+- **Interrupteur** « Sauvegarde du panier du compte » : `SITE_ACCOUNT_CART_ENABLED=1`, éteint par défaut ; fermé aussi tant que les comptes le sont. Éteint : la route répond 404 et le panier reste le brouillon de l'appareil.
+- **Ordre changé** : la PR 5 est livrée avant les PR 3 (mes demandes) et 4 (carnet), car elle ne lit ni demandes ni carnet : elle n'a besoin que de la session de la PR 2. Ordre technique interne, rien d'ouvert au public.
+- **Route** `GET|POST /api/compte/panier` (session obligatoire ; propriétaire pris dans la session, jamais dans le corps). Un panier par compte : clés publiques, axes, quantités et la génération vue ; **aucun prix**, aucune table commune avec les statistiques anonymes.
+- **Concurrence** : chaque écriture part d'une révision ; périmée, elle reçoit 409 avec l'état courant et rien n'est écrasé (deux appareils en même temps : un seul gagne).
+- **Appareil** : aucune requête tant que personne ne s'est connecté ici. À la connexion, un panier vide prend celui du compte, un compte vide reçoit celui de l'appareil, deux paniers différents demandent le choix du client (garder celui du compte, celui de l'appareil, ou réunir : chaque article une fois, la plus grande quantité, génération la plus ancienne). Ensuite chaque changement est sauvegardé 1,5 s après le dernier geste.
+- **Prix et articles** : jamais enregistrés ; l'aperçu les recalcule. La génération vue est restituée avec le panier : « Prix mis à jour » (bandeau habituel) et les codes d'article retiré de l'aperçu s'affichent donc sur un autre appareil comme sur le premier.
+- **Déconnexion** : le panier relié à un compte est effacé de l'appareil (session finie : de même) ; le panier d'un visiteur sans compte reste. Le panier d'un autre compte n'est jamais envoyé ni montré.
+- **Ne fait pas** : relance par e-mail (après B et C), partage entre personnes d'un organisme.
+
 ## Messages : aucune expédition
 
 `SITE_ACK_MAIL_MODE` absent ou `garde` écrit immédiatement le message dans `site_account_mail`. `fichier` ajoute un fichier `.eml` privé, mode 0600, sous `SITE_ACK_MAIL_DIR`, avec date et lien fabriqués pour cette écriture. `smtp` est refusé, comme les modes inconnus. Les erreurs sont journalisées par codes fixes, sans e-mail, mot de passe, corps, jeton ni erreur SQL brute. Une panne d'écriture de récupération reste une réponse publique générique pour ne pas révéler l'existence d'un compte ; le journal porte `ACCOUNT_MAIL_PREPARATION_FAILED`.

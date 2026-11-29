@@ -9,9 +9,15 @@
  * - Les prix affichés viennent TOUJOURS de `/api/site/cart/preview` ; devis et commande revalident tout.
  * Pas de cookie, pas de second panier, pas d'action serveur.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { AxisDisplay } from "@/components/site/format";
 import { emitMetric } from "@/lib/site-metrics/browser";
+import {
+  CART_KEY, HINT_KEY, MARKER_KEY, decide, fingerprint, forgetAccountCart, lineIdentity, readMarker, resolve, writeMarker,
+  type CartLine, type ServerCart,
+} from "@/lib/site-accounts/cart-sync";
+
+export { lineIdentity };
 
 export type DraftLine = {
   public_item_key: string;
@@ -31,20 +37,20 @@ type CartApi = {
   acknowledge: (sequence: number) => void;
   remove: (index: number) => void;
   clear: () => void;
+  /** Cercle C, PR 5 : état de la sauvegarde du panier du compte (« off » = aucun compte connecté ici ou interrupteur éteint). */
+  accountSync: AccountSync;
+  resolveConflict: (choice: "account" | "device" | "merge") => void;
+  dismissAccountNotice: () => void;
 };
 
+export type AccountSync =
+  | { status: "off" | "checking" | "synced" | "saving" | "error"; notice: string | null }
+  | { status: "conflict"; notice: string | null; account: { lines: number; ack: number | null }; device: { lines: number } };
+
 export const CART_ADDED_EVENT = "prodes:cart-added";
-const KEY = "prodes_site_cart_draft_v3";
+const KEY = CART_KEY;
 export const MAX_QUANTITY = 1_000_000; // C0 §6
 const Ctx = createContext<CartApi | null>(null);
-
-/** Identité de ligne C0 : clé + axes (ordre des axes indifférent, valeurs NFC). */
-export function lineIdentity(l: { public_item_key: string; variant_axes: Record<string, string> }): string {
-  const axes = Object.entries(l.variant_axes)
-    .map(([k, v]) => [k, v.normalize("NFC")] as const)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `${l.public_item_key}\u0000${JSON.stringify(axes)}`;
-}
 
 function isDraftLine(x: unknown): x is DraftLine {
   if (!x || typeof x !== "object") return false;
@@ -143,9 +149,127 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setAck(null);
   }, []);
 
+  // ---- Cercle C, PR 5 : sauvegarde du panier du compte (aucune requête tant qu'aucun compte ne s'est connecté sur cet appareil) ----
+  const linesRef = useRef(lines);
+  const ackRef = useRef(ackSequence);
+  linesRef.current = lines;
+  ackRef.current = ackSequence;
+  const [accountSync, setAccountSync] = useState<AccountSync>({ status: "off", notice: null });
+  const pending = useRef<ServerCart | null>(null);
+  const checked = useRef(false);
+  const tried = useRef("");
+  const store = (): Storage | null => {
+    try { return window.localStorage; } catch { return null; }
+  };
+  const toServer = (data: unknown): ServerCart | null => {
+    const d = data as { owner?: unknown; revision?: unknown; ack_sequence?: unknown; lines?: unknown } | null;
+    if (!d || typeof d.owner !== "string" || !Number.isSafeInteger(d.revision) || !Array.isArray(d.lines)) return null;
+    return { owner: d.owner, revision: d.revision as number, ack: Number.isSafeInteger(d.ack_sequence) ? (d.ack_sequence as number) : null, lines: d.lines.filter(isDraftLine) as CartLine[] };
+  };
+  const ERROR_NOTICE = "La sauvegarde de votre panier n'a pas abouti ; il reste sur cet appareil.";
+  const finish = useCallback((wipe: boolean) => {
+    const st = store();
+    if (st && wipe && forgetAccountCart(st)) { setLines([]); setAck(null); }
+    else if (st) { try { st.removeItem(HINT_KEY); st.removeItem(MARKER_KEY); } catch { /* sans effet */ } }
+    setAccountSync({ status: "off", notice: null });
+  }, []);
+  const remember = (server: ServerCart) => {
+    const st = store();
+    if (st) writeMarker(st, { owner: server.owner, revision: server.revision, fingerprint: fingerprint(server.lines), ack: server.ack });
+  };
+  const conflictOf = (server: ServerCart): AccountSync => ({
+    status: "conflict", notice: null, account: { lines: server.lines.length, ack: server.ack }, device: { lines: linesRef.current.length },
+  });
+  const push = useCallback(async (toSend: DraftLine[], ack: number | null, base: number) => {
+    setAccountSync((prev) => ({ status: "saving", notice: prev.notice }));
+    try {
+      const r = await fetch("/api/compte/panier", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ base_revision: base, ack_sequence: ack, lines: toSend }) });
+      if (r.status === 401) return finish(true);
+      if (r.status === 404) return finish(false);
+      const server = toServer(await r.json().catch(() => null));
+      if (r.status === 200 && server) {
+        const st = store();
+        if (st) writeMarker(st, { owner: server.owner, revision: server.revision, fingerprint: fingerprint(toSend as CartLine[]), ack });
+        setAccountSync({ status: "synced", notice: null });
+        return;
+      }
+      if (r.status === 409 && server) {
+        if (fingerprint(server.lines) === fingerprint(toSend as CartLine[]) && server.ack === ack) { remember(server); setAccountSync({ status: "synced", notice: null }); return; }
+        pending.current = server;
+        setAccountSync(conflictOf(server));
+        return;
+      }
+      setAccountSync({ status: "error", notice: ERROR_NOTICE });
+    } catch {
+      setAccountSync({ status: "error", notice: ERROR_NOTICE });
+    }
+  }, [finish]);
+
+  useEffect(() => {
+    if (!ready || checked.current) return;
+    const st = store();
+    if (!st || (st.getItem(HINT_KEY) !== "1" && readMarker(st) === null)) return;
+    checked.current = true;
+    setAccountSync({ status: "checking", notice: null });
+    void (async () => {
+      try {
+        const r = await fetch("/api/compte/panier", { credentials: "same-origin", cache: "no-store" });
+        if (r.status === 401) return finish(true);
+        if (r.status === 404) return finish(false);
+        const server = r.ok ? toServer(await r.json()) : null;
+        if (!server) throw new Error("PANIER_ILLISIBLE");
+        let local = { lines: linesRef.current as CartLine[], ack: ackRef.current };
+        let marker = readMarker(st);
+        if (marker !== null && marker.owner !== server.owner) {
+          // Le panier de cet appareil est celui d'un autre compte : il n'est jamais envoyé ni montré à celui-ci.
+          setLines([]); setAck(null); local = { lines: [], ack: null }; marker = null;
+        }
+        const todo = decide(local, server, marker);
+        if (todo === "in_sync") { remember(server); setAccountSync({ status: "synced", notice: null }); }
+        else if (todo === "adopt_server") {
+          setLines(server.lines as DraftLine[]); setAck(server.ack); remember(server);
+          setAccountSync({ status: "synced", notice: server.lines.length > 0 ? "Votre panier du compte a été retrouvé sur cet appareil." : null });
+        } else if (todo === "push") void push(local.lines as DraftLine[], local.ack, server.revision);
+        else { pending.current = server; setAccountSync(conflictOf(server)); }
+      } catch {
+        setAccountSync({ status: "error", notice: ERROR_NOTICE });
+      }
+    })();
+  }, [ready, finish, push]);
+
+  // Chaque changement du panier d'un appareil relié à un compte est sauvegardé (une seconde et demie après le dernier geste) ; un échec n'est pas rejoué en boucle.
+  useEffect(() => {
+    if (!ready || (accountSync.status !== "synced" && accountSync.status !== "error")) return;
+    const st = store();
+    const marker = st ? readMarker(st) : null;
+    if (!st || marker === null) return;
+    if (fingerprint(lines as CartLine[]) === marker.fingerprint && ackSequence === marker.ack) return;
+    const key = `${fingerprint(lines as CartLine[])}|${ackSequence}`;
+    if (accountSync.status === "error" && tried.current === key) return;
+    const timer = setTimeout(() => {
+      const fresh = readMarker(st);
+      if (fresh === null) return;
+      tried.current = key;
+      void push(linesRef.current, ackRef.current, fresh.revision);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [lines, ackSequence, ready, accountSync.status, push]);
+
+  const resolveConflict = useCallback((choice: "account" | "device" | "merge") => {
+    const server = pending.current;
+    if (!server) return;
+    pending.current = null;
+    const next = resolve(choice, { lines: linesRef.current as CartLine[], ack: ackRef.current }, server);
+    setLines(next.lines as DraftLine[]);
+    setAck(next.ack);
+    if (choice === "account") { remember(server); setAccountSync({ status: "synced", notice: "Le panier de votre compte est rétabli sur cet appareil." }); }
+    else void push(next.lines as DraftLine[], next.ack, server.revision);
+  }, [push]);
+  const dismissAccountNotice = useCallback(() => setAccountSync((prev) => (prev.status === "conflict" ? prev : { ...prev, notice: null })), []);
+
   const api = useMemo(
-    () => ({ lines, ackSequence, ready, add, setQuantity, acknowledge, remove, clear }),
-    [lines, ackSequence, ready, add, setQuantity, acknowledge, remove, clear],
+    () => ({ lines, ackSequence, ready, add, setQuantity, acknowledge, remove, clear, accountSync, resolveConflict, dismissAccountNotice }),
+    [lines, ackSequence, ready, add, setQuantity, acknowledge, remove, clear, accountSync, resolveConflict, dismissAccountNotice],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

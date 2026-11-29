@@ -1,4 +1,5 @@
 "use client";
+import { forgetAccountCart, noteLogin } from "@/lib/site-accounts/cart-sync";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Turnstile } from "./turnstile";
@@ -49,14 +50,14 @@ export function AccountPanel({ page, siteKey, nonce }: { page: string; siteKey: 
     const r = await send(action, { ...data, token, turnstileToken });
     if (!r) return;
     if (action === "login" && r.twoFactorRedirect) { setSecond(true); form.reset(); return; }
-    if (["login", "two-factor/verify-totp", "two-factor/verify-backup-code"].includes(action)) window.location.assign("/compte");
+    if (["login", "two-factor/verify-totp", "two-factor/verify-backup-code"].includes(action)) { if (!r.twoFactorRedirect) { try { noteLogin(window.localStorage); } catch { /* stockage indisponible */ } } window.location.assign("/compte"); }
     else if (action === "confirm" || action === "reset") { setToken(""); setMessage(action === "confirm" ? "Votre adresse est confirmée. Vous pouvez vous connecter." : "Votre mot de passe est modifié. Reconnectez-vous sur vos appareils."); form.reset(); }
     else form.reset();
   }
   if (!loaded) return <p role="status">Chargement de votre compte…</p>;
   if (page === "" && user) return <section className="mx-auto max-w-2xl" data-testid="account-profile">
     <h1 className="text-3xl">Votre compte</h1><p className="mt-4 break-words">{user.name} · {user.email}</p>
-    <button className={`${BUTTON} mt-5`} disabled={busy} onClick={async () => { if (await send("logout", {})) window.location.assign("/compte/connexion"); }}>Se déconnecter</button>
+    <button className={`${BUTTON} mt-5`} disabled={busy} onClick={async () => { if (await send("logout", {})) { try { forgetAccountCart(window.localStorage); } catch { /* stockage indisponible */ } window.location.assign("/compte/connexion"); } }}>Se déconnecter</button>
     <section className="mt-10 border-t border-line pt-6"><h2 className="text-xl">Deuxième preuve de connexion</h2><p className="mt-2 text-ink-2">{user.twoFactorEnabled ? "Le code de votre application est activé." : "Facultatif : ajoutez le code d’une application d’authentification après votre mot de passe."} Gardez vos codes de secours à l’abri pour vous connecter si vous perdez votre téléphone.</p>
       <form className="mt-5 space-y-4" onSubmit={async e => { e.preventDefault(); const form=e.currentTarget; const password=new FormData(form).get("password"); const r=await send(user.twoFactorEnabled ? "two-factor/disable" : "two-factor/enable", { password }); if (r) { form.reset(); if (r.totpURI) { setSetup(r); setCodes(r.backupCodes); } else { setUser({...user,twoFactorEnabled:false}); setSetup(null); setCodes([]); setMessage("La deuxième preuve est désactivée."); } } }}>
         {field("password", "Votre mot de passe actuel", "password", "current-password")}

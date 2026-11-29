@@ -6,6 +6,7 @@
  * « Passer commande » si toutes les lignes sont chiffrées, sinon « Demander un devis » seulement.
  */
 import Link from "next/link";
+import { AccountCartNotice } from "@/components/cart/account-cart-notice";
 import { useCart } from "@/components/cart/cart-provider";
 import { CartLines, PreviewProblem, StaleBanner } from "@/components/cart/cart-summary";
 import { TaxTotals } from "@/components/cart/tax-totals";
@@ -32,6 +33,7 @@ export function CartView() {
 
   return (
     <div className="space-y-6">
+      <AccountCartNotice />
       {state.kind === "ready" && stale && ackSequence !== null && <StaleBanner from={ackSequence} to={state.preview.catalogue_sequence} onAck={() => acknowledge(state.preview.catalogue_sequence)} />}
       {(state.kind === "unavailable" || state.kind === "refused" || state.kind === "network") && (
         <PreviewProblem kind={state.kind} codes={state.kind === "unavailable" ? [state.code] : state.kind === "refused" ? state.codes : ["NETWORK"]} onRetry={refresh} />
