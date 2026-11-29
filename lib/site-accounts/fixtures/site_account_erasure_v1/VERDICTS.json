@@ -1,0 +1,39 @@
+{
+ "ack_order": {
+  "order_id": "AE-2026-000001",
+  "request_refs": [
+   "REQ-0001",
+   "REQ-0002"
+  ],
+  "requested_at": "2026-11-28T09:00:00Z"
+ },
+ "label": "STAGING_FIXTURE",
+ "verdicts": {
+  "acks": {
+   "accepted": "ACCEPTED",
+   "extra_member": "KEY_UNKNOWN",
+   "order_id_mismatch": "ORDER_ID_MISMATCH",
+   "refs_mismatch": "ACK_REFS_MISMATCH",
+   "refs_overlap": "ACK_REFS_MISMATCH"
+  },
+  "orders": {
+   "accepted": "ACCEPTED",
+   "date_impossible": "DATE_INVALID",
+   "date_not_utc": "DATE_INVALID",
+   "empty": "ACCEPTED",
+   "extra_envelope_member": "KEY_UNKNOWN",
+   "missing_member": "KEY_MISSING",
+   "order_duplicate": "ORDER_DUPLICATE",
+   "order_id_invalid": "ORDER_ID_INVALID",
+   "orders_too_many": "ORDERS_TOO_MANY",
+   "orders_unsorted": "ORDERS_UNSORTED",
+   "personal_member": "KEY_UNKNOWN",
+   "ref_duplicate": "REF_DUPLICATE",
+   "ref_not_text": "REFS_INVALID",
+   "ref_too_long": "REFS_INVALID",
+   "refs_too_many": "REFS_TOO_MANY",
+   "refs_unsorted": "REFS_UNSORTED",
+   "version_unknown": "VERSION_UNKNOWN"
+  }
+ }
+}
