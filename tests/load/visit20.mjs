@@ -86,16 +86,25 @@ async function main() {
     let aborted = null;
     const record = (name, ms, status, note) => {
       requests += 1;
-      if (TARGET && !aborted && status >= 500) aborted = `première réponse ${status} sur ${name}`;
+      if (TARGET && !aborted && (status >= 500 || status === 0)) aborted = status === 0 ? `site injoignable ou délai dépassé sur ${name} (${note})` : `première réponse ${status} sur ${name}`;
       if (status === 200) { if (!lat.has(name)) lat.set(name, []); lat.get(name).push(ms); } else errors.push({ name, status, note: note ?? null });
     };
     const stopAt = Date.now() + SECONDS * 1000;
     const samples = [];
     const sampler = child ? setInterval(() => { try { samples.push(tree(child.pid)); } catch { /* arrêt */ } }, 1000) : null;
     const think = () => (THINK_MAX === 0 ? 0 : THINK_MIN + Math.random() * (THINK_MAX - THINK_MIN));
+    // Pause découpée en tranches de 200 ms : le fichier d'arrêt et les erreurs sont vus sans attendre la fin de la réflexion du visiteur.
+    const nap = async (ms) => {
+      for (let left = ms; left > 0 && !aborted; left -= 200) {
+        if (ABORT_FILE && existsSync(ABORT_FILE)) aborted ??= `fichier d'arrêt posé (${ABORT_FILE})`;
+        await sleep(Math.min(200, left));
+      }
+    };
     async function visit(i) {
       const headers = { ...(TARGET ? {} : { "x-forwarded-for": `203.0.113.${i + 1}` }), ...REMOTE_AUTH };
       const one = async (name, p, init) => {
+        if (ABORT_FILE && existsSync(ABORT_FILE)) aborted ??= `fichier d'arrêt posé (${ABORT_FILE})`;
+        if (aborted) return;
         const t0 = performance.now();
         try {
           const r = await fetch(BASE + p, { ...init, headers: { ...headers, ...(init?.headers ?? {}) }, signal: AbortSignal.timeout(10_000) });
@@ -105,16 +114,15 @@ async function main() {
       };
       let n = 0;
       while (Date.now() < stopAt && !aborted) {
-        if (ABORT_FILE && existsSync(ABORT_FILE)) aborted = `fichier d'arrêt posé (${ABORT_FILE})`;
         for (const [name, p] of pagesList) {
           if (Date.now() >= stopAt || aborted) break;
           await one(name, p);
-          await sleep(name === "recherche_suggestions" ? 300 : think());
+          await nap(name === "recherche_suggestions" ? 300 : think());
         }
         n += 1;
         if (n % 3 === 0 && Date.now() < stopAt && !aborted && !TARGET) {
           await one("calcul_panier", "/api/site/cart/preview", { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ lines: [{ public_item_key: "PI-000000CHJ", variant_axes: {}, quantity: 10 }] }) });
-          await sleep(think());
+          await nap(think());
         }
       }
     }
