@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { disableAccountCart, forgetAccountCart, SESSION_EVENT } from "@/lib/site-accounts/cart-sync";
 
 /**
  * Cercle C, PR 8 : fermer son compte, puis suivre l'effacement par un lien privé. Le compte disparaît au clic : l'état ne se lit plus
@@ -27,8 +28,11 @@ export function AccountErasureForm({ twoFactor }: { twoFactor: boolean }) {
     if (busy) return;
     const data = Object.fromEntries(new FormData(e.currentTarget));
     setBusy(true); setMessage("");
+    // Comme à la déconnexion : le panier du compte s'arrête avant l'envoi ; le brouillon qui lui appartenait est oublié ensuite.
+    try { disableAccountCart(window.localStorage); } catch { /* stockage indisponible */ }
+    window.dispatchEvent(new Event(SESSION_EVENT));
     const r = await post("effacer", { password: data.password, ...(twoFactor ? { code: data.code, backup } : {}) });
-    if (r.ok && typeof r.data.suivi === "string") { window.location.assign(r.data.suivi); return; }
+    if (r.ok && typeof r.data.suivi === "string") { try { forgetAccountCart(window.localStorage); } catch { /* stockage indisponible */ } window.location.assign(r.data.suivi); return; }
     setBusy(false); setMessage(typeof r.data.message === "string" ? r.data.message : "Réessayez dans un instant.");
     setTimeout(() => result.current?.focus(), 0);
   }

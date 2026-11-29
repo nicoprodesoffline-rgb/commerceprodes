@@ -212,7 +212,8 @@ test('connexion réelle du panneau : invalider A avant le POST et pendant la lec
     require: (name) => name === 'react' ? { useState: (value) => [value, () => {}], useRef: (current) => ({ current }), useEffect() {} }
       : name === '@/lib/site-accounts/cart-sync' ? S
       : name === 'next/link' ? { default: () => null }
-      : name === './turnstile' ? { Turnstile: () => null } : require(name),
+      : name === './turnstile' ? { Turnstile: () => null }
+      : name === './account-erasure' ? { AccountErasureForm: () => null } : require(name),
   });
   const tree = exports.AccountPanel({ page: 'connexion', siteKey: '' });
   const findForm = (node) => node?.type === 'form' ? node : (Array.isArray(node?.props?.children) ? node.props.children : [node?.props?.children]).map((child) => child && typeof child === 'object' ? findForm(child) : null).find(Boolean);
