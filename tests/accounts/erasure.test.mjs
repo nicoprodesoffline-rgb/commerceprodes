@@ -153,6 +153,8 @@ test('effacer son compte : réauthentification, tout supprimé d’un coup, suiv
   aliceFiles=[await ackFile(q1,alice)]; const brunoFile=await ackFile(other,bruno);
   aliceId=(await pool.query('SELECT id FROM site_account_user WHERE email=$1',[alice])).rows[0].id;
   await pool.query(`INSERT INTO site_account_cart (user_id,revision,lines) VALUES ($1,1,'[{"public_item_key":"PI-012345678","variant_axes":{},"quantity":2}]')`,[aliceId]);
+  // Le carnet (#39) : une livraison et une facturation fictives, effacées avec le compte.
+  await pool.query("INSERT INTO site_account_address (user_id,kind,name,line1,postal_code,city) VALUES ($1,'delivery','Carnet Fictif Livraison','1 rue Fictive-Carnet','00000','Villefictive'),($1,'billing','Carnet Fictif Facturation','2 rue Fictive-Carnet','00000','Villefictive')",[aliceId]);
   aliceFiles.push(...(await pool.query('SELECT id FROM site_account_mail WHERE user_id=$1 AND file_written_at IS NOT NULL',[aliceId])).rows.map(r=>`compte-${r.id}.eml`));
   assert.equal(aliceFiles.length,2); const files=await readdir(dir); for(const f of [...aliceFiles,brunoFile]) assert.ok(files.includes(f),f);
   for(const body of [{password:'Une autre phrase fictive tout aussi longue'},{},{password:''}]){
@@ -181,6 +183,8 @@ test('effacer son compte : réauthentification, tout supprimé d’un coup, suiv
   assert.equal((await call('login',{body:{email:alice,password}})).status,401);
   assert.deepEqual(await traces(aliceId),[],'aucune ligne ne garde l’identifiant du compte');
   assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_cart')).rows[0].n,0,'le panier du compte est effacé avec lui');
+  assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_address WHERE user_id=$1',[aliceId])).rows[0].n,0,'le carnet est effacé avec lui');
+  assert.deepEqual(await traces('Fictive-Carnet'),[],'aucune adresse du carnet ne reste, nulle part');
   assert.deepEqual(await traces(alice),['site_account_erasure_notice.recipient'],'l’adresse n’est plus que dans la table du message de fin');
   for(const req of [q1,o2]){
    const row=(await pool.query(`SELECT contact, number, amounts, document_pdf, coordinates_erased_at FROM ${req.table} WHERE ${req.col}=$1`,[req.ref])).rows[0];
@@ -195,8 +199,8 @@ test('effacer son compte : réauthentification, tout supprimé d’un coup, suiv
 
  await t.test('toute table rattachée à un compte s’efface avec lui (schéma) ; un ordre ne se réécrit ni ne se supprime',async()=>{
   const fks=(await pool.query(`SELECT c.conrelid::regclass::text AS t, c.confdeltype FROM pg_constraint c WHERE c.contype='f' AND c.confrelid='site_account_user'::regclass`)).rows;
-  assert.ok(fks.length>=7,'sessions, mot de passe, deuxième preuve, liens, messages, rattachements, panier');
-  assert.ok(fks.some(fk=>fk.t==='site_account_cart')); for(const fk of fks) assert.equal(fk.confdeltype,'c',`${fk.t} : ON DELETE CASCADE exigé`);
+  assert.ok(fks.length>=8,'sessions, mot de passe, deuxième preuve, liens, messages, rattachements, panier, carnet');
+  assert.ok(fks.some(fk=>fk.t==='site_account_cart')); assert.ok(fks.some(fk=>fk.t==='site_account_address'),'le carnet est rattaché au compte'); for(const fk of fks) assert.equal(fk.confdeltype,'c',`${fk.t} : ON DELETE CASCADE exigé`);
   await assert.rejects(pool.query('UPDATE site_account_erasure SET request_refs=$1',[[]]),/seul l'accusé/);
   await assert.rejects(pool.query('DELETE FROM site_account_erasure'),/ne se supprime pas/);
  });
