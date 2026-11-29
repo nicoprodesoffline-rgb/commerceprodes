@@ -14,16 +14,20 @@ export type RequestDetail = RequestSummary & { lines: RequestLine[]; total_ht: s
 
 /**
  * Rattache au compte les demandes non effacées dont le contact porte son e-mail confirmé. Une demande ne se rattache qu'à
- * un compte (clé primaire) ; refaire le geste ne change rien. Seules les demandes numérotées du cercle 5 s'affichent.
+ * un compte (clé primaire) ; refaire le geste ne change rien, et un second compte ne la reprend jamais. Un compte non
+ * confirmé ne rattache rien, même appelé directement. Seules les demandes numérotées du cercle 5 s'affichent.
  */
 export async function linkRequests(pool: Pool, userId: string, email: string): Promise<void> {
   await pool.query(
     `INSERT INTO site_account_request (user_id, kind, request_ref)
-       SELECT $1, 'quote_request', quote_ref FROM site_quote_request
-        WHERE coordinates_erased_at IS NULL AND number IS NOT NULL AND lower(contact ->> 'email') = lower($2)
-       UNION ALL
-       SELECT $1, 'order', order_ref FROM site_order
-        WHERE coordinates_erased_at IS NULL AND number IS NOT NULL AND lower(contact ->> 'email') = lower($2)
+       SELECT * FROM (
+         SELECT $1::text AS user_id, 'quote_request'::text AS kind, quote_ref AS request_ref FROM site_quote_request
+          WHERE coordinates_erased_at IS NULL AND number IS NOT NULL AND lower(contact ->> 'email') = lower($2)
+         UNION ALL
+         SELECT $1, 'order', order_ref FROM site_order
+          WHERE coordinates_erased_at IS NULL AND number IS NOT NULL AND lower(contact ->> 'email') = lower($2)
+       ) found
+        WHERE EXISTS (SELECT 1 FROM site_account_user u WHERE u.id = $1 AND u."emailVerified")
      ON CONFLICT (kind, request_ref) DO NOTHING`,
     [userId, email],
   );

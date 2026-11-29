@@ -57,6 +57,10 @@ test('comptes navigateur : mobile, clavier, inscription, confirmation, connexion
   await page.getByRole('cell',{name:'Article fictif'}).waitFor();await page.getByRole('link',{name:'Télécharger le PDF'}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'détail sans défilement en largeur à 390 px');
   await page.screenshot({path:path.join(shots,'account-request-mobile.png'),fullPage:true});
+  await page.setViewportSize({width:1440,height:1000});
+  const edges=await page.evaluate(()=>{const t=document.querySelector('[data-testid="account-request"] table').getBoundingClientRect();const d=document.querySelector('[data-testid="account-request-totals"]').getBoundingClientRect();return {table:t.right,totals:d.right};});
+  assert.ok(Math.abs(edges.table-edges.totals)<=2,`totaux sous la colonne « Total HT » en 1440 (${JSON.stringify(edges)})`);
+  await page.screenshot({path:path.join(shots,'account-request-desktop.png'),fullPage:true});
   await page.goto(base+'/compte');await page.getByTestId('account-profile').waitFor();await page.setViewportSize({width:1440,height:1000});
   // Revue c3 : QR code fabriqué par le site, clé à copier, codes à garder, et activation possible seulement une fois la case cochée.
   await page.getByLabel('Votre mot de passe actuel').fill('Phrase fictive de navigateur 123456!');await page.getByRole('button',{name:'Préparer mon application'}).click();

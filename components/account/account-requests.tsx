@@ -43,14 +43,14 @@ export function AccountRequests({ enabled, reference }: { enabled: boolean; refe
         <thead><tr className="border-b border-line"><th scope="col" className="py-2 pr-3">Produit</th><th scope="col" className="py-2 pr-3 text-right">Quantité</th><th scope="col" className="py-2 pr-3 text-right">Prix unitaire HT</th><th scope="col" className="py-2 text-right">Total HT</th></tr></thead>
         <tbody>{detail.lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-2 pr-3">{l.label ?? "Produit"}</td><td className="py-2 pr-3 text-right">{l.quantity}</td><td className="py-2 pr-3 text-right">{l.unit_ht === null ? "Sur devis" : euros(l.unit_ht)}</td><td className="py-2 text-right">{l.total_ht === null ? "Sur devis" : euros(l.total_ht)}</td></tr>)}</tbody>
       </table></div>
-      <dl className="mt-6 grid max-w-sm grid-cols-2 gap-y-1">
+      <dl className="ml-auto mt-6 grid max-w-sm grid-cols-2 gap-y-1" data-testid="account-request-totals">
         {detail.delivery && <><dt>Livraison</dt><dd className="text-right">{detail.delivery}</dd></>}
         <dt>Total HT</dt><dd className="text-right">{euros(detail.total_ht)}</dd>
         <dt>TVA</dt><dd className="text-right">{euros(detail.total_tva)}</dd>
         <dt className="font-semibold">Total TTC</dt><dd className="text-right font-semibold">{euros(detail.total_ttc)}</dd>
       </dl>
       {detail.document ? <a href={`/api/compte/demandes/${encodeURIComponent(detail.ref)}/document`} className="mt-6 inline-flex min-h-12 items-center justify-center rounded-[9px] bg-brand px-5 font-semibold text-white hover:bg-brand-dark">Télécharger le PDF</a>
-        : <p className="mt-6 text-ink-2">Le PDF sera disponible ici dès que notre équipe aura reçu la demande.</p>}
+        : <p className="mt-6 text-ink-2">Le PDF sera disponible ici dès que la demande aura été transmise à notre équipe.</p>}
     </section>;
   }
   if (!list) return <p role="status">Chargement de vos demandes…</p>;
