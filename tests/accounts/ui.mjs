@@ -44,7 +44,18 @@ test('comptes navigateur : mobile, clavier, inscription, confirmation, connexion
   const storage=await page.evaluate(()=>JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]));assert.ok(!storage.includes(sessionCookie.value));assert.ok(!storage.includes('camille-ui@example.invalid'));assert.ok(!storage.includes('Phrase fictive de navigateur'));
   assert.ok(!(await page.evaluate(()=>document.cookie)).includes('prodes-account.session_token'));
   await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:path.join(shots,'account-desktop.png'),fullPage:true});
-  await page.getByRole('button',{name:'Se déconnecter'}).click();await page.getByRole('button',{name:'Se connecter',exact:true}).waitFor();assert.deepEqual(errors,[]);
+  // Revue c3 : QR code fabriqué par le site, clé à copier, codes à garder, et activation possible seulement une fois la case cochée.
+  await page.getByLabel('Votre mot de passe actuel').fill('Phrase fictive de navigateur 123456!');await page.getByRole('button',{name:'Préparer mon application'}).click();
+  const qr=page.getByRole('img',{name:'QR code à scanner avec votre application d’authentification'});await qr.waitFor();assert.match(await qr.getAttribute('src'),/^data:image\/svg\+xml;base64,/);
+  assert.match(await page.getByRole('link',{name:'Ajouter à mon application'}).getAttribute('href'),/^otpauth:\/\/totp\//);
+  assert.equal(await page.getByRole('list',{name:'Codes de secours'}).getByRole('listitem').count(),10);
+  await page.getByRole('button',{name:'Télécharger (.txt)'}).waitFor();await page.getByText('Ils ne seront plus affichés après l’activation.').waitFor();
+  const confirm=page.getByRole('button',{name:'Confirmer l’activation'});assert.equal(await confirm.isDisabled(),true);
+  await page.getByLabel('J’ai gardé mes codes de secours').check();assert.equal(await confirm.isDisabled(),false);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.getByRole('button',{name:'Se déconnecter'}).click();await page.getByRole('button',{name:'Se connecter',exact:true}).waitFor();
+  assert.equal(await page.getByRole('navigation',{name:'Accès au compte'}).getByRole('link',{name:'Se connecter'}).count(),0,'pas de lien vers la page courante');
+  assert.equal(await page.getByRole('navigation',{name:'Accès au compte'}).getByRole('link').count(),2);assert.deepEqual(errors,[]);
  } finally {
   await browser?.close();if(server?.exitCode===null){const done=new Promise(r=>server.once('exit',r));server.kill('SIGTERM');await done;}await pool?.end();await admin.query(`DROP DATABASE "${name}"`);await admin.end();if(shots)await rm(shots,{recursive:true});
  }

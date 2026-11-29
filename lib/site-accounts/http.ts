@@ -6,7 +6,12 @@ import { accountMail, tokenHash } from "./mail";
 import { checkTurnstile } from "./turnstile";
 import { accountLimit } from "../site-ratelimit/accounts";
 import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
+import { renderSVG } from "uqr";
 const GENERIC = "Si cette adresse permet ce geste, un message de compte est préparé. Consultez votre messagerie.";
+// Revue d'interface c3 (#35) : même réponse que l'adresse soit connue ou non, mais avec les mots du client.
+const REGISTERED = "Si cette adresse peut ouvrir un compte, nous venons de vous écrire. Ouvrez le message pour confirmer votre adresse.";
+/** QR code de l'adresse otpauth, fabriqué ici (jamais par un service tiers), servi en image data: déjà admise par la CSP. */
+const totpQr = (uri: string): string => `data:image/svg+xml;base64,${Buffer.from(renderSVG(uri, { border: 2 })).toString("base64")}`;
 const BAD_LOGIN = "Connexion refusée. Vérifiez vos informations ou retrouvez votre accès.";
 const TEMPORARY = "Service momentanément indisponible, réessayez dans un instant.";
 const POSTS = new Set(["register", "login", "logout", "request-reset", "resend-confirm", "confirm", "reset", "two-factor/enable", "two-factor/disable", "two-factor/verify-totp", "two-factor/verify-backup-code", "two-factor/generate-backup-codes"]);
@@ -87,7 +92,7 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     const limited = action === "logout" ? null : accountLimit(req.headers, action, identity, env);
     if (limited) return limited;
     if (["register", "request-reset", "resend-confirm"].includes(action)) {
-      if (body.website) return response({ message: GENERIC }, 202);
+      if (body.website) return response({ message: action === "register" ? REGISTERED : GENERIC }, 202);
       if (!email) return refusal("Saisissez une adresse e-mail valide.", 400);
       if (!await challenge(env, typeof body.turnstileToken === "string" ? body.turnstileToken : "", action === "request-reset" ? "reset" : "signup")) return refusal(TEMPORARY, 503);
     }
@@ -96,7 +101,7 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
       const user = registration(body); if (!user) return refusal("Complétez le nom, l’e-mail, le téléphone, votre catégorie et un mot de passe de 15 à 128 caractères.", 400);
       const result = await invoke("sign-up/email", req, user);
       if (!result.ok) return refusal(TEMPORARY, 503);
-      return response({ message: GENERIC }, 202);
+      return response({ message: REGISTERED }, 202);
     }
     if (action === "request-reset" || action === "resend-confirm") {
       // En-têtes de session volontairement absents pour ne pas changer la réponse selon l'identité connectée.
@@ -121,7 +126,7 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     const data = await result.json();
     if (data.user?.id) await pool.query('UPDATE site_account_user SET "lastLoginAt"=now() WHERE id=$1', [data.user.id]);
     if (state.data && (action === "two-factor/disable" || action === "two-factor/generate-backup-codes" || (action === "two-factor/verify-totp" && !state.data.user.twoFactorEnabled))) await accountMail(pool, env, state.data.user, "two_factor_changed");
-    return cookies(result, response({ status: true, ...(data.totpURI ? { totpURI: data.totpURI } : {}), ...(data.backupCodes ? { backupCodes: data.backupCodes } : {}) }));
+    return cookies(result, response({ status: true, ...(typeof data.totpURI === "string" ? { totpURI: data.totpURI, totpQr: totpQr(data.totpURI) } : {}), ...(data.backupCodes ? { backupCodes: data.backupCodes } : {}) }));
   }
   return {
     session,
