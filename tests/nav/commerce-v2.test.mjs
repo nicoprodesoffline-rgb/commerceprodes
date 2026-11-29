@@ -55,6 +55,8 @@ test("v2 accepté : les textes du compte sont lus ; une version inconnue reste r
   assert.deepEqual(rules({ erased: { subject: "x".repeat(201), body: "Effacé." } }), ["account_messages.erased.subject"]);
   assert.deepEqual(rules({ erased: { subject: "Effacé", body: "a\u0000b" } }), ["account_messages.erased.body"]);
   assert.deepEqual(rules({ confirm: { subject: "S", body: "{lien}\rfin" } }), ["account_messages.confirm.body"], "\\r refusé, comme chez la Factory (première lecture Codex)");
+  assert.deepEqual(rules({ confirm: { subject: "S", body: "{lien}\tsuite" } }), ["account_messages.confirm.body"], "tabulation refusée aussi : \\n seul (lecture Codex de la PR Factory)");
+  assert.deepEqual(rules({ reset: { subject: "Accès\tPRODES", body: "{lien}" } }), ["account_messages.reset.subject"]);
   assert.deepEqual(rules({ confirm: { subject: "S", body: "{lien}", extra: 1 } }), ["account_messages.confirm"]);
   assert.deepEqual(rules({ reset: { subject: "Accès", body: "Deux fois {lien} et {lien}" } }), [], "la marque peut revenir");
 });
