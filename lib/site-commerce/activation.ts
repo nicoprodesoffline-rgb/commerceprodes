@@ -5,7 +5,7 @@
  */
 import { SCOPE_ACK, sign, verify } from "../../c0/ts/src/signing";
 import type { Json, JsonObject } from "../../c0/ts/src/jsonc";
-import { CONTRACT_VERSION, validateCommerce, type CommerceDocument } from "./document";
+import { validateCommerce, type CommerceDocument } from "./document";
 
 /** Domaine de la signature de l'accusé : celui du réglage de vente, jamais celui du contenu. */
 export const DOMAIN_ACK = "prodes.site.transport.commerce_ack.v1";
@@ -19,7 +19,8 @@ export type CommerceDecision =
   | { outcome: "REJECTED"; error_codes: string[]; rules: string[] };
 
 function ackContext(document: CommerceDocument, activatedAtUtc: string): JsonObject {
-  return { contract_version: CONTRACT_VERSION, commerce_sequence: document.commerce_sequence, payload_sha256: document.payload_sha256, activated_at_utc: activatedAtUtc };
+  // Contrat v2 §1.4 : l'accusé reprend la version du document reçu.
+  return { contract_version: document.contract_version, commerce_sequence: document.commerce_sequence, payload_sha256: document.payload_sha256, activated_at_utc: activatedAtUtc };
 }
 
 export function buildAck(document: CommerceDocument, activatedAtUtc: string, keyring: Json, ackKeyId: string): JsonObject {
@@ -34,7 +35,7 @@ export function verifyAck(ack: Json, keyring: Json, ackKeyId: string, document: 
   if (keys.length !== ACK_KEYS.length + 1 || ![...ACK_KEYS, "signature"].every((k) => keys.includes(k))) return false;
   const context: JsonObject = {};
   for (const key of ACK_KEYS) context[key] = (ack as JsonObject)[key] as Json;
-  return context["contract_version"] === CONTRACT_VERSION && context["commerce_sequence"] === document.commerce_sequence && context["payload_sha256"] === document.payload_sha256
+  return context["contract_version"] === document.contract_version && context["commerce_sequence"] === document.commerce_sequence && context["payload_sha256"] === document.payload_sha256
     && verify(keyring, ackKeyId, (ack as JsonObject)["signature"], SCOPE_ACK, DOMAIN_ACK, context);
 }
 

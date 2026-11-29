@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { accountsEnabled, accountConfig, registration, validEmail, type Env } from "./config";
 import { createAccountAuth, type AccountAuth } from "./auth";
 import { accountMail, tokenHash } from "./mail";
+import { refreshAccountTexts } from "./texts";
 import { checkTurnstile } from "./turnstile";
 import { accountRequestsEnabled, linkRequests, listRequests, readDocument, readRequest } from "./requests";
 import { accountBookEnabled, addAddress, readBook, removeAddress, updateAddress, updateProfile } from "./book";
@@ -100,6 +101,8 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
       if (body.website) return response({ message: action === "register" ? REGISTERED : GENERIC }, 202);
       if (!email) return refusal("Saisissez une adresse e-mail valide.", 400);
       if (!await challenge(env, typeof body.turnstileToken === "string" ? body.turnstileToken : "", action === "request-reset" ? "reset" : "signup")) return refusal(TEMPORARY, 503);
+      // Cercle C, étape 7 : les textes du compte sont lus ici, pour toute adresse, avant de savoir si le compte existe ; le message les reprend.
+      await refreshAccountTexts(pool);
     }
     if (action === "confirm" || action === "reset") return consume(req, action, body);
     if (action === "register") {
