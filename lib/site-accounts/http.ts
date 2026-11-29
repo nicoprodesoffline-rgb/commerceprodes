@@ -7,6 +7,7 @@ import { refreshAccountTexts } from "./texts";
 import { checkTurnstile } from "./turnstile";
 import { accountRequestsEnabled, linkRequests, listRequests, readDocument, readRequest } from "./requests";
 import { accountLimit } from "../site-ratelimit/accounts";
+import { CART_BODY_LIMIT, accountCartEnabled, ownerToken, parseCartBody, readCart, saveCart } from "./cart";
 import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
 import { renderSVG } from "uqr";
 const GENERIC = "Si cette adresse permet ce geste, un message de compte est préparé. Consultez votre messagerie.";
@@ -24,13 +25,13 @@ function cookies(source: Response, target: Response): Response {
   for (const value of source.headers.getSetCookie()) target.headers.append("set-cookie", value);
   return target;
 }
-async function readBody(req: Request): Promise<Record<string, unknown>> {
-  if (Number(req.headers.get("content-length")) > 16384) throw new Error("BODY_TOO_LARGE");
+async function readBody(req: Request, limit = 16384): Promise<Record<string, unknown>> {
+  if (Number(req.headers.get("content-length")) > limit) throw new Error("BODY_TOO_LARGE");
   const reader = req.body?.getReader();
   if (!reader) throw new Error("BODY_INVALID");
   let bytes = 0; const chunks: Uint8Array[] = [];
   try {
-    for (;;) { const { done, value } = await reader.read(); if (done) break; bytes += value.length; if (bytes > 16384) { await reader.cancel(); throw new Error("BODY_TOO_LARGE"); } chunks.push(value); }
+    for (;;) { const { done, value } = await reader.read(); if (done) break; bytes += value.length; if (bytes > limit) { await reader.cancel(); throw new Error("BODY_TOO_LARGE"); } chunks.push(value); }
   } finally { reader.releaseLock(); }
   const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("BODY_INVALID");
@@ -70,6 +71,31 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
       DELETE FROM site_account_link WHERE token_hash=$1 AND purpose='confirm' AND expires_at>now() RETURNING user_id
     ) UPDATE site_account_user SET "emailVerified"=true,"updatedAt"=now() FROM used WHERE id=used.user_id RETURNING id`, [tokenHash(body.token)]);
     return used.rowCount ? response({ status: true }) : refusal("Lien invalide ou périmé. Demandez un nouveau lien.", 400);
+  }
+
+  /** Cercle C, PR 5 : panier du compte. Fermé (404) tant que son interrupteur est éteint ; le propriétaire est celui de la session. */
+  async function cart(req: Request): Promise<Response> {
+    if (!accountCartEnabled(env)) return refusal("Introuvable.", 404);
+    const config = accountConfig(env);
+    if (req.method === "POST") {
+      if ((req.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() !== "application/json") return refusal("Format JSON requis.", 415);
+      const site = req.headers.get("sec-fetch-site");
+      if (req.headers.get("origin") !== config.origin || (site && site !== "same-origin" && site !== "none")) return refusal("Origine refusée.", 403);
+    }
+    const limited = accountLimit(req.headers, "cart", "", env);
+    if (limited) return limited;
+    const state = await session(req);
+    const userId: unknown = state.data?.user?.id;
+    if (typeof userId !== "string") return cookies(state.result, refusal("Connexion requise.", 401));
+    const owner = ownerToken(userId);
+    if (req.method === "GET") return response({ owner, ...(await readCart(pool, userId)) });
+    let body: Record<string, unknown>;
+    try { body = await readBody(req, CART_BODY_LIMIT); } catch (e) { return refusal("Panier invalide.", (e as Error).message === "BODY_TOO_LARGE" ? 413 : 400); }
+    const input = parseCartBody(body);
+    if (input === null) return refusal("Panier invalide.", 400);
+    if (input.owner !== owner) return response({ conflict: true, owner_changed: true, owner, ...(await readCart(pool, userId)) }, 409);
+    const saved = await saveCart(pool, userId, input);
+    return saved.ok ? response({ owner, ...saved.cart }) : response({ owner, conflict: true, ...saved.cart }, 409);
   }
 
   async function execute(req: Request, action: string): Promise<Response> {
@@ -161,9 +187,9 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
         try { return await requests(req, action.slice("demandes".length + 1)); }
         catch { console.error("[site-accounts] ACCOUNT_REQUESTS_FAILED"); return refusal(TEMPORARY, 503); }
       }
-      if (url.search || !((req.method === "GET" && action === "session") || (req.method === "POST" && POSTS.has(action)))) return refusal("Introuvable.", 404);
+      if (url.search || !((req.method === "GET" && (action === "session" || action === "panier")) || (req.method === "POST" && (POSTS.has(action) || action === "panier")))) return refusal("Introuvable.", 404);
       const start = Date.now();
-      try { return await execute(req, action); }
+      try { return action === "panier" ? await cart(req) : await execute(req, action); }
       catch { console.error("[site-accounts] ACCOUNT_OPERATION_FAILED"); return refusal(TEMPORARY, 503); }
       finally { if (PADDED.has(action)) await delay(Math.max(0, 750 - (Date.now() - start))); }
     },
