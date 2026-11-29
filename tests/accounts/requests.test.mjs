@@ -97,10 +97,28 @@ test('« Mes demandes » : rattachement, cloisonnement, PDF, interrupteur et con
 
  await t.test('une demande déjà rattachée n’est jamais reprise par un second compte',async()=>{
    const ids=Object.fromEntries((await pool.query('SELECT email,id FROM site_account_user WHERE email = ANY($1)',[[alice,bruno]])).rows.map(r=>[r.email,r.id]));
-   await linkRequests(pool,ids[bruno],alice);   // tentative directe : le compte de Bruno avec l'e-mail d'Alice
-   const owners=(await pool.query('SELECT user_id FROM site_account_request WHERE request_ref=$1',[before1.ref])).rows;
+   // Un appel qui passe une autre adresse : l'e-mail se relit dans le compte, l'adresse de l'appelant ne compte pas.
+   const fresh=await request('quote_request',alice,{ackedDaysAgo:2});
+   await linkRequests(pool,ids[bruno],alice);
+   assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_request WHERE request_ref=$1',[fresh.ref])).rows[0].n,0,'rien rattaché à Bruno avec l’e-mail d’Alice');
+   assert.ok((await get('demandes',aCookies)).body.requests.some(r=>r.ref===fresh.ref),'rattachée à Alice à sa lecture suivante');
+   // Conflit réel : une demande au contact de Bruno, déjà rattachée à Alice (comme après un changement d'adresse futur).
+   const disputed=await request('order',bruno,{ackedDaysAgo:2});
+   await pool.query("INSERT INTO site_account_request (user_id,kind,request_ref) VALUES ($1,'order',$2)",[ids[alice],disputed.ref]);
+   await linkRequests(pool,ids[bruno]);
+   const owners=(await pool.query('SELECT user_id FROM site_account_request WHERE request_ref=$1',[disputed.ref])).rows;
    assert.deepEqual(owners,[{user_id:ids[alice]}],'toujours Alice, une seule association');
-   assert.ok(!(await get('demandes',bCookies)).body.requests.some(r=>r.ref===before1.ref));
+   assert.ok(!(await get('demandes',bCookies)).body.requests.some(r=>r.ref===disputed.ref));
+   assert.equal((await pool.query('SELECT user_id FROM site_account_request WHERE request_ref=$1',[before1.ref])).rows[0].user_id,ids[alice]);
+ });
+
+ await t.test('chaque réponse de « Mes demandes », 404 comprise, est privée et jamais gardée en cache',async()=>{
+   const responses={liste:await get('demandes',aCookies),detail:await get(`demandes/${before1.ref}`,aCookies),pdf:await get(`demandes/${before1.ref}/document`,aCookies),
+     autrui:await get(`demandes/${bOrder.ref}`,aCookies),inconnue:await get('demandes/Q-inconnue-3',aCookies),pdfAutrui:await get(`demandes/${bOrder.ref}/document`,aCookies),sansSession:await get('demandes',jar())};
+   for(const [name,r] of Object.entries(responses)){
+     assert.equal(r.headers.get('cache-control'),'private, no-store',name); assert.equal(r.headers.get('vary'),'cookie',name);
+   }
+   assert.deepEqual([responses.autrui.status,responses.inconnue.status,responses.pdfAutrui.status],[404,404,404]);
  });
 
  await t.test('compte redevenu non confirmé : la session ne lit plus rien et ne rattache plus rien',async()=>{
@@ -110,7 +128,7 @@ test('« Mes demandes » : rattachement, cloisonnement, PDF, interrupteur et con
    await pool.query('UPDATE site_account_user SET "emailVerified"=false WHERE id=$1',[id]);
    const own=await request('quote_request',eve,{ackedDaysAgo:2,pdf:true});
    for(const path of ['demandes',`demandes/${own.ref}`,`demandes/${own.ref}/document`]) assert.equal((await get(path,eCookies)).status,401,path);
-   await linkRequests(pool,id,eve);
+   await linkRequests(pool,id);
    assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_request WHERE user_id=$1',[id])).rows[0].n,0,'aucun rattachement, même par un appel direct');
  });
 
@@ -120,7 +138,7 @@ test('« Mes demandes » : rattachement, cloisonnement, PDF, interrupteur et con
    assert.deepEqual(d.body.request.lines,[{label:'Article fictif',quantity:2,unit_ht:'10.00',total_ht:'20.00'}]);
    assert.equal(d.body.request.total_ttc,'24.00'); assert.equal(d.body.request.document,true);
    const pdf=await get(`demandes/${bOrder.ref}/document`,bCookies);
-   assert.equal(pdf.status,200); assert.equal(pdf.headers.get('content-type'),'application/pdf'); assert.equal(pdf.headers.get('cache-control'),'no-store');
+   assert.equal(pdf.status,200); assert.equal(pdf.headers.get('content-type'),'application/pdf'); assert.equal(pdf.headers.get('cache-control'),'private, no-store');
    assert.equal(pdf.body.toString(),`%PDF-1.4 ${bOrder.ref}`);
    // Le PDF est déjà déposé mais la demande n'est pas transmise : il reste fermé, puis s'ouvre à la transmission.
    const waiting=await request('quote_request',bruno,{ackedDaysAgo:null,pdf:true});

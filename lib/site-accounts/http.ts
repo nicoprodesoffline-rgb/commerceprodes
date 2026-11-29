@@ -136,18 +136,20 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     if (!accountRequestsEnabled(env)) return refusal("Introuvable.", 404);
     const state = await session(req);
     const user = state.data?.user as { id: string; email: string } | undefined;
-    if (!user) return cookies(state.result, refusal("Connectez-vous pour retrouver vos demandes.", 401));
-    await linkRequests(pool, user.id, user.email);
+    // Toute réponse dépend de la session : 200 comme 404, elle repart avec ses cookies, privée et jamais gardée en cache.
+    const reply = (r: Response): Response => { r.headers.set("cache-control", "private, no-store"); r.headers.set("vary", "cookie"); return cookies(state.result, r); };
+    if (!user) return reply(refusal("Connectez-vous pour retrouver vos demandes.", 401));
+    await linkRequests(pool, user.id);
     const [ref, part] = rest.split("/");
-    if (!ref) return cookies(state.result, response({ requests: await listRequests(pool, user.id) }));
+    if (!ref) return reply(response({ requests: await listRequests(pool, user.id) }));
     if (part === "document") {
       const doc = await readDocument(pool, user.id, ref);
-      if (!doc) return refusal("Document introuvable.", 404);
-      return cookies(state.result, new Response(new Uint8Array(doc.pdf), { headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${doc.number}.pdf"`,
-        "content-length": String(doc.pdf.length), "cache-control": "no-store", "x-content-type-options": "nosniff" } }));
+      if (!doc) return reply(refusal("Document introuvable.", 404));
+      return reply(new Response(new Uint8Array(doc.pdf), { headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${doc.number}.pdf"`,
+        "content-length": String(doc.pdf.length), "x-content-type-options": "nosniff" } }));
     }
     const detail = await readRequest(pool, user.id, ref);
-    return detail ? cookies(state.result, response({ request: detail })) : refusal("Demande introuvable.", 404);
+    return reply(detail ? response({ request: detail }) : refusal("Demande introuvable.", 404));
   }
   /** Carnet du compte (PR 4) : écritures après les contrôles d'origine, de format et de taille de `execute`. */
   async function book(req: Request, rest: string, body: Record<string, unknown>): Promise<Response> {
