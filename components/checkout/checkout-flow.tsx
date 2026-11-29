@@ -23,8 +23,9 @@ import { DELIVERY_APPOINTMENT, DELIVERY_INCLUDED, type DeliveryOption } from "@/
 import { ResultPanel } from "@/components/checkout/result-panel";
 import { RECONFIRM, Submitter, type Outcome } from "@/components/checkout/submit";
 import { useOpeningMetrics } from "@/components/site/use-opening-metrics";
+import { BookPicker, useAccountBook } from "@/components/checkout/account-book-prefill";
 
-export function CheckoutFlow({ mode }: { mode: "quote" | "order" }) {
+export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote" | "order"; book?: boolean }) {
   const { ready: cartReady, ackSequence, acknowledge, clear } = useCart();
   const { state, lines, refresh, stale } = useCartPreview();
   const [contact, setContact] = useState<Contact>(EMPTY_CONTACT);
@@ -44,6 +45,7 @@ export function CheckoutFlow({ mode }: { mode: "quote" | "order" }) {
   const [option, setOption] = useState<DeliveryOption>(DELIVERY_INCLUDED);
   const [method, setMethod] = useState<PaymentMethod | "">("");
   const [terms, setTerms] = useState(false);
+  const book = useAccountBook(bookEnabled, mode, { contact, delivery, billing, billingOther }, { setContact, setDelivery, setBilling, setBillingOther });
   const [trap, setTrap] = useState("");   // champ piège : invisible, une personne ne le remplit jamais
   const submitter = useRef(new Submitter()).current;
   const ready = commerce.state.kind === "ready" ? commerce.state.commerce : null;
@@ -211,6 +213,7 @@ export function CheckoutFlow({ mode }: { mode: "quote" | "order" }) {
 
       {mode === "order" && (
         <>
+          {book && <BookPicker book={book} onDelivery={setDelivery} onBilling={(a) => { setBilling(a); setBillingOther(true); }} />}
           <AddressFields prefix="delivery" legend="Adresse de livraison" value={delivery} onChange={setDelivery} error={errors["delivery-name"]} showError={tried} />
           <div>
             <label className="flex min-h-[44px] cursor-pointer items-center gap-3">
