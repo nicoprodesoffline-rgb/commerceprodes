@@ -133,11 +133,12 @@ test('« Mes demandes » : rattachement, cloisonnement, PDF, interrupteur et con
    const broken=createAccountService(new Proxy(pool,{get(target,key){
      if(key==='query') return (text,...rest)=>typeof text==='string'&&/INSERT INTO site_account_request/.test(text)?Promise.reject(new Error('panne fictive')):target.query(text,...rest);
      const v=Reflect.get(target,key); return typeof v==='function'?v.bind(target):v; }}),env);
-   const probes=[['detailAutrui',()=>get(`demandes/${bOrder.ref}`,aCookies)],['pdfAutrui',()=>get(`demandes/${bOrder.ref}/document`,aCookies)],['inconnue',()=>get('demandes/Q-inconnue-4',aCookies)],['panne',()=>get('demandes',aCookies,broken)]];
-   for(const [name,probe] of probes){
+   const probes=[['detailAutrui',404,()=>get(`demandes/${bOrder.ref}`,aCookies)],['pdfAutrui',404,()=>get(`demandes/${bOrder.ref}/document`,aCookies)],['inconnue',404,()=>get('demandes/Q-inconnue-4',aCookies)],['panne',503,()=>get('demandes',aCookies,broken)]];
+   for(const [name,status,probe] of probes){
      await age(); const r=await probe();
+     assert.equal(r.status,status,name);
      assert.ok(renewed(r),`${name} : le cookie de session renouvelé repart (statut ${r.status})`);
-     assert.equal(r.headers.get('cache-control'),'private, no-store',name);
+     assert.equal(r.headers.get('cache-control'),'private, no-store',name); assert.equal(r.headers.get('vary'),'cookie',name);
    }
  });
 
