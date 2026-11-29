@@ -86,6 +86,7 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     try { body = await readBody(req, CART_BODY_LIMIT); } catch (e) { return refusal("Panier invalide.", (e as Error).message === "BODY_TOO_LARGE" ? 413 : 400); }
     const input = parseCartBody(body);
     if (input === null) return refusal("Panier invalide.", 400);
+    if (input.owner !== owner) return response({ conflict: true, owner_changed: true, owner, ...(await readCart(pool, userId)) }, 409);
     const saved = await saveCart(pool, userId, input);
     return saved.ok ? response({ owner, ...saved.cart }) : response({ owner, conflict: true, ...saved.cart }, 409);
   }

@@ -40,7 +40,14 @@ async function account(email) {
   assert.equal((await call(service, 'login', input, jar)).status, 200);
   return jar;
 }
-const save = (jar, base, lines, ack = 5, extra = {}) => call(service, 'panier', { base_revision: base, ack_sequence: ack, lines, ...extra }, jar);
+const owners = new WeakMap();
+const save = async (jar, base, lines, ack = 5, extra = {}) => {
+  if (!owners.has(jar)) {
+    const current = await call(service, 'panier', undefined, jar);
+    if (typeof current.body.owner === 'string') owners.set(jar, current.body.owner);
+  }
+  return call(service, 'panier', { owner: owners.get(jar), base_revision: base, ack_sequence: ack, lines, ...extra }, jar);
+};
 
 test('panier du compte sur PostgreSQL', async (t) => {
   t.beforeEach(() => resetAccountLimits());
@@ -54,6 +61,23 @@ test('panier du compte sur PostgreSQL', async (t) => {
   await t.test('sans connexion : refus et rien d\'écrit', async () => {
     assert.equal((await call(service, 'panier', undefined, new Map())).status, 401);
     assert.equal((await save(new Map(), 0, [line(1)])).status, 401);
+    assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_cart')).rows[0].n, 0);
+  });
+  await t.test('jeton A sous session B : 409 owner_changed, même révision, aucun panier créé ni modifié', async () => {
+    const beforeA = (await call(service, 'panier', undefined, a)).body;
+    const beforeB = (await call(service, 'panier', undefined, b)).body;
+    assert.equal(beforeA.revision, beforeB.revision);
+    const refused = await save(b, beforeB.revision, [line(99)], 5, { owner: beforeA.owner });
+    assert.equal(refused.status, 409); assert.equal(refused.body.conflict, true); assert.equal(refused.body.owner_changed, true);
+    assert.deepEqual(refused.body, { conflict: true, owner_changed: true, ...beforeB });
+    assert.deepEqual((await call(service, 'panier', undefined, a)).body, beforeA);
+    assert.deepEqual((await call(service, 'panier', undefined, b)).body, beforeB);
+    assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_cart')).rows[0].n, 0);
+  });
+  await t.test('owner obligatoire : champ absent ou invalide refusé 400 sans écriture', async () => {
+    const body = { base_revision: 0, ack_sequence: 5, lines: [line(99)] };
+    assert.equal((await call(service, 'panier', body, a)).status, 400);
+    for (const owner of [null, 1, '', 'incorrect']) assert.equal((await call(service, 'panier', { ...body, owner }, a)).status, 400);
     assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_cart')).rows[0].n, 0);
   });
   await t.test('lecture vide, écriture, relecture : la révision monte, aucun prix n\'est stocké', async () => {
@@ -121,6 +145,27 @@ test('panier du compte sur PostgreSQL', async (t) => {
     const big = await service.handle(new Request(`${origin}/api/compte/panier`, { method: 'POST', headers: { origin, 'content-type': 'application/json', 'content-length': '70000', cookie: [...a].map(([k, v]) => `${k}=${v}`).join('; ') }, body: '{}' }));
     assert.equal(big.status, 413);
     assert.equal((await call(service, 'panier', undefined, a)).body.revision, rev);
+  });
+  await t.test('deux comptes fictifs ne voient jamais le panier l\'un de l\'autre, même en essayant des URL et des identifiants', async () => {
+    const userA = (await pool.query('SELECT id FROM site_account_user WHERE email=$1', ['a@example.invalid'])).rows[0].id;
+    const cartA = (await call(service, 'panier', undefined, a)).body;
+    const ownerA = cartA.owner;
+    assert.ok(cartA.lines.length > 0);
+    const mine = (await call(service, 'panier', undefined, b)).body;
+    assert.notEqual(mine.owner, ownerA);
+    const seen = JSON.stringify(mine.lines);
+    for (const action of [`panier/${ownerA}`, `panier/${userA}`, `panier/..%2F${userA}`, `panier?user_id=${userA}`, `panier?owner=${ownerA}`, `panier/`, `PANIER`, `panier%00`]) {
+      const r = await call(service, action, undefined, b);
+      if (r.status === 200) assert.equal(JSON.stringify(r.body.lines), seen, action); // jamais le panier de A
+      else assert.ok([404, 400, 401].includes(r.status), `${action} → ${r.status}`);
+      assert.ok(!JSON.stringify(r.body).includes(userA), action);
+    }
+    const asB = await call(service, 'panier', { owner: ownerA, base_revision: mine.revision, ack_sequence: 1, lines: [line(55, 5)] }, b);
+    assert.equal(asB.status, 409); assert.equal(asB.body.owner_changed, true);
+    assert.equal(JSON.stringify(asB.body.lines), seen); // la réponse ne montre que le panier de B
+    assert.equal((await call(service, 'panier', undefined, a)).body.revision, cartA.revision);
+    assert.deepEqual((await call(service, 'panier', undefined, a)).body.lines, cartA.lines);
+    assert.equal(JSON.stringify((await call(service, 'panier', undefined, b)).body.lines), seen);
   });
   await t.test('déconnexion : le panier reste au compte, plus lisible sans session ; suppression du compte l\'efface', async () => {
     assert.equal((await call(service, 'logout', {}, b)).status, 200);

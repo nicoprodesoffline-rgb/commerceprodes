@@ -1,5 +1,5 @@
 "use client";
-import { forgetAccountCart, noteLogin } from "@/lib/site-accounts/cart-sync";
+import { disableAccountCart, forgetAccountCart, noteLogin, SESSION_EVENT } from "@/lib/site-accounts/cart-sync";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Turnstile } from "./turnstile";
@@ -44,9 +44,15 @@ export function AccountPanel({ page, siteKey, nonce }: { page: string; siteKey: 
   const field = (name: string, label: string, type = "text", autoComplete?: string, minLength?: number) => <label className="block" key={name} htmlFor={`account-${name}`}><span className="text-sm font-medium">{label}</span><input className={INPUT} id={`account-${name}`} name={name} type={type} autoComplete={autoComplete} minLength={minLength} maxLength={name === "password" || name === "newPassword" ? 128 : name === "email" ? 254 : name === "phone" ? 30 : 120} required /></label>;
   const status = message && <p ref={result} tabIndex={-1} role={failed ? "alert" : "status"} className={`mt-5 rounded-[9px] bg-surface p-4 ${failed ? "text-signal" : "text-ink-2"}`}>{message}</p>;
   const links = <nav aria-label="Accès au compte" className="mt-6 flex flex-wrap gap-x-5 gap-y-3 text-sm"><Link href="/compte/connexion" className="underline">Se connecter</Link><Link href="/compte/inscription" className="underline">Créer un compte</Link><Link href="/compte/acces-perdu" className="underline">Accès perdu</Link></nav>;
+  function pauseCart() {
+    try { disableAccountCart(window.localStorage); } catch { /* stockage indisponible */ }
+    window.dispatchEvent(new Event(SESSION_EVENT));
+  }
   async function formSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); const form = e.currentTarget; const data = Object.fromEntries(new FormData(form));
     const action = second ? backupMode ? "two-factor/verify-backup-code" : "two-factor/verify-totp" : page === "inscription" ? "register" : page === "acces-perdu" ? "request-reset" : page === "confirmation" ? "confirm" : page === "nouveau-mot-de-passe" ? "reset" : "login";
+    // Invalider avant le POST : le cookie peut changer avant même que le JSON de connexion soit lu.
+    if (["login", "two-factor/verify-totp", "two-factor/verify-backup-code"].includes(action)) pauseCart();
     const r = await send(action, { ...data, token, turnstileToken });
     if (!r) return;
     if (action === "login" && r.twoFactorRedirect) { setSecond(true); form.reset(); return; }
@@ -57,7 +63,7 @@ export function AccountPanel({ page, siteKey, nonce }: { page: string; siteKey: 
   if (!loaded) return <p role="status">Chargement de votre compte…</p>;
   if (page === "" && user) return <section className="mx-auto max-w-2xl" data-testid="account-profile">
     <h1 className="text-3xl">Votre compte</h1><p className="mt-4 break-words">{user.name} · {user.email}</p>
-    <button className={`${BUTTON} mt-5`} disabled={busy} onClick={async () => { if (await send("logout", {})) { try { forgetAccountCart(window.localStorage); } catch { /* stockage indisponible */ } window.location.assign("/compte/connexion"); } }}>Se déconnecter</button>
+    <button className={`${BUTTON} mt-5`} disabled={busy} onClick={async () => { pauseCart(); if (await send("logout", {})) { try { forgetAccountCart(window.localStorage); } catch { /* stockage indisponible */ } window.location.assign("/compte/connexion"); } }}>Se déconnecter</button>
     <section className="mt-10 border-t border-line pt-6"><h2 className="text-xl">Deuxième preuve de connexion</h2><p className="mt-2 text-ink-2">{user.twoFactorEnabled ? "Le code de votre application est activé." : "Facultatif : ajoutez le code d’une application d’authentification après votre mot de passe."} Gardez vos codes de secours à l’abri pour vous connecter si vous perdez votre téléphone.</p>
       <form className="mt-5 space-y-4" onSubmit={async e => { e.preventDefault(); const form=e.currentTarget; const password=new FormData(form).get("password"); const r=await send(user.twoFactorEnabled ? "two-factor/disable" : "two-factor/enable", { password }); if (r) { form.reset(); if (r.totpURI) { setSetup(r); setCodes(r.backupCodes); } else { setUser({...user,twoFactorEnabled:false}); setSetup(null); setCodes([]); setMessage("La deuxième preuve est désactivée."); } } }}>
         {field("password", "Votre mot de passe actuel", "password", "current-password")}

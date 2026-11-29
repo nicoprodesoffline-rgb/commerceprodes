@@ -20,8 +20,9 @@ export function AccountCartNotice() {
         <div className="mt-3 flex flex-wrap gap-3">
           <button type="button" className={BTN} onClick={() => resolveConflict("account")}>Garder celui du compte</button>
           <button type="button" className={BTN} onClick={() => resolveConflict("device")}>Garder celui de cet appareil</button>
-          <button type="button" className={BTN} onClick={() => resolveConflict("merge")}>Réunir les deux</button>
+          <button type="button" className={`${BTN} disabled:cursor-not-allowed disabled:opacity-50`} disabled={!accountSync.canMerge} onClick={() => resolveConflict("merge")}>Réunir les deux</button>
         </div>
+        {!accountSync.canMerge && <p className="mt-2 text-sm text-ink-2">Trop d’articles pour les réunir : gardez l’un des deux paniers.</p>}
         <p className="mt-2 text-xs text-ink-3">« Réunir » garde chaque article une fois, avec la plus grande quantité ; les prix sont revérifiés.</p>
       </div>
     );

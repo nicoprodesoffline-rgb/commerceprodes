@@ -29,9 +29,10 @@ function line(raw: unknown): CartLine | null {
   return { public_item_key: key, variant_axes: va as Record<string, string>, quantity: quantity as number, family_name: name, family_slug: slug, axes: shown };
 }
 /** Corps accepté tel quel ou refusé en entier : champs exacts, au plus 100 lignes, aucune ligne en double. */
-export function parseCartBody(body: Record<string, unknown>): { base: number; ack: number | null; lines: CartLine[] } | null {
-  if (Object.keys(body).sort().join(",") !== "ack_sequence,base_revision,lines") return null;
-  const { base_revision: base, ack_sequence: ack, lines } = body;
+export function parseCartBody(body: Record<string, unknown>): { owner: string; base: number; ack: number | null; lines: CartLine[] } | null {
+  if (Object.keys(body).sort().join(",") !== "ack_sequence,base_revision,lines,owner") return null;
+  const { owner, base_revision: base, ack_sequence: ack, lines } = body;
+  if (typeof owner !== "string" || !/^[a-f0-9]{16}$/.test(owner)) return null;
   if (!Number.isSafeInteger(base) || (base as number) < 0 || !(ack === null || (Number.isSafeInteger(ack) && (ack as number) >= 0 && (ack as number) <= 2_147_483_647))) return null;
   if (!Array.isArray(lines) || lines.length > MAX_LINES) return null;
   const out: CartLine[] = [];
@@ -42,7 +43,7 @@ export function parseCartBody(body: Record<string, unknown>): { base: number; ac
     seen.add(lineIdentity(l));
     out.push(l);
   }
-  return { base: base as number, ack: ack as number | null, lines: out };
+  return { owner, base: base as number, ack: ack as number | null, lines: out };
 }
 export async function readCart(pool: Pool, userId: string): Promise<StoredCart> {
   const { rows } = await pool.query<{ revision: number; ack_sequence: number | null; lines: CartLine[] }>("SELECT revision, ack_sequence, lines FROM site_account_cart WHERE user_id = $1", [userId]);
