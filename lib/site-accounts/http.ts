@@ -194,6 +194,11 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     if (!user) return reply(refusal("Connectez-vous pour modifier votre carnet.", 401));
     const limited = accountLimit(req.headers, "carnet", user.id, env);
     if (limited) return reply(limited);
+    try { return await bookWrite(user.id, rest, body, reply); }
+    catch { console.error("[site-accounts] ACCOUNT_BOOK_FAILED"); return reply(refusal(TEMPORARY, 503)); }
+  }
+  async function bookWrite(userId: string, rest: string, body: Record<string, unknown>, reply: (r: Response) => Response): Promise<Response> {
+    const user = { id: userId };
     const INVALID = "Complétez le nom, l’adresse, le code postal et la ville.";
     const UNKNOWN = "Adresse introuvable dans votre carnet.";
     const done = async () => reply(response({ book: await readBook(pool, user.id) }));
@@ -235,8 +240,10 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
       const bookWrite = req.method === "POST" && /^carnet\/(profil|adresses|adresses\/[0-9a-f-]{36}(\/supprimer)?)$/.test(action);
       if (url.search || !((req.method === "GET" && (action === "session" || action === "panier")) || (req.method === "POST" && (POSTS.has(action) || action === "panier")) || bookWrite)) return refusal("Introuvable.", 404);
       const start = Date.now();
-      try { return action === "panier" ? await cart(req) : await execute(req, action); }
-      catch { console.error("[site-accounts] ACCOUNT_OPERATION_FAILED"); return refusal(TEMPORARY, 503); }
+      // Écritures du carnet : même les refus de format ou d'origine et une panne imprévue partent privés.
+      const own = (r: Response): Response => (bookWrite ? personal(r) : r);
+      try { return own(action === "panier" ? await cart(req) : await execute(req, action)); }
+      catch { console.error("[site-accounts] ACCOUNT_OPERATION_FAILED"); return own(refusal(TEMPORARY, 503)); }
       finally { if (PADDED.has(action)) await delay(Math.max(0, 750 - (Date.now() - start))); }
     },
   };

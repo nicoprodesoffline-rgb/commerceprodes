@@ -25,7 +25,7 @@ async function call(action,{method='POST',body={},cookies=jar(),svc=service,orig
  const req=new Request(`${env.SITE_PUBLIC_ORIGIN}/api/compte/${action}`,{method,headers:{origin,'content-type':'application/json',cookie:[...cookies].map(([k,v])=>`${k}=${v}`).join('; ')},...(method==='POST'?{body:JSON.stringify(body)}:{})});
  const r=await svc.handle(req);
  for(const c of r.headers.getSetCookie()){const pair=c.split(';')[0];const i=pair.indexOf('=');if(pair.slice(i+1))cookies.set(pair.slice(0,i),pair.slice(i+1));else cookies.delete(pair.slice(0,i));}
- return {status:r.status,body:(r.headers.get('content-type')??'').includes('json')?await r.json():null};
+ return {status:r.status,headers:r.headers,body:(r.headers.get('content-type')??'').includes('json')?await r.json():null};
 }
 const get=(action,cookies,svc)=>call(action,{method:'GET',cookies,svc});
 const post=(action,body,cookies,opts={})=>{resetAccountLimits();return call(action,{body,cookies,...opts});};
@@ -125,6 +125,20 @@ test('carnet du compte : coordonnées, adresses, cloisonnement, interrupteur et 
      const r=name==='profil'?await off.handle(new Request(`${env.SITE_PUBLIC_ORIGIN}/api/compte/carnet/profil`,{method:'POST',headers:{origin:env.SITE_PUBLIC_ORIGIN,'content-type':'application/json'},body:'{}'})):await raw(init);
      assert.equal(r.status,404,name); assert.equal(r.headers.get('cache-control'),'private, no-store',name);
    }
+ });
+
+ await t.test('écritures du carnet : refus de format et panne repartent privés, avec le cookie de session renouvelé',async()=>{
+   const id=(await pool.query('SELECT id FROM site_account_user WHERE email=$1',[bruno])).rows[0].id;
+   const notJson=await service.handle(new Request(`${env.SITE_PUBLIC_ORIGIN}/api/compte/carnet/adresses`,{method:'POST',headers:{origin:env.SITE_PUBLIC_ORIGIN,'content-type':'text/plain'},body:'x'}));
+   assert.equal(notJson.status,415); assert.equal(notJson.headers.get('cache-control'),'private, no-store'); assert.equal(notJson.headers.get('vary'),'cookie');
+   const broken=createAccountService(new Proxy(pool,{get(target,key){
+     if(key==='query') return (text,...rest)=>typeof text==='string'&&/UPDATE site_account_address/.test(text)?Promise.reject(new Error('panne fictive')):target.query(text,...rest);
+     const v=Reflect.get(target,key); return typeof v==='function'?v.bind(target):v; }}),env);
+   const someId=(await get('carnet',b)).body.book.delivery[0].id;
+   await pool.query(`UPDATE site_account_session SET "expiresAt"=now()+interval '5 days', "updatedAt"=now()-interval '2 days' WHERE "userId"=$1`,[id]);
+   resetAccountLimits(); const r=await call(`carnet/adresses/${someId}`,{body:address(400),cookies:b,svc:broken});
+   assert.equal(r.status,503); assert.equal(r.headers.get('cache-control'),'private, no-store'); assert.equal(r.headers.get('vary'),'cookie');
+   assert.ok(r.headers.getSetCookie().some(c=>/session_token=[^;]+/.test(c)),'le cookie renouvelé repart avec le 503');
  });
 
  await t.test('sans session : 401 ; compte non confirmé : 401 ; autre origine : 403 ; interrupteur éteint : 404',async()=>{
