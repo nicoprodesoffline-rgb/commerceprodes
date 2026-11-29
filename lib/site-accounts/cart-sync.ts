@@ -137,3 +137,26 @@ export function forgetAccountCart(store: Store): boolean {
   } catch { /* sans effet */ }
   return owned;
 }
+
+// ---- Chargement du panier du compte refusé (429, erreur serveur, réseau) : jamais un faux « panier vide » ----
+export const MAX_LOAD_ATTEMPTS = 4;
+export const LOAD_NOTICE = "Votre panier n'a pas pu être chargé.";
+export type LoadRetry = { retry: true; delayMs: number } | { retry: false };
+/**
+ * Relecture automatique bornée. `attempt` = nombre d'échecs de chargement jusqu'ici (1 au premier). Retry-After (en secondes) est respecté, entre 1 s et
+ * 2 min ; sans lui, 2 s, 5 s puis 15 s. Après MAX_LOAD_ATTEMPTS échecs, on s'arrête et le client relance lui-même (« Réessayer »). 401 et 404 ne passent pas ici.
+ */
+export function loadRetry(status: number, retryAfter: string | null, attempt: number): LoadRetry {
+  if (!(status === 0 || status === 429 || status >= 500) || attempt >= MAX_LOAD_ATTEMPTS) return { retry: false };
+  const seconds = retryAfter !== null && /^\d{1,6}$/.test(retryAfter.trim()) ? Number(retryAfter.trim()) : null;
+  const delayMs = seconds !== null ? Math.min(120_000, Math.max(1_000, seconds * 1000)) : [2_000, 5_000, 15_000][attempt - 1] ?? 15_000;
+  return { retry: true, delayMs };
+}
+export type CartScreen = "lines" | "empty" | "loading" | "unavailable";
+/** Ce que la page panier montre : « vide » seulement quand le panier est réellement vide, jamais pendant ou après un chargement refusé. */
+export function cartScreen(syncStatus: string, visibleLines: number): CartScreen {
+  if (visibleLines > 0) return "lines";
+  if (syncStatus === "unavailable") return "unavailable";
+  if (syncStatus === "checking") return "loading";
+  return "empty";
+}

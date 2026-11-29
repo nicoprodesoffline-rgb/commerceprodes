@@ -8,7 +8,7 @@ import { useCart } from "@/components/cart/cart-provider";
  * recalculés à l'affichage, et un changement de prix ou un article retiré est annoncé par les messages habituels du panier.
  */
 export function AccountCartNotice() {
-  const { accountSync, resolveConflict, dismissAccountNotice } = useCart();
+  const { accountSync, resolveConflict, dismissAccountNotice, retryAccountCart } = useCart();
   const BTN = "min-h-11 rounded-[9px] border border-ink bg-white px-4 font-medium hover:bg-surface";
   if (accountSync.status === "conflict") {
     return (
@@ -24,6 +24,17 @@ export function AccountCartNotice() {
         </div>
         {!accountSync.canMerge && <p className="mt-2 text-sm text-ink-2">Trop d’articles pour les réunir : gardez l’un des deux paniers.</p>}
         <p className="mt-2 text-xs text-ink-3">« Réunir » garde chaque article une fois, avec la plus grande quantité ; les prix sont revérifiés.</p>
+      </div>
+    );
+  }
+  if (accountSync.status === "unavailable") {
+    return (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border-2 border-caution bg-white p-4 text-sm" data-testid="account-cart-unavailable">
+        <p>
+          <span className="font-semibold">{accountSync.notice}</span>{" "}
+          {accountSync.retrying ? "Nouvelle tentative en cours. Le panier de cet appareil est conservé." : "Le panier de cet appareil est conservé."}
+        </p>
+        <button type="button" className={BTN} disabled={accountSync.retrying} onClick={retryAccountCart}>Réessayer</button>
       </div>
     );
   }

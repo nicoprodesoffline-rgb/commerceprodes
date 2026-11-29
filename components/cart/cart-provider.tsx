@@ -13,7 +13,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AxisDisplay } from "@/components/site/format";
 import { emitMetric } from "@/lib/site-metrics/browser";
 import {
-  CART_KEY, HINT_KEY, SESSION_EVENT, canPush, canResolve, canShowOwnedCart, cartForEdit, conflictDetails, disableAccountCart, discardOwnedCart, fingerprint, forgetAccountCart, isCurrent, isCurrentRequest, lineIdentity, readMarker, reconcile, resolvePending, shouldRecheck, writeMarker,
+  CART_KEY, HINT_KEY, LOAD_NOTICE, SESSION_EVENT, canPush, canResolve, canShowOwnedCart, cartForEdit, conflictDetails, disableAccountCart, discardOwnedCart, fingerprint, forgetAccountCart, isCurrent, isCurrentRequest, lineIdentity, loadRetry, readMarker, reconcile, resolvePending, shouldRecheck, writeMarker,
   type CartLine, type Marker, type PendingConflict, type ServerCart, type VerifiedSession,
 } from "@/lib/site-accounts/cart-sync";
 
@@ -41,10 +41,13 @@ type CartApi = {
   accountSync: AccountSync;
   resolveConflict: (choice: "account" | "device" | "merge") => void;
   dismissAccountNotice: () => void;
+  /** Relit le panier du compte après un refus (bouton « Réessayer »). */
+  retryAccountCart: () => void;
 };
 
 export type AccountSync =
   | { status: "off" | "checking" | "synced" | "saving" | "error"; notice: string | null }
+  | { status: "unavailable"; notice: string; retrying: boolean }
   | { status: "conflict"; notice: string | null; account: { lines: number; ack: number | null }; device: { lines: number }; canMerge: boolean };
 
 export const CART_ADDED_EVENT = "prodes:cart-added";
@@ -101,7 +104,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const epoch = useRef(0);
   const [attempt, setAttempt] = useState(0);
   const tried = useRef("");
+  const loadAttempts = useRef(0);
+  const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const restart = useCallback(() => {
+    if (loadTimer.current) clearTimeout(loadTimer.current);
+    loadAttempts.current = 0;
     epoch.current++; checked.current = false; verified.current = null; pending.current = null; tried.current = "";
     setAccountSync({ status: "off", notice: null });
     setAttempt((n) => n + 1);
@@ -212,6 +219,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       writeMarker(st, localMarker.current);
     }
   };
+  /** Contrôle initial refusé : le panier de l'appareil n'est pas touché, un avis le dit (jamais « vide »), relecture bornée puis bouton « Réessayer ». */
+  const loadFailed = (status: number, retryAfter: string | null, current: () => boolean) => {
+    if (!current()) return;
+    loadAttempts.current += 1;
+    const plan = loadRetry(status, retryAfter, loadAttempts.current);
+    if (!plan.retry) { setAccountSync({ status: "unavailable", notice: LOAD_NOTICE, retrying: false }); return; }
+    setAccountSync({ status: "unavailable", notice: LOAD_NOTICE, retrying: true });
+    loadTimer.current = setTimeout(() => {
+      if (!current()) return;
+      checked.current = false;
+      setAttempt((n) => n + 1);
+    }, plan.delayMs);
+  };
+  const retryAccountCart = useCallback(() => {
+    if (loadTimer.current) clearTimeout(loadTimer.current);
+    loadAttempts.current = 0;
+    checked.current = false;
+    setAttempt((n) => n + 1);
+  }, []);
   const conflictOf = (server: ServerCart): AccountSync => ({ status: "conflict", notice: null, ...conflictDetails({ lines: linesRef.current, ack: ackRef.current }, server) });
   const push = useCallback(async (toSend: DraftLine[], ack: number | null, base: number, session: VerifiedSession) => {
     const startHint = hint();
@@ -257,6 +283,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return () => { window.removeEventListener("storage", onStorage); window.removeEventListener(SESSION_EVENT, restart); };
   }, [restart]);
 
+  useEffect(() => () => { if (loadTimer.current) clearTimeout(loadTimer.current); }, []);
+
   useEffect(() => {
     if (!ready || checked.current) return;
     const st = store();
@@ -266,16 +294,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const startOwner = readMarker(st)?.owner ?? null;
     const current = () => startEpoch === epoch.current && isCurrentRequest(startHint, hint(st), startOwner, readMarker(st)?.owner ?? null);
     checked.current = true;
-    setAccountSync({ status: "checking", notice: null });
+    setAccountSync((prev) => (prev.status === "unavailable" ? { ...prev, retrying: true } : { status: "checking", notice: null }));
     void (async () => {
       try {
         const r = await fetch("/api/compte/panier", { credentials: "same-origin", cache: "no-store" });
         if (!current()) return;
         if (r.status === 401) return finish(true);
         if (r.status === 404) return finish(false);
-        const server = r.ok ? toServer(await r.json()) : null;
+        if (!r.ok) return loadFailed(r.status, r.headers.get("retry-after"), current);
+        const server = toServer(await r.json().catch(() => null));
         if (!current()) return;
-        if (!server) throw new Error("PANIER_ILLISIBLE");
+        if (!server) return loadFailed(500, null, current);
+        loadAttempts.current = 0;
         // Relire ensemble brouillon et marque : un autre onglet a pu les actualiser pendant le GET.
         const { local, decision } = reconcile(draft(st), server, readMarker(st));
         apply(local);
@@ -288,7 +318,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         else if (decision === "push") void push(local.lines as DraftLine[], local.ack, server.revision, session);
         else { pending.current = { hint: startHint, server }; setAccountSync(conflictOf(server)); }
       } catch {
-        if (current()) setAccountSync({ status: "error", notice: ERROR_NOTICE });
+        loadFailed(0, null, current);
       }
     })();
   }, [ready, attempt, finish, push]);
@@ -326,7 +356,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (choice === "account") { remember(server); setAccountSync({ status: "synced", notice: "Le panier de votre compte est rétabli sur cet appareil." }); }
     else void push(next.lines as DraftLine[], next.ack, server.revision, { hint: conflict.hint, owner: server.owner });
   }, [push, restart]);
-  const dismissAccountNotice = useCallback(() => setAccountSync((prev) => (prev.status === "conflict" ? prev : { ...prev, notice: null })), []);
+  const dismissAccountNotice = useCallback(() => setAccountSync((prev) => (prev.status === "conflict" || prev.status === "unavailable" ? prev : { ...prev, notice: null })), []);
 
   const st = store();
   const nowHint = hint(st);
@@ -335,8 +365,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     ? canResolve(pending.current, verified.current, nowHint, st ? readMarker(st) : null) ? { ...accountSync, ...conflictDetails({ lines, ack: ackSequence }, pending.current.server) } : { status: "off", notice: null }
     : accountSync;
   const api = useMemo(
-    () => ({ lines: showOwned ? lines : [], ackSequence: showOwned ? ackSequence : null, ready, add, setQuantity, acknowledge, remove, clear, accountSync: shownSync, resolveConflict, dismissAccountNotice }),
-    [showOwned, lines, ackSequence, ready, add, setQuantity, acknowledge, remove, clear, shownSync, resolveConflict, dismissAccountNotice],
+    () => ({ lines: showOwned ? lines : [], ackSequence: showOwned ? ackSequence : null, ready, add, setQuantity, acknowledge, remove, clear, accountSync: shownSync, resolveConflict, dismissAccountNotice, retryAccountCart }),
+    [showOwned, lines, ackSequence, ready, add, setQuantity, acknowledge, remove, clear, shownSync, resolveConflict, dismissAccountNotice, retryAccountCart],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

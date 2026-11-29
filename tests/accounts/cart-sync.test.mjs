@@ -223,3 +223,24 @@ test('connexion réelle du panneau : invalider A avant le POST et pendant la lec
   assert.ok(st.getItem(S.HINT_KEY)); assert.notEqual(st.getItem(S.HINT_KEY), 'A');
   assert.deepEqual(navigations, ['/compte']);
 });
+
+test('chargement refusé : relecture bornée qui respecte Retry-After, puis arrêt', () => {
+  assert.deepEqual(S.loadRetry(429, '7', 1), { retry: true, delayMs: 7000 });
+  assert.deepEqual(S.loadRetry(429, '0', 1), { retry: true, delayMs: 1000 }); // jamais plus vite qu'une seconde
+  assert.deepEqual(S.loadRetry(429, '99999', 1), { retry: true, delayMs: 120000 }); // jamais plus de deux minutes
+  assert.deepEqual(S.loadRetry(429, 'Wed, 21 Oct 2026 07:28:00 GMT', 2), { retry: true, delayMs: 5000 }); // date non lue : délai d'usine
+  assert.deepEqual(S.loadRetry(503, null, 1), { retry: true, delayMs: 2000 });
+  assert.deepEqual(S.loadRetry(500, null, 3), { retry: true, delayMs: 15000 });
+  assert.deepEqual(S.loadRetry(0, null, 1), { retry: true, delayMs: 2000 }); // réseau
+  assert.deepEqual(S.loadRetry(429, '5', S.MAX_LOAD_ATTEMPTS), { retry: false }); // borne atteinte : bouton « Réessayer »
+  assert.deepEqual(S.loadRetry(400, null, 1), { retry: false });
+  assert.deepEqual(S.loadRetry(403, '3', 1), { retry: false });
+});
+test('page panier : un chargement refusé n\'affiche jamais « vide »', () => {
+  assert.equal(S.cartScreen('unavailable', 0), 'unavailable');
+  assert.equal(S.cartScreen('checking', 0), 'loading');
+  assert.equal(S.cartScreen('synced', 0), 'empty');
+  assert.equal(S.cartScreen('off', 0), 'empty');
+  assert.equal(S.cartScreen('unavailable', 2), 'lines');
+  assert.equal(S.cartScreen('error', 0), 'empty'); // l'échec d'une sauvegarde ne change pas ce que contient le panier
+});

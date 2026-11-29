@@ -8,17 +8,28 @@
 import Link from "next/link";
 import { AccountCartNotice } from "@/components/cart/account-cart-notice";
 import { useCart } from "@/components/cart/cart-provider";
+import { cartScreen } from "@/lib/site-accounts/cart-sync";
 import { CartLines, PreviewProblem, StaleBanner } from "@/components/cart/cart-summary";
 import { TaxTotals } from "@/components/cart/tax-totals";
 import { quoteAllowed, useCartPreview } from "@/components/cart/use-cart-preview";
 import { useCommerce } from "@/components/checkout/use-commerce";
 
 export function CartView() {
-  const { ready, ackSequence, acknowledge, setQuantity, remove } = useCart();
+  const { ready, ackSequence, acknowledge, setQuantity, remove, accountSync } = useCart();
   const { state, lines, refresh, stale } = useCartPreview();
   const commerce = useCommerce();
 
   if (!ready || (state.kind === "loading" && lines.length === 0)) return <p className="text-ink-3" role="status">Chargement du panier…</p>;
+  const screen = cartScreen(accountSync.status, lines.length);
+  if (screen === "loading") return <p className="text-ink-3" role="status">Chargement de votre panier…</p>;
+  if (screen === "unavailable") {
+    return (
+      <div className="space-y-4" data-testid="cart-unavailable">
+        <AccountCartNotice />
+        <Link href="/" className="inline-flex h-[44px] items-center rounded-[9px] border border-ink bg-white px-4 font-medium hover:bg-surface">Parcourir le catalogue</Link>
+      </div>
+    );
+  }
   if (state.kind === "empty" || lines.length === 0) {
     return (
       <div className="rounded-[14px] border border-line bg-white p-6" data-testid="cart-empty">
