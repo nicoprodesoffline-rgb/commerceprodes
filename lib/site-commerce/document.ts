@@ -1,5 +1,7 @@
 /**
  * Cercle 5, ligne 5.21 : le document des réglages de vente `site_commerce.v1` (docs/site_commerce_v1.md, copie à l'octet de la Factory).
+ * Cercle C, étape 7 : `site_commerce.v2` (docs/site_commerce_v2.md) ajoute `account_messages`, les textes des messages du compte ; le site
+ * accepte les deux versions, chacune avec son ensemble de clés exact et son domaine d'empreinte.
  * Lecture stricte (octets canoniques du C0, ensemble de clés exact, 64 Kio au plus), empreinte `digest("prodes.site_commerce.v1", document sans payload_sha256)`.
  * Module PUR : il décide si un document est acceptable ; il ne lit ni n'écrit rien (le stockage et la route sont à côté).
  */
@@ -7,19 +9,28 @@ import * as f from "../../c0/ts/src/formats";
 import { MalformedPayload, digest, isCanonical, isObject, parseBytes, type Json, type JsonObject } from "../../c0/ts/src/jsonc";
 
 export const CONTRACT_VERSION = "site_commerce.v1";
+export const CONTRACT_VERSION_V2 = "site_commerce.v2";
 export const DOMAIN_PAYLOAD = "prodes.site_commerce.v1";
+/** Le domaine d'empreinte de chaque version (contrat v2 §1.3). */
+const DOMAINS: Record<string, string> = { [CONTRACT_VERSION]: DOMAIN_PAYLOAD, [CONTRACT_VERSION_V2]: "prodes.site_commerce.v2" };
 export const MAX_BYTES = 64 * 1024;
 
 const TOP_KEYS = ["contract_version", "publication_id", "commerce_sequence", "generated_at_utc", "tax_rate", "delivery_rendez_vous", "payment", "privacy_notice", "cgv_version", "acknowledgement", "sender", "payload_sha256"];
 const PAYMENT_MODES = ["cheque", "virement", "mandat_administratif"];
 const ACK_KINDS = ["quote", "order", "message"];
+/** Contrat v2 §2 : les trois messages du compte ; `{lien}` exigé dans confirm et reset, refusé ailleurs. */
+const TOP_KEYS_V2 = [...TOP_KEYS.slice(0, -1), "account_messages", "payload_sha256"];
+export const ACCOUNT_KINDS = ["confirm", "reset", "erased"] as const;
+const LINKED = ["confirm", "reset"];
+const LINK_MARK = "{lien}";
 const PLACEHOLDERS = ["{numero}", "{recapitulatif}", "{lien_recu}"];
 const RATE = /^(?:0|[1-9][0-9]?)\.[0-9]{2}$/;
 const MARK = /\{[^{}]*\}/g;
 const CONTROL = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/;
 
+export type AccountKind = (typeof ACCOUNT_KINDS)[number];
 export type CommerceDocument = {
-  contract_version: typeof CONTRACT_VERSION;
+  contract_version: typeof CONTRACT_VERSION | typeof CONTRACT_VERSION_V2;
   publication_id: string;
   commerce_sequence: number;
   generated_at_utc: string;
@@ -30,6 +41,8 @@ export type CommerceDocument = {
   cgv_version: string;
   acknowledgement: Record<"quote" | "order" | "message", { subject: string; body: string }>;
   sender: { name: string; address: string } | null;
+  /** v2 seulement. */
+  account_messages?: Record<AccountKind, { subject: string; body: string }>;
   payload_sha256: string;
 };
 
@@ -39,11 +52,11 @@ export type CommerceVerdict =
 
 const stop = (code: string, rules: string[] = []): CommerceVerdict => ({ accepted: false, error_codes: [code], rules });
 
-/** L'empreinte du document : le document sans `payload_sha256`, dans le domaine du réglage de vente. */
+/** L'empreinte du document : le document sans `payload_sha256`, dans le domaine de sa version (v1 si la version est inconnue). */
 export function documentDigest(doc: JsonObject): string {
   const preimage: JsonObject = {};
   for (const key of Object.keys(doc)) if (key !== "payload_sha256") preimage[key] = doc[key] as Json;
-  return digest(DOMAIN_PAYLOAD, preimage);
+  return digest(DOMAINS[String(doc["contract_version"])] ?? DOMAIN_PAYLOAD, preimage);
 }
 
 /** Un texte NFC, non vide, sans caractère de contrôle (`\n` permis seulement si `multiline`), borné en points de code. */
@@ -60,15 +73,17 @@ export function validateCommerce(bytes: Uint8Array): CommerceVerdict {
     throw error;
   }
   if (!isObject(parsed)) return stop("PAYLOAD_MALFORMED");
-  if (parsed["contract_version"] !== CONTRACT_VERSION) return stop("SCHEMA_UNSUPPORTED");
+  const version = parsed["contract_version"];
+  if (version !== CONTRACT_VERSION && version !== CONTRACT_VERSION_V2) return stop("SCHEMA_UNSUPPORTED");
+  const topKeys = version === CONTRACT_VERSION_V2 ? TOP_KEYS_V2 : TOP_KEYS;
   if (!isCanonical(bytes, parsed)) return stop("INTEGRITY_MISMATCH", ["canonical"]);
   const doc = parsed;
   const rules: string[] = [];
   const bad = (rule: string) => { if (!rules.includes(rule)) rules.push(rule); };
 
   const keyset = Object.keys(doc);
-  for (const key of TOP_KEYS) if (!keyset.includes(key)) bad(`missing_key:${key}`);
-  for (const key of keyset) if (!TOP_KEYS.includes(key)) bad("unknown_key");
+  for (const key of topKeys) if (!keyset.includes(key)) bad(`missing_key:${key}`);
+  for (const key of keyset) if (!topKeys.includes(key)) bad("unknown_key");
   if (rules.length > 0) return stop("DOCUMENT_INVALID", rules);
 
   if (!f.isToken(doc["publication_id"])) bad("publication_id");
@@ -115,6 +130,22 @@ export function validateCommerce(bytes: Uint8Array): CommerceVerdict {
   if (sender !== null && exact(sender, ["name", "address"], "sender")) {
     if (!text(sender["name"], 120)) bad("sender.name");
     if (!text(sender["address"], 254) || !f.matches(f.EMAIL, sender["address"])) bad("sender.address");
+  }
+  if (version === CONTRACT_VERSION_V2) {
+    const messages = doc["account_messages"];
+    if (exact(messages, ACCOUNT_KINDS, "account_messages")) {
+      for (const kind of ACCOUNT_KINDS) {
+        const entry = messages[kind];
+        if (!exact(entry, ["subject", "body"], `account_messages.${kind}`)) continue;
+        if (!text(entry["subject"], 200)) bad(`account_messages.${kind}.subject`);
+        else if ((entry["subject"].match(MARK) ?? []).length > 0) bad("account_messages.placeholder");
+        // Contrat v2 §2 : `\n` seul permis, comme la Factory (`\r` et la tabulation refusés ici aussi).
+        if (!text(entry["body"], 4000, true) || /[\r\t]/.test(entry["body"])) { bad(`account_messages.${kind}.body`); continue; }
+        const marks: string[] = entry["body"].match(MARK) ?? [];
+        if (marks.some((mark) => mark !== LINK_MARK || !LINKED.includes(kind))) bad("account_messages.placeholder");
+        if (LINKED.includes(kind) && !marks.includes(LINK_MARK)) bad("account_messages.link_missing");
+      }
+    }
   }
   if (!f.isHex64(doc["payload_sha256"])) bad("payload_sha256");
   if (rules.length > 0) return stop("DOCUMENT_INVALID", rules);

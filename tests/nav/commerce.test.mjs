@@ -81,7 +81,8 @@ test("empreinte fausse, octets non canoniques, mauvaise version, JSON illisible"
   assert.deepEqual(rulesOf({ ...base(), cgv_version: "autre" }), ["INTEGRITY_MISMATCH", "payload_sha256"], "contenu changé, empreinte ancienne");
   const pretty = new TextEncoder().encode(JSON.stringify(base(), null, 1));
   assert.deepEqual(validateCommerce(pretty).error_codes, ["INTEGRITY_MISMATCH"]);
-  assert.deepEqual(validateCommerce(bytesOf({ ...base(), contract_version: "site_commerce.v2" })).error_codes, ["SCHEMA_UNSUPPORTED"]);
+  // v2 est connue depuis le cercle C, étape 7 (tests/nav/commerce-v2.test.mjs) : une version inconnue reste refusée.
+  assert.deepEqual(validateCommerce(bytesOf({ ...base(), contract_version: "site_commerce.v3" })).error_codes, ["SCHEMA_UNSUPPORTED"]);
   assert.deepEqual(validateCommerce(new TextEncoder().encode("{pas du json")).error_codes, ["PAYLOAD_MALFORMED"]);
   assert.deepEqual(validateCommerce(new Uint8Array(65 * 1024).fill(32)).error_codes, ["PAYLOAD_MALFORMED"], "plus de 64 Kio");
 });

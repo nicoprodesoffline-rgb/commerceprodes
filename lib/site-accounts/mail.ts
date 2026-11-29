@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Pool } from "pg";
 import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
 import { accountConfig, LINK_SECONDS, type Env } from "./config";
+import { accountText, currentAccountTexts } from "./texts";
 export const tokenHash = (token: string): string => createHash("sha256").update(token).digest("hex");
 export const verificationIdentifier = (token: string): string => createHash("sha256").update(`reset-password:${token}`).digest("base64url");
 type User = { id: string; email: string };
@@ -15,14 +16,16 @@ export async function accountMail(pool: Pool, env: Env, user: User, kind: Kind, 
   const client = await pool.connect();
   let file: string | undefined;
   try {
+    // Cercle C, étape 7 : les textes déjà lus par la façade pour ce geste (site_commerce.v2 actif), sinon ceux du site.
+    const commerce = await currentAccountTexts(client);
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`account-mail:${user.id}:${kind}`]);
     const id = randomUUID();
     const created = new Date();
     const expires = new Date(created.getTime() + LINK_SECONDS * 1000);
     const token = kind === "two_factor_changed" ? null : resetToken ?? randomBytes(32).toString("base64url");
-    const subject = kind === "confirm" ? "Confirmez votre compte PRODES" : kind === "reset" ? "Retrouvez votre accès PRODES" : "Deuxième preuve de connexion modifiée";
-    const body = token ? `${kind === "confirm" ? "Confirmez votre adresse e-mail" : "Choisissez un nouveau mot de passe"} en ouvrant ce lien puis en validant le formulaire :\n${accountConfig(env).origin}/compte/${kind === "confirm" ? "confirmation" : "nouveau-mot-de-passe"}#token=${encodeURIComponent(token)}\n\nCe lien est utilisable une seule fois pendant 15 minutes à partir de l'écriture de ce message. Un nouveau lien remplace le précédent. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.` : "La deuxième preuve de connexion de votre compte a été modifiée. Si vous n'êtes pas à l'origine de ce geste, retrouvez votre accès et contactez PRODES.";
+    const link = token ? `${accountConfig(env).origin}/compte/${kind === "confirm" ? "confirmation" : "nouveau-mot-de-passe"}#token=${encodeURIComponent(token)}` : null;
+    const { subject, body } = accountText(commerce, kind, link);
     if (token) {
       // L'ancienne preuve BetterAuth de récupération est supprimée, en plus du remplacement du lien public.
       const old = await client.query("DELETE FROM site_account_link WHERE user_id=$1 AND purpose=$2 RETURNING verification_identifier", [user.id, kind]);
