@@ -20,6 +20,8 @@ const POSTS = new Set(["register", "login", "logout", "request-reset", "resend-c
 const PADDED = new Set(["register", "login", "request-reset", "resend-confirm"]);
 const response = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { "cache-control": "no-store", "pragma": "no-cache" } });
 const refusal = (message: string, status: number): Response => response({ message }, status);
+/** Réponse liée à une personne : privée, jamais gardée en cache, distincte selon les cookies. */
+const personal = (r: Response): Response => { r.headers.set("cache-control", "private, no-store"); r.headers.set("vary", "cookie"); return r; };
 function cookies(source: Response, target: Response): Response {
   for (const value of source.headers.getSetCookie()) target.headers.append("set-cookie", value);
   return target;
@@ -133,12 +135,16 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
   }
   /** « Mes demandes » : liste, détail, PDF. Session confirmée exigée ; rattachement par l'e-mail du compte à chaque lecture. */
   async function requests(req: Request, rest: string): Promise<Response> {
-    if (!accountRequestsEnabled(env)) return refusal("Introuvable.", 404);
     const state = await session(req);
     const user = state.data?.user as { id: string; email: string } | undefined;
-    // Toute réponse dépend de la session : 200 comme 404, elle repart avec ses cookies, privée et jamais gardée en cache.
-    const reply = (r: Response): Response => { r.headers.set("cache-control", "private, no-store"); r.headers.set("vary", "cookie"); return cookies(state.result, r); };
+    // Toute réponse dépend de la session : 200, 404 comme 503, elle repart avec ses cookies, privée et jamais gardée en cache.
+    const reply = (r: Response): Response => cookies(state.result, personal(r));
     if (!user) return reply(refusal("Connectez-vous pour retrouver vos demandes.", 401));
+    try { return await owned(user.id, rest, reply); }
+    catch { console.error("[site-accounts] ACCOUNT_REQUESTS_FAILED"); return reply(refusal(TEMPORARY, 503)); }
+  }
+  async function owned(userId: string, rest: string, reply: (r: Response) => Response): Promise<Response> {
+    const user = { id: userId };
     await linkRequests(pool, user.id);
     const [ref, part] = rest.split("/");
     if (!ref) return reply(response({ requests: await listRequests(pool, user.id) }));
@@ -153,44 +159,49 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
   }
   /** Carnet du compte (PR 4) : écritures après les contrôles d'origine, de format et de taille de `execute`. */
   async function book(req: Request, rest: string, body: Record<string, unknown>): Promise<Response> {
-    if (!accountBookEnabled(env)) return refusal("Introuvable.", 404);
     const state = await session(req);
+    const reply = (r: Response): Response => cookies(state.result, personal(r));
     const user = state.data?.user as { id: string } | undefined;
-    if (!user) return cookies(state.result, refusal("Connectez-vous pour modifier votre carnet.", 401));
+    if (!user) return reply(refusal("Connectez-vous pour modifier votre carnet.", 401));
     const limited = accountLimit(req.headers, "carnet", user.id, env);
-    if (limited) return limited;
+    if (limited) return reply(limited);
     const INVALID = "Complétez le nom, l’adresse, le code postal et la ville.";
     const UNKNOWN = "Adresse introuvable dans votre carnet.";
-    const done = async () => cookies(state.result, response({ book: await readBook(pool, user.id) }));
-    if (rest === "profil") return await updateProfile(pool, user.id, body) === "ok" ? done() : refusal("Complétez le nom, un téléphone valide et votre catégorie.", 400);
+    const done = async () => reply(response({ book: await readBook(pool, user.id) }));
+    if (rest === "profil") return await updateProfile(pool, user.id, body) === "ok" ? done() : reply(refusal("Complétez le nom, un téléphone valide et votre catégorie.", 400));
     if (rest === "adresses") {
       const added = await addAddress(pool, user.id, body);
-      return added === "invalid" ? refusal(INVALID, 400) : added === "full" ? refusal("Votre carnet compte déjà 20 adresses de livraison. Retirez-en une avant d’en ajouter.", 409) : done();
+      return added === "invalid" ? reply(refusal(INVALID, 400)) : added === "full" ? reply(refusal("Votre carnet compte déjà 20 adresses de livraison. Retirez-en une avant d’en ajouter.", 409)) : done();
     }
     const edit = /^adresses\/([0-9a-f-]{36})(\/supprimer)?$/.exec(rest);
-    if (!edit) return refusal("Introuvable.", 404);
+    if (!edit) return reply(refusal("Introuvable.", 404));
     const outcome = edit[2] ? await removeAddress(pool, user.id, edit[1]!) : await updateAddress(pool, user.id, edit[1]!, body);
-    return outcome === "ok" ? done() : outcome === "invalid" ? refusal(INVALID, 400) : refusal(UNKNOWN, 404);
+    return outcome === "ok" ? done() : reply(outcome === "invalid" ? refusal(INVALID, 400) : refusal(UNKNOWN, 404));
   }
+
   return {
     session,
     async handle(req: Request): Promise<Response> {
       if (!accountsEnabled(env)) return refusal("Introuvable.", 404);
       const url = new URL(req.url);
       const action = url.pathname.replace(/^\/api\/compte\//, "");
-      const mine = /^demandes(?:\/([A-Za-z0-9][A-Za-z0-9._:-]{0,63})(\/document)?)?$/.exec(action);
-      if (mine && req.method === "GET" && !url.search) {
+      // « Mes demandes » et le carnet : l'interrupteur passe avant tout autre contrôle, et chaque réponse est privée.
+      if (action === "demandes" || action.startsWith("demandes/")) {
+        const mine = /^demandes(?:\/([A-Za-z0-9][A-Za-z0-9._:-]{0,63})(\/document)?)?$/.exec(action);
+        if (!accountRequestsEnabled(env) || !mine || req.method !== "GET" || url.search) return personal(refusal("Introuvable.", 404));
         try { return await requests(req, action.slice("demandes".length + 1)); }
-        catch { console.error("[site-accounts] ACCOUNT_REQUESTS_FAILED"); return refusal(TEMPORARY, 503); }
+        catch { console.error("[site-accounts] ACCOUNT_REQUESTS_FAILED"); return personal(refusal(TEMPORARY, 503)); }
       }
-      if (req.method === "GET" && action === "carnet" && !url.search) {
-        try {
-          if (!accountBookEnabled(env)) return refusal("Introuvable.", 404);
-          const state = await session(req);
-          const user = state.data?.user as { id: string } | undefined;
-          if (!user) return cookies(state.result, refusal("Connectez-vous pour retrouver votre carnet.", 401));
-          return cookies(state.result, response({ book: await readBook(pool, user.id) }));
-        } catch { console.error("[site-accounts] ACCOUNT_BOOK_FAILED"); return refusal(TEMPORARY, 503); }
+      if (action === "carnet" || action.startsWith("carnet/")) {
+        if (!accountBookEnabled(env) || url.search) return personal(refusal("Introuvable.", 404));
+        if (req.method === "GET" && action === "carnet") {
+          try {
+            const state = await session(req);
+            const user = state.data?.user as { id: string } | undefined;
+            if (!user) return cookies(state.result, personal(refusal("Connectez-vous pour retrouver votre carnet.", 401)));
+            return cookies(state.result, personal(response({ book: await readBook(pool, user.id) })));
+          } catch { console.error("[site-accounts] ACCOUNT_BOOK_FAILED"); return personal(refusal(TEMPORARY, 503)); }
+        }
       }
       const bookWrite = req.method === "POST" && /^carnet\/(profil|adresses|adresses\/[0-9a-f-]{36}(\/supprimer)?)$/.test(action);
       if (url.search || !((req.method === "GET" && action === "session") || (req.method === "POST" && POSTS.has(action)) || bookWrite)) return refusal("Introuvable.", 404);

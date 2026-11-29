@@ -119,6 +119,26 @@ test('« Mes demandes » : rattachement, cloisonnement, PDF, interrupteur et con
      assert.equal(r.headers.get('cache-control'),'private, no-store',name); assert.equal(r.headers.get('vary'),'cookie',name);
    }
    assert.deepEqual([responses.autrui.status,responses.inconnue.status,responses.pdfAutrui.status],[404,404,404]);
+   // Interrupteur éteint, paramètre dans l'adresse, méthode refusée : 404, privées elles aussi.
+   const off=createAccountService(pool,{...env,SITE_ACCOUNT_REQUESTS_ENABLED:''});
+   const refused={eteint:await get('demandes',aCookies,off),parametre:await get('demandes?x=1',aCookies),methode:await call(`demandes/${before1.ref}`,{cookies:aCookies})};
+   for(const [name,r] of Object.entries(refused)){ assert.equal(r.status,404,name); assert.equal(r.headers.get('cache-control'),'private, no-store',name); assert.equal(r.headers.get('vary'),'cookie',name); }
+ });
+
+ await t.test('session à renouveler : le cookie renouvelé repart aussi sur les 404 et le 503',async()=>{
+   const aliceId=(await pool.query('SELECT id FROM site_account_user WHERE email=$1',[alice])).rows[0].id;
+   // Une session de plus d'un jour : la lecture suivante la prolonge et renvoie son cookie (updateAge d'un jour).
+   const age=()=>pool.query(`UPDATE site_account_session SET "expiresAt"=now()+interval '5 days', "updatedAt"=now()-interval '2 days' WHERE "userId"=$1`,[aliceId]);
+   const renewed=r=>r.headers.getSetCookie().some(c=>/session_token=[^;]+/.test(c));
+   const broken=createAccountService(new Proxy(pool,{get(target,key){
+     if(key==='query') return (text,...rest)=>typeof text==='string'&&/INSERT INTO site_account_request/.test(text)?Promise.reject(new Error('panne fictive')):target.query(text,...rest);
+     const v=Reflect.get(target,key); return typeof v==='function'?v.bind(target):v; }}),env);
+   const probes=[['detailAutrui',()=>get(`demandes/${bOrder.ref}`,aCookies)],['pdfAutrui',()=>get(`demandes/${bOrder.ref}/document`,aCookies)],['inconnue',()=>get('demandes/Q-inconnue-4',aCookies)],['panne',()=>get('demandes',aCookies,broken)]];
+   for(const [name,probe] of probes){
+     await age(); const r=await probe();
+     assert.ok(renewed(r),`${name} : le cookie de session renouvelé repart (statut ${r.status})`);
+     assert.equal(r.headers.get('cache-control'),'private, no-store',name);
+   }
  });
 
  await t.test('compte redevenu non confirmé : la session ne lit plus rien et ne rattache plus rien',async()=>{

@@ -82,28 +82,49 @@ test('carnet du compte : coordonnées, adresses, cloisonnement, interrupteur et 
    assert.equal(foreignDelete.status,404); assert.deepEqual(foreignDelete.body,unknownDelete.body);
    const still=(await get('carnet',a)).body.book.delivery[0];
    assert.deepEqual(still,aliceAddress,'l’adresse d’Alice est intacte');
-   assert.equal((await post('carnet/profil',{name:'Bruno Exemple',phone:'0100000002',customerType:'autres',userId:'compte-d-alice'},b)).status,200);
-   assert.equal((await get('carnet',a)).body.book.profile.name,'Autre','un identifiant envoyé par le navigateur ne change pas de compte');
+   // Le vrai identifiant d'Alice, glissé par le navigateur de Bruno : seul le compte de la session change.
+   const aliceId=(await pool.query('SELECT id FROM site_account_user WHERE email=$1',[alice])).rows[0].id;
+   const before=(await get('carnet',a)).body.book;
+   const injected={userId:aliceId,user_id:aliceId,id:aliceId};
+   const mine=await post('carnet/profil',{name:'Bruno Exemple',phone:'0100000002',customerType:'autres',...injected},b);
+   assert.equal(mine.status,200); assert.equal(mine.body.book.profile.name,'Bruno Exemple');
+   const added=await post('carnet/adresses',{...address(77),...injected},b);
+   assert.equal(added.status,200); assert.ok(added.body.book.delivery.some(x=>x.name==='Service fictif 77'),'ajoutée au carnet de Bruno');
+   assert.deepEqual((await get('carnet',a)).body.book,before,'le carnet et les coordonnées d’Alice sont inchangés');
+   assert.equal((await pool.query("SELECT count(*)::int n FROM site_account_address WHERE user_id=$1 AND name='Service fictif 77'",[aliceId])).rows[0].n,0);
  });
 
- await t.test('une demande envoyée garde sa copie des adresses quand le carnet change',async()=>{
-   const book=(await get('carnet',a)).body.book; const chosen=book.delivery[0];
-   const snapshot={delivery:{name:chosen.name,line1:chosen.line1,line2:null,postal_code:chosen.postal_code,city:chosen.city,country:'FR'},billing:null};
-   const H='a'.repeat(64); const c=await pool.connect();
+  // La copie des adresses dans une commande envoyée par le vrai parcours : tests/bc4/25_account_book_snapshot.test.mjs.
+
+ await t.test('deux ajouts simultanés à 19 livraisons : un seul passe, le carnet en garde 20',async()=>{
+   const id=(await pool.query('SELECT id FROM site_account_user WHERE email=$1',[bruno])).rows[0].id;
+   const have=(await get('carnet',b)).body.book.delivery.length;
+   for(let i=have;i<19;i++) assert.equal((await post('carnet/adresses',address(200+i),b)).status,200);
+   // Chevauchement contrôlé : une transaction tient le compte ; les deux ajouts partent et attendent derrière elle.
+   const holder=await pool.connect(); let both;
    try{
-    await c.query('BEGIN');
-    const o=await c.query(`INSERT INTO site_order (order_ref,idempotency_key,request_fingerprint,catalogue_sequence,contact,addresses,currency,total_amount,total_cents,status,access_token_sha256,created_at_utc,number,privacy_notice,amounts)
-      VALUES ('O-carnet-1','idem-O-carnet-1',$1,1,$2,$3,'EUR','20.00',2000,'RECEIVED',$1,'2026-11-02T10:00:00Z','CMD-2026-000001','v1',$4) RETURNING id`,
-      [H,{organisation:'Mairie fictive',name:'Alice Exemple',email:alice,phone:null},snapshot,{total_ht:'20.00',total_tva:'4.00',total_ttc:'24.00'}]);
-    await c.query(`INSERT INTO site_order_line (order_id,line_no,public_item_key,variant_axes,quantity,catalogue_sequence,rate_id,unit_amount,unit_cents,currency,tax_basis_or_status,offer_price_version_public,line_total,line_total_cents,item_label)
-      VALUES ($1,1,'PI-012345678','{}',2,1,'rate-1','10.00',1000,'EUR','HT','v1','20.00',2000,'Article fictif')`,[o.rows[0].id]);
-    await c.query('COMMIT');
-   } catch(e){await c.query('ROLLBACK');throw e;} finally{c.release();}
-   await post(`carnet/adresses/${chosen.id}`,{...address(1),city:'Ville-Changée'},a);
-   await post(`carnet/adresses/${chosen.id}/supprimer`,{},a);
-   const kept=(await pool.query("SELECT addresses FROM site_order WHERE order_ref='O-carnet-1'")).rows[0].addresses;
-   assert.deepEqual(kept,snapshot,'la commande garde l’adresse d’origine');
-   assert.ok(!(await get('carnet',a)).body.book.delivery.some(x=>x.id===chosen.id),'retirée du carnet');
+     await holder.query('BEGIN'); await holder.query('SELECT 1 FROM site_account_user WHERE id=$1 FOR UPDATE',[id]);
+     resetAccountLimits();
+     both=Promise.all([call('carnet/adresses',{body:address(301),cookies:b}),call('carnet/adresses',{body:address(302),cookies:b})]);
+     let waiting=0;
+     for(let i=0;i<200&&waiting<2;i++){ await new Promise(r=>setTimeout(r,20)); waiting=(await pool.query("SELECT count(*)::int n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'")).rows[0].n; }
+     assert.equal(waiting,2,'les deux ajouts attendent en même temps');
+     await holder.query('COMMIT');
+   } finally { holder.release(); }
+   const statuses=(await both).map(r=>r.status).sort();
+   assert.deepEqual(statuses,[200,409]);
+   assert.equal((await pool.query("SELECT count(*)::int n FROM site_account_address WHERE user_id=$1 AND kind='delivery'",[id])).rows[0].n,20);
+ });
+
+ await t.test('carnet éteint : 404 avant tout autre contrôle, même pour un envoi mal formé ou d’une autre origine',async()=>{
+   const off=createAccountService(pool,{...env,SITE_ACCOUNT_BOOK_ENABLED:''});
+   const raw=async(init)=>off.handle(new Request(`${env.SITE_PUBLIC_ORIGIN}/api/compte/carnet/adresses`,{method:'POST',...init}));
+   const cases={texte:{headers:{origin:env.SITE_PUBLIC_ORIGIN,'content-type':'text/plain'},body:'x'},origine:{headers:{origin:'https://ailleurs.example.invalid','content-type':'application/json'},body:'{}'},
+     malforme:{headers:{origin:env.SITE_PUBLIC_ORIGIN,'content-type':'application/json'},body:'{'},profil:null};
+   for(const [name,init] of Object.entries(cases)){
+     const r=name==='profil'?await off.handle(new Request(`${env.SITE_PUBLIC_ORIGIN}/api/compte/carnet/profil`,{method:'POST',headers:{origin:env.SITE_PUBLIC_ORIGIN,'content-type':'application/json'},body:'{}'})):await raw(init);
+     assert.equal(r.status,404,name); assert.equal(r.headers.get('cache-control'),'private, no-store',name);
+   }
  });
 
  await t.test('sans session : 401 ; compte non confirmé : 401 ; autre origine : 403 ; interrupteur éteint : 404',async()=>{
