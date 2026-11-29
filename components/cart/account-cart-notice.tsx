@@ -1,6 +1,7 @@
 "use client";
 
 import { useCart } from "@/components/cart/cart-provider";
+import { deviceKeptSentence } from "@/lib/site-accounts/cart-sync";
 
 /**
  * Cercle C, PR 5 : ce que le client doit savoir de la sauvegarde de son panier de compte. Rien n'est affiché quand aucun compte n'est relié à cet appareil.
@@ -32,7 +33,7 @@ export function AccountCartNotice() {
       <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border-2 border-caution bg-white p-4 text-sm" data-testid="account-cart-unavailable">
         <p>
           <span className="font-semibold">{accountSync.notice}</span>{" "}
-          {accountSync.retrying ? "Nouvelle tentative en cours. Le panier de cet appareil est conservé." : "Le panier de cet appareil est conservé."}
+          {[accountSync.retrying ? "Nouvelle tentative en cours." : "", deviceKeptSentence(accountSync.deviceLines)].filter(Boolean).join(" ")}
         </p>
         <button type="button" className={BTN} disabled={accountSync.retrying} onClick={retryAccountCart}>Réessayer</button>
       </div>

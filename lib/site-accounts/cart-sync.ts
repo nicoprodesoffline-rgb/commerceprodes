@@ -160,3 +160,13 @@ export function cartScreen(syncStatus: string, visibleLines: number): CartScreen
   if (syncStatus === "checking") return "loading";
   return "empty";
 }
+
+/** Pastille « Panier » : « non chargé » (tiret) pendant un refus ou un contrôle en cours, jamais 0 à la place d'un panier qu'on n'a pas pu lire. */
+export function cartBadge(ready: boolean, syncStatus: string, visibleLines: number): { text: string; label: string } {
+  if (!ready) return { text: "…", label: "chargement" };
+  if (visibleLines === 0 && syncStatus === "unavailable") return { text: "–", label: "panier non chargé" };
+  if (visibleLines === 0 && syncStatus === "checking") return { text: "…", label: "chargement" };
+  return { text: String(visibleLines), label: `${visibleLines} ligne${visibleLines > 1 ? "s" : ""}` };
+}
+/** La phrase « conservé » n'est vraie, et dite, que si l'appareil a réellement des lignes. */
+export const deviceKeptSentence = (deviceLines: number): string => (deviceLines > 0 ? "Le panier de cet appareil est conservé." : "");

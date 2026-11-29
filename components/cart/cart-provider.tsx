@@ -13,7 +13,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AxisDisplay } from "@/components/site/format";
 import { emitMetric } from "@/lib/site-metrics/browser";
 import {
-  CART_KEY, HINT_KEY, LOAD_NOTICE, SESSION_EVENT, canPush, canResolve, canShowOwnedCart, cartForEdit, conflictDetails, disableAccountCart, discardOwnedCart, fingerprint, forgetAccountCart, isCurrent, isCurrentRequest, lineIdentity, loadRetry, readMarker, reconcile, resolvePending, shouldRecheck, writeMarker,
+  CART_KEY, HINT_KEY, LOAD_NOTICE, cartBadge, SESSION_EVENT, canPush, canResolve, canShowOwnedCart, cartForEdit, conflictDetails, disableAccountCart, discardOwnedCart, fingerprint, forgetAccountCart, isCurrent, isCurrentRequest, lineIdentity, loadRetry, readMarker, reconcile, resolvePending, shouldRecheck, writeMarker,
   type CartLine, type Marker, type PendingConflict, type ServerCart, type VerifiedSession,
 } from "@/lib/site-accounts/cart-sync";
 
@@ -47,7 +47,7 @@ type CartApi = {
 
 export type AccountSync =
   | { status: "off" | "checking" | "synced" | "saving" | "error"; notice: string | null }
-  | { status: "unavailable"; notice: string; retrying: boolean }
+  | { status: "unavailable"; notice: string; retrying: boolean; deviceLines: number }
   | { status: "conflict"; notice: string | null; account: { lines: number; ack: number | null }; device: { lines: number }; canMerge: boolean };
 
 export const CART_ADDED_EVENT = "prodes:cart-added";
@@ -224,8 +224,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (!current()) return;
     loadAttempts.current += 1;
     const plan = loadRetry(status, retryAfter, loadAttempts.current);
-    if (!plan.retry) { setAccountSync({ status: "unavailable", notice: LOAD_NOTICE, retrying: false }); return; }
-    setAccountSync({ status: "unavailable", notice: LOAD_NOTICE, retrying: true });
+    const deviceLines = linesRef.current.length;
+    if (!plan.retry) { setAccountSync({ status: "unavailable", notice: LOAD_NOTICE, retrying: false, deviceLines }); return; }
+    setAccountSync({ status: "unavailable", notice: LOAD_NOTICE, retrying: true, deviceLines });
     loadTimer.current = setTimeout(() => {
       if (!current()) return;
       checked.current = false;
@@ -379,11 +380,11 @@ export function useCart(): CartApi {
 
 /** Nombre de lignes (variantes) du panier, annoncé poliment. */
 export function CartCount() {
-  const { lines, ready } = useCart();
-  const n = lines.length;
+  const { lines, ready, accountSync } = useCart();
+  const badge = cartBadge(ready, accountSync.status, lines.length);
   return (
-    <span className="tabular ml-1.5 inline-flex min-w-6 justify-center rounded-full bg-brand px-1.5 text-xs font-semibold leading-5 text-white" aria-label={ready ? `${n} ligne${n > 1 ? "s" : ""}` : "chargement"}>
-      {ready ? n : "…"}
+    <span className="tabular ml-1.5 inline-flex min-w-6 justify-center rounded-full bg-brand px-1.5 text-xs font-semibold leading-5 text-white" aria-label={badge.label}>
+      {badge.text}
     </span>
   );
 }

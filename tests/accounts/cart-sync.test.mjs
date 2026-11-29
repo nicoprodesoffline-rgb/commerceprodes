@@ -148,7 +148,7 @@ test('notice de conflit : réunion désactivée et explication visible au-delà 
     const exports = {};
     runInNewContext(js, { exports, require: (name) => name === '@/components/cart/cart-provider'
       ? { useCart: () => ({ accountSync: { status: 'conflict', account: { lines: 60 }, device: { lines: 60 }, canMerge }, resolveConflict() {} }) }
-      : require(name) });
+      : name === '@/lib/site-accounts/cart-sync' ? S : require(name) });
     const html = renderToStaticMarkup(React.createElement(exports.AccountCartNotice));
     assert.equal(/<button[^>]*disabled=""[^>]*>Réunir les deux<\/button>/.test(html), !canMerge);
     assert.equal(html.includes('Trop d’articles pour les réunir : gardez l’un des deux paniers.'), !canMerge);
@@ -243,4 +243,18 @@ test('page panier : un chargement refusé n\'affiche jamais « vide »', () => {
   assert.equal(S.cartScreen('off', 0), 'empty');
   assert.equal(S.cartScreen('unavailable', 2), 'lines');
   assert.equal(S.cartScreen('error', 0), 'empty'); // l'échec d'une sauvegarde ne change pas ce que contient le panier
+});
+
+test('pastille « Panier » : non chargé pendant un refus, jamais 0 ; vraiment vide = 0', () => {
+  assert.deepEqual(S.cartBadge(true, 'unavailable', 0), { text: '–', label: 'panier non chargé' });
+  assert.deepEqual(S.cartBadge(true, 'checking', 0), { text: '…', label: 'chargement' });
+  assert.deepEqual(S.cartBadge(false, 'off', 0), { text: '…', label: 'chargement' });
+  assert.deepEqual(S.cartBadge(true, 'synced', 0), { text: '0', label: '0 ligne' });
+  assert.deepEqual(S.cartBadge(true, 'off', 0), { text: '0', label: '0 ligne' });
+  assert.deepEqual(S.cartBadge(true, 'unavailable', 3), { text: '3', label: '3 lignes' });
+  assert.deepEqual(S.cartBadge(true, 'synced', 1), { text: '1', label: '1 ligne' });
+});
+test('« le panier de cet appareil est conservé » : seulement s\'il a des lignes', () => {
+  assert.equal(S.deviceKeptSentence(0), '');
+  assert.equal(S.deviceKeptSentence(2), 'Le panier de cet appareil est conservé.');
 });

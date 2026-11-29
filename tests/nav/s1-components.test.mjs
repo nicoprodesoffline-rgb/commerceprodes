@@ -243,12 +243,14 @@ test("page panier : chargement du panier du compte refusé = avis et bouton, jam
     });
     return renderToStaticMarkup(React.createElement(CartView));
   };
-  const refused = render({ status: "unavailable", notice: "Votre panier n'a pas pu être chargé.", retrying: false });
+  const refused = render({ status: "unavailable", notice: "Votre panier n'a pas pu être chargé.", retrying: false, deviceLines: 2 });
   assert.match(refused, /Votre panier n&#x27;a pas pu être chargé|Votre panier n'a pas pu être chargé/);
-  assert.match(refused, /Réessayer/); assert.match(refused, /conservé/);
+  assert.match(refused, /Réessayer/); assert.match(refused, /Le panier de cet appareil est conservé/);
+  const emptyDevice = render({ status: "unavailable", notice: "Votre panier n'a pas pu être chargé.", retrying: false, deviceLines: 0 });
+  assert.match(emptyDevice, /Réessayer/); assert.doesNotMatch(emptyDevice, /conservé/); // appareil sans ligne : rien à « conserver »
   assert.doesNotMatch(refused, /Votre panier est vide/);
   assert.doesNotMatch(refused, /<button[^>]*disabled/);
-  const waiting = render({ status: "unavailable", notice: "Votre panier n'a pas pu être chargé.", retrying: true });
+  const waiting = render({ status: "unavailable", notice: "Votre panier n'a pas pu être chargé.", retrying: true, deviceLines: 0 });
   assert.match(waiting, /<button[^>]*disabled/); assert.doesNotMatch(waiting, /Votre panier est vide/);
   assert.match(render({ status: "checking", notice: null }), /Chargement de votre panier/);
   assert.doesNotMatch(render({ status: "checking", notice: null }), /Votre panier est vide/);
