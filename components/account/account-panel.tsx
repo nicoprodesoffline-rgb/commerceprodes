@@ -74,7 +74,7 @@ export function AccountPanel({ page, siteKey, nonce }: { page: string; siteKey: 
       </form>
       {setup && (() => { const secret = new URL(setup.totpURI).searchParams.get("secret") ?? ""; return <div className="mt-6 space-y-8" data-testid="two-factor-setup">
         <section aria-labelledby="totp-step-1"><h3 id="totp-step-1" className="font-semibold">1. Ajoutez PRODES à votre application</h3>
-          <p className="mt-1 text-ink-2">Scannez ce QR code avec votre application d’authentification. Sur ce téléphone, utilisez plutôt le lien.</p>
+          <p className="mt-1 text-ink-2">Scannez ce QR code avec votre application d’authentification. Sur un téléphone, utilisez plutôt le lien.</p>
           <img src={setup.totpQr} alt="QR code à scanner avec votre application d’authentification" width={192} height={192} className="mt-3 h-48 w-48 rounded-[9px] border border-line" />
           <a href={setup.totpURI} className="mt-3 inline-flex min-h-11 items-center underline">Ajouter à mon application</a>
           <p className="mt-3 text-sm text-ink-2">Ou saisissez cette clé dans l’application :</p>
