@@ -8,7 +8,8 @@ import path from 'node:path';
 import pg from 'pg';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { migrate } from '../../scripts/db/migrate.mjs';
 const ROOT=path.resolve(import.meta.dirname,'../..');
 const require=createRequire(path.join(process.env.PLAYWRIGHT_DIR,'package.json'));
@@ -51,7 +52,17 @@ test('comptes navigateur : mobile, clavier, inscription, confirmation, connexion
   assert.equal(await page.getByRole('list',{name:'Codes de secours'}).getByRole('listitem').count(),10);
   await page.getByRole('button',{name:'Télécharger (.txt)'}).waitFor();await page.getByText('Ils ne seront plus affichés après l’activation.').waitFor();
   const confirm=page.getByRole('button',{name:'Confirmer l’activation'});assert.equal(await confirm.isDisabled(),true);
+  const shown=await page.getByRole('list',{name:'Codes de secours'}).getByRole('listitem').allTextContents();
+  const [file]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Télécharger (.txt)'}).click()]);
+  assert.equal(file.suggestedFilename(),'prodes-codes-de-secours.txt');const saved=await readFile(await file.path(),'utf8');for(const code of shown)assert.ok(saved.includes(code),'chaque code affiché est dans le fichier');
   await page.getByLabel('J’ai gardé mes codes de secours').check();assert.equal(await confirm.isDisabled(),false);
+  const { createOTP }=await import(pathToFileURL(path.join(ROOT,'node_modules/@better-auth/utils/dist/otp.mjs')).href);
+  const secret=await page.getByLabel('Clé de l’application').textContent();
+  // Même calcul que le test du parcours : clé base32 -> octets, puis secret d'origine du module.
+  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits='';for(const c of secret.replace(/=/g,''))bits+=alphabet.indexOf(c).toString(2).padStart(5,'0');const bytes=[];for(let i=0;i+8<=bits.length;i+=8)bytes.push(parseInt(bits.slice(i,i+8),2));
+  await page.getByLabel('Code affiché par l’application').fill(await createOTP(Buffer.from(bytes).toString(),{digits:6,period:30}).totp());await confirm.click();
+  await page.getByText('La deuxième preuve est activée.').waitFor();assert.equal(await page.getByTestId('two-factor-setup').count(),0,'les codes ne sont plus affichés après l’activation');
+  assert.equal((await pool.query('SELECT "twoFactorEnabled" FROM site_account_user')).rows[0].twoFactorEnabled,true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.getByRole('button',{name:'Se déconnecter'}).click();await page.getByRole('button',{name:'Se connecter',exact:true}).waitFor();
   assert.equal(await page.getByRole('navigation',{name:'Accès au compte'}).getByRole('link',{name:'Se connecter'}).count(),0,'pas de lien vers la page courante');
