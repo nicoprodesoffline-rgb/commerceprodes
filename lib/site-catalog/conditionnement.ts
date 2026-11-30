@@ -4,7 +4,7 @@
  * les libellés « Unitaire », « Lot de N » sont proposés à l'Owner et peuvent changer), et s'en sert seulement pour ne pas appeler « prix à l'unité » le prix d'un lot et pour ranger les choix.
  * Fonctions pures.
  */
-import { isShown } from "@/lib/site-catalog/variant-choice";
+import { isShown, mainItems, typeAxisOf } from "@/lib/site-catalog/variant-choice";
 
 export const PACK_AXIS = "conditionnement";
 
@@ -44,4 +44,16 @@ export function firstByPack<T extends { public_item_key: string; variant_axes: R
     return byPack || p.index - q.index;
   });
   return sorted[0]?.item.public_item_key;
+}
+
+/**
+ * La variante affichée à l'ouverture de la fiche : celle de `?article=` si elle est de la famille ; sinon, parmi les Items du produit principal (« Type » = « Produit »,
+ * décision de l'Owner, 109e série : jamais un accessoire, même s'il vient avant par son identifiant), le plus petit conditionnement, à défaut le premier.
+ */
+export function openingKey<T extends { public_item_key: string; variant_axes: Record<string, string> }>(
+  items: readonly T[], schema: readonly { axis: string }[], preselected: string | undefined,
+): string | undefined {
+  if (preselected !== undefined) return preselected;
+  const main = mainItems(items, typeAxisOf(schema));
+  return firstByPack(main) ?? main[0]?.public_item_key;
 }

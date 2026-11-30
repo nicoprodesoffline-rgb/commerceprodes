@@ -23,10 +23,49 @@ const axesOf = (items: readonly ChoiceItem[]): string[] => {
 const valueOf = (item: ChoiceItem, axis: string): string => item.variant_axes[axis] ?? "";
 const fold = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
 
+const isTypeAxis = (o: { axis: string; label: string }): boolean => fold(o.label).startsWith("type") || fold(o.axis).startsWith("type");
+
 /** Axes dont le nom (ou l'identifiant) commence par « type » : ils disent la nature du produit et passent en premier ; partition STABLE. */
 export function orderAxes<T extends { axis: string; label: string }>(options: readonly T[]): T[] {
-  const isType = (o: T) => fold(o.label).startsWith("type") || fold(o.axis).startsWith("type");
-  return [...options.filter(isType), ...options.filter((o) => !isType(o))];
+  return [...options.filter(isTypeAxis), ...options.filter((o) => !isTypeAxis(o))];
+}
+
+/** L'identifiant de l'axe « Type » d'une famille mixte, écrit par la Factory (« Produit » ou « Accessoire »). */
+export const TYPE_AXIS = "type";
+
+/**
+ * L'axe « Type » d'une famille mixte, reconnu par son identifiant EXACT, ou `undefined`. Un axe produit comme « Type de siège » (`type_assise`) passe en tête
+ * par `orderAxes` mais ne dit pas la nature produit / accessoire : il n'ouvre ni ne grise rien.
+ */
+export function typeAxisOf(options: readonly { axis: string }[]): string | undefined {
+  return options.some((o) => o.axis === TYPE_AXIS) ? TYPE_AXIS : undefined;
+}
+
+/** La valeur de l'axe « type » qui désigne le produit principal (publiée telle quelle par la Factory : « Produit » ou « Accessoire »). */
+export const MAIN_TYPE = "Produit";
+
+/**
+ * Les Items du produit principal : ceux dont l'axe « type » vaut « Produit ». La fiche s'ouvre sur l'un d'eux (décision de l'Owner, 109e série), jamais
+ * sur le premier Item venu : les Items arrivent triés par identifiant, un accessoire peut venir avant. Sans axe type, ou sans aucun « Produit » : tous.
+ */
+export function mainItems<T extends ChoiceItem>(items: readonly T[], typeAxis: string | undefined): readonly T[] {
+  const main = typeAxis === undefined ? [] : items.filter((i) => valueOf(i, typeAxis) === MAIN_TYPE);
+  return main.length > 0 ? main : items;
+}
+
+/** L'axe que la Factory écrit pour les accessoires d'une famille mixte : « rv-none » pour un produit, le nom de l'accessoire pour un accessoire. */
+export const ACCESSORY_AXIS = "accessoire";
+/** La valeur de l'axe « type » d'un accessoire. */
+export const ACCESSORY_TYPE = "Accessoire";
+/** Le titre du sélecteur des accessoires sur la fiche (décision de l'Owner, 110e série), quel que soit le libellé publié. */
+export const ACCESSORY_LABEL = "Choix de l'accessoire";
+
+/**
+ * Vrai quand le sélecteur des accessoires est GRISÉ (décision de l'Owner, 110e série) : il est toujours affiché, avec le nom de chaque accessoire, pour que
+ * l'acheteur voie ce qui existe, mais il n'est sélectionnable qu'une fois « Accessoire » choisi dans « Type ». Même règle avec un seul accessoire.
+ */
+export function accessoryLocked(axis: string, typeAxis: string | undefined, typeValue: string | undefined): boolean {
+  return axis === ACCESSORY_AXIS && typeAxis !== undefined && typeValue !== ACCESSORY_TYPE;
 }
 
 /** Oui s'il existe un Item publié qui porte `value` sur `axis` ET tous les choix épinglés des AUTRES axes. Aucun choix : toute valeur qui existe l'est. */
