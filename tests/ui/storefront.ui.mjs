@@ -833,6 +833,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true, "ouverture sur le produit principal");
       assert.equal(keys.some((k) => page.url().includes(k)), false);
       assert.equal((await page.locator("[data-testid=variant-selector] fieldset").evaluateAll((els) => els.map((e) => e.getAttribute("data-axis"))))[0], "type", "Type en premier");
+      assert.deepEqual(await page.locator('fieldset[data-axis="type"] input[type=radio]').evaluateAll((els) => els.map((e) => e.value)), ["Produit", "Accessoire"], "« Produit » avant « Accessoire »");
       assert.equal(await group.getAttribute("data-locked"), "true");
       assert.match(await group.locator("legend").innerText(), /^Choix de l.accessoire/);
       assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => [e.value, e.getAttribute("aria-disabled"), e.checked])), names.map((n) => [n, "true", false]), "le nom de chaque accessoire, grisé, rien de coché");

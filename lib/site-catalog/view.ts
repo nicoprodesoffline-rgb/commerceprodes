@@ -9,7 +9,7 @@ import type { C0Generation } from "@/lib/site-business/validate";
 import type { Family, Item, PriceWindow } from "./catalog";
 import { QUOTE_ONLY_CODE, isQuoteOnlyRate } from "./quote-only";
 import { PACK_AXIS, sortPackValues } from "./conditionnement";
-import { isShown } from "./variant-choice";
+import { isShown, MAIN_TYPE, TYPE_AXIS } from "./variant-choice";
 import { economy, isPromotionWindow } from "./merchandising";
 
 const PARIS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
@@ -93,6 +93,8 @@ export function selectorAxes(f: Family): SelectorAxis[] {
       const v = i.variant_axes[a.axis_key];
       if (isShown(v) && !values.includes(v)) values.push(v); // la valeur réservée « pas de valeur » n'est jamais une pastille
     }
-    return { axis: a.axis_key, label: a.label, values: a.axis_key === PACK_AXIS ? sortPackValues(values) : values };
+    // « Type » : la pastille « Produit » vient toujours en premier, quel que soit l'ordre des Items (décision de l'Owner : l'acheteur vient pour le produit principal).
+    const ordered = a.axis_key === TYPE_AXIS ? [...values.filter((v) => v === MAIN_TYPE), ...values.filter((v) => v !== MAIN_TYPE)] : values;
+    return { axis: a.axis_key, label: a.label, values: a.axis_key === PACK_AXIS ? sortPackValues(values) : ordered };
   });
 }

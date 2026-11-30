@@ -141,6 +141,8 @@ for (const names of [["Housse inventée", "Coussin inventé"], ["Housse inventé
 test("ouverture de la fiche sur le produit principal (« Type » = « Produit »), même quand les accessoires viennent avant par leur identifiant (Owner, 109e série)", () => {
   const { items, schema } = mixed(["Housse inventée", "Coussin inventé"]);
   assert.equal(openingKey(items, schema, undefined), "PI-P1", "la fiche s'ouvre sur le produit, pas sur PI-A0");
+  assert.deepEqual(schema.find((a) => a.axis === "type").values, ["Produit", "Accessoire"], "dans « Type », « Produit » avant « Accessoire », même si un accessoire vient en premier");
+  assert.deepEqual(nodes(VariantSelector({ options: schema, items, selectedKey: "PI-A0", onSelect() {} }), (n) => n.type === "input" && n.props.name?.endsWith("-type")).map((n) => n.props.value), ["Produit", "Accessoire"]);
   assert.equal(openingKey(items, schema, "PI-A1"), "PI-A1", "?article= d'un accessoire garde la priorité");
   // Conditionnements : le plus petit, parmi les produits seulement (un accessoire, sans conditionnement, passerait sinon devant).
   const packed = [
