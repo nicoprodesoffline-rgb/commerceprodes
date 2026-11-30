@@ -2,7 +2,7 @@ import { PdfDownload } from "@/components/product/pdf-download";
 import { getActiveContentV2 } from "@/lib/site-content/v2-source";
 import { pdfLayoutFromContent } from "@/lib/site-pdf/model";
 import { deliveryDelayText, documentLinks, isPromoNow } from "@/lib/site-catalog/merchandising";
-import { firstByPack } from "@/lib/site-catalog/conditionnement";
+import { openingKey } from "@/lib/site-catalog/conditionnement";
 import "@/components/product/product-sheet.css";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -79,6 +79,7 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
     ...drawnOf(i, family), // la nuance (et la teinte fine) viennent de la Factory ; le site ne devine rien
   }));
   const preselected = typeof article === "string" && items.some((i) => i.public_item_key === article) ? article : undefined;
+  const schema = selectorAxes(family);
   // Revue BC3 F-06 : une référence demandée mais non portée par cette Famille n'est jamais remplacée en silence.
   let notice: { text: string; link?: { href: string; label: string } } | null = null;
   if (typeof article === "string" && preselected === undefined) {
@@ -137,9 +138,9 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
         familyName={family.name}
         familySlug={family.slug}
         description={family.description_short}
-        schema={selectorAxes(family)}
+        schema={schema}
         items={items}
-        initialKey={preselected ?? firstByPack(items)}
+        initialKey={openingKey(items, schema, preselected)}
         gallery={<Gallery familyName={family.name} images={images} />}
         notice={notice && (
           <div role="status" className="mb-6 border border-caution bg-white p-4 text-sm" data-testid="article-notice">

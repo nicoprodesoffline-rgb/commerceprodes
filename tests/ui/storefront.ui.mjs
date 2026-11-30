@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
-import { activateOverHttp, addCloneFamilies, assertImmutabilityGuardEnabled, addRootCategories, dbUrl, makeGmceMixed, makeGmcePacks, makePoteletQuoteOnly, resetSiteDb } from "./site-setup.mjs";
+import { activateOverHttp, addCloneFamilies, assertImmutabilityGuardEnabled, addRootCategories, dbUrl, makeGmceAccessories, makeGmceMixed, makeGmcePacks, makePoteletQuoteOnly, resetSiteDb } from "./site-setup.mjs";
 
 // Cercle 5 : une commande demande l'adresse de livraison, un mode de règlement et l'acceptation des conditions de vente avant la confirmation.
 async function fillOrder(page) {
@@ -820,6 +820,63 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     assert.equal(((await page.locator("main").innerText()).toLowerCase()).includes("rv-none"), false);
     await page.context().close();
   });
+
+  for (const names of [["Housse inventée", "Coussin inventé"], ["Housse inventée"]]) {
+    test(`U17b — « Choix de l'accessoire », ${names.length} accessoire(s) : la fiche s'ouvre sur le produit ; le choix est affiché, grisé et non sélectionnable (souris et clavier) tant que « Type » ≠ « Accessoire », puis actif`, async () => {
+      await scene("F_GMCE_VARIANTS.activate");
+      const keys = await makeGmceAccessories(DB, names);
+      const page = await newPage();
+      await page.goto(BASE + "/famille/gmce-demo"); // les accessoires viennent AVANT les produits dans l'ordre des Items
+      await page.getByTestId("variant-selector").waitFor();
+      const group = page.locator('fieldset[data-axis="accessoire"]');
+      const radios = group.locator("input[type=radio]");
+      assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true, "ouverture sur le produit principal");
+      assert.equal(keys.some((k) => page.url().includes(k)), false);
+      assert.equal((await page.locator("[data-testid=variant-selector] fieldset").evaluateAll((els) => els.map((e) => e.getAttribute("data-axis"))))[0], "type", "Type en premier");
+      assert.equal(await group.getAttribute("data-locked"), "true");
+      assert.match(await group.locator("legend").innerText(), /^Choix de l.accessoire/);
+      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => [e.value, e.getAttribute("aria-disabled"), e.checked])), names.map((n) => [n, "true", false]), "le nom de chaque accessoire, grisé, rien de coché");
+      const hint = page.getByTestId("accessory-locked");
+      assert.equal(await hint.innerText(), "Choisissez « Accessoire » dans « Type » pour choisir un accessoire.");
+      assert.equal(await group.getAttribute("aria-describedby"), await hint.getAttribute("id"), "le groupe grisé est décrit par le texte qui dit pourquoi");
+      assert.equal(((await page.locator("main").innerText()).toLowerCase()).includes("rv-none"), false);
+      await shot(page, `U17b-${names.length}-grise`);
+      // Souris : un clic sur un accessoire grisé ne change rien. Playwright le lit déjà comme désactivé (aria-disabled) : le clic est forcé, comme celui d'un acheteur.
+      assert.equal(await radios.first().isEnabled(), false, "lu comme désactivé par les outils d'accessibilité");
+      const before = page.url();
+      await group.locator("label").first().click({ force: true });
+      await page.waitForTimeout(300);
+      assert.equal(page.url(), before);
+      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => e.checked)), names.map(() => false), "toujours rien de coché après le clic");
+      assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true);
+      // Clavier : focus sur le groupe grisé, flèches : rien ne change.
+      await radios.first().focus();
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(300);
+      assert.equal(page.url(), before);
+      assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true);
+      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => e.checked)), names.map(() => false));
+      // « Accessoire » dans « Type » : le premier accessoire, le groupe devient actif.
+      await page.locator('label:has(input[value="Accessoire"])').click();
+      await page.waitForURL(new RegExp(`\\?article=${keys[0]}$`));
+      assert.equal(await group.getAttribute("data-locked"), null);
+      assert.equal(await hint.count(), 0, "le texte « grisé » disparaît");
+      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => [e.getAttribute("aria-disabled"), e.checked])), names.map((_, n) => [null, n === 0]));
+      await shot(page, `U17b-${names.length}-actif`);
+      if (names.length === 2) {
+        await group.locator(`label:has(input[value="${names[1]}"])`).click(); // on choisit lequel
+        await page.waitForURL(new RegExp(`\\?article=${keys[1]}$`));
+        assert.equal(await radios.nth(1).isChecked(), true);
+      }
+      // ?article= d'un accessoire : la fiche s'ouvre dessus, groupe actif.
+      await page.goto(BASE + `/famille/gmce-demo?article=${keys[0]}`);
+      await page.getByTestId("variant-selector").waitFor();
+      assert.equal(await group.getAttribute("data-locked"), null);
+      assert.equal(await radios.first().isChecked(), true);
+      await page.context().close();
+    });
+  }
 
   test("U19 — conditionnements (lots) : valeurs rangées par la vitrine, Unitaire présélectionné, jamais « l'unité » pour un lot, total = prix du lot × quantité, « À partir de » d'une famille à lots seuls", async () => {
     await scene("F_GMCE_VARIANTS.activate");
