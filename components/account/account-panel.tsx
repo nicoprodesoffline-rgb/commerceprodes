@@ -3,6 +3,7 @@ import { disableAccountCart, forgetAccountCart, noteLogin, SESSION_EVENT } from 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Turnstile } from "./turnstile";
+import { AccountErasureForm } from "./account-erasure";
 type User = { name: string; email: string; phone: string; customerType: string; twoFactorEnabled: boolean };
 const INPUT = "mt-1 block min-h-12 w-full rounded-[9px] border border-line-strong bg-white px-3";
 const BUTTON = "inline-flex min-h-12 items-center justify-center rounded-[9px] bg-brand px-5 font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60";
@@ -15,7 +16,7 @@ function download(codes: string[]) {
   const a = document.createElement("a"); a.href = url; a.download = "prodes-codes-de-secours.txt"; document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
 const TITLES: Record<string, string> = { "": "Votre compte", connexion: "Se connecter", inscription: "Créer votre compte", "acces-perdu": "Retrouver votre accès", confirmation: "Confirmer votre adresse e-mail", "nouveau-mot-de-passe": "Choisir un nouveau mot de passe" };
-export function AccountPanel({ page, siteKey, nonce, requests = false, book = false }: { page: string; siteKey: string; nonce?: string; requests?: boolean; book?: boolean }) {
+export function AccountPanel({ page, siteKey, nonce, requests = false, book = false, erasure = false }: { page: string; siteKey: string; nonce?: string; requests?: boolean; book?: boolean; erasure?: boolean }) {
   const [user, setUser] = useState<User | null>(null);
   const [loaded, setLoaded] = useState(page !== "");
   const [message, setMessage] = useState("");
@@ -99,6 +100,7 @@ export function AccountPanel({ page, siteKey, nonce, requests = false, book = fa
         </section>
       </div>; })()}
     </section>{status}
+    {erasure && <AccountErasureForm twoFactor={user.twoFactorEnabled} />}
   </section>;
   const isSignup=page==="inscription", isLost=page==="acces-perdu", isConfirm=page==="confirmation", isReset=page==="nouveau-mot-de-passe";
   return <section className="mx-auto max-w-lg" data-testid="account-form"><h1 className="text-3xl">{second ? "Votre deuxième preuve" : TITLES[page]}</h1>

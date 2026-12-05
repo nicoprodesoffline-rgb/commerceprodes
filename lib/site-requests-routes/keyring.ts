@@ -17,7 +17,10 @@ export const SCOPE_DOCUMENTS = "site_requests.documents";
 export const SCOPE_SET_ASIDE = "site_events.set_aside";
 export const SCOPE_MAIL_STATUS = "site_requests.mail_status";
 export const SCOPE_METRICS_READ = "site_metrics.read";
-export const ROUTE_SCOPES = [SCOPE_ERASE, SCOPE_DOCUMENTS, SCOPE_SET_ASIDE, SCOPE_MAIL_STATUS, SCOPE_METRICS_READ] as const;
+// Cercle C, PR 8 (contrat site_account_erasure.v1) : la Factory lit les ordres d'effacement de compte, puis renvoie un accusé par ordre.
+export const SCOPE_ACCOUNT_ERASURES_READ = "site_accounts.erasures_read";
+export const SCOPE_ACCOUNT_ERASURES_ACK = "site_accounts.erasures_ack";
+export const ROUTE_SCOPES = [SCOPE_ERASE, SCOPE_DOCUMENTS, SCOPE_SET_ASIDE, SCOPE_MAIL_STATUS, SCOPE_METRICS_READ, SCOPE_ACCOUNT_ERASURES_READ, SCOPE_ACCOUNT_ERASURES_ACK] as const;
 export type RouteScope = (typeof ROUTE_SCOPES)[number];
 
 /** Domaine de signature de chaque portée (contrat §5). */
@@ -27,6 +30,8 @@ export const ROUTE_DOMAINS: Record<RouteScope, string> = {
   [SCOPE_SET_ASIDE]: "prodes.site.transport.events_set_aside.v1",
   [SCOPE_MAIL_STATUS]: "prodes.site.transport.requests_mail_status.v1",
   [SCOPE_METRICS_READ]: "prodes.site.transport.metrics_read.v1",
+  [SCOPE_ACCOUNT_ERASURES_READ]: "prodes.site.transport.accounts_erasures_read.v1",
+  [SCOPE_ACCOUNT_ERASURES_ACK]: "prodes.site.transport.accounts_erasures_ack.v1",
 };
 
 export const KEYRING_ENV = "SITE_REQUESTS_KEYRING_PATH";

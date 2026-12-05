@@ -20,6 +20,7 @@ import { isObject, parseBytes, sha256Hex, type Json, type JsonObject } from "../
 import { SCOPE_EVENTS_READ, keyHasScope, verify } from "../../c0/ts/src/signing";
 import { appendLog, checkout, errorReason, httpStatusFor, json, opaqueRef, type TxResponse } from "./common";
 import { TransactionsConfigError } from "./config";
+import { erasureHousekeeping } from "../site-accounts/erasure";
 
 /** Domaine de signature du poll depuis DF-0115 (contexte {cursor, issued_at_utc, limit, nonce}). */
 export const EVENTS_POLL_DOMAIN = "prodes.c0.transport.events_poll.v2";
@@ -322,6 +323,8 @@ export async function markRequestsAcked(pool: Pool, eventIds: readonly string[],
     const { rows } = await pool.query<{ erased: number }>("SELECT site_purge_acknowledged_requests(make_interval(days => $1), make_interval(days => $2)) AS erased", [retentionDays, accountRetentionDays]);
     const erased = rows[0]?.erased ?? 0;
     if (erased > 0) await appendLog(pool, { operation: "REQUESTS_PURGE", outcome: "ERASED", detail: { erased } });
+    // Cercle C, PR 8 : à chaque relève, l'adresse gardée pour « effacement effectué » est oubliée après sept jours, les fichiers dus supprimés.
+    await erasureHousekeeping(pool);
     return erased;
   } catch (error) {
     console.error(`[site-transactions] conservation des demandes reportée code=${errorReason(error)}`);
