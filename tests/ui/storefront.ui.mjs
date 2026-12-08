@@ -783,101 +783,142 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.context().close();
   });
 
-  test("U17 — famille mixte : « Type » en premier, accessoire sans dimension (« rv-none » jamais affiché), recalage vers un produit, ajout au panier de l'accessoire", async () => {
+  test("U17 — famille mixte sans axe « accessoire » : `?article=` de l'accessoire ouvre le produit, l'accessoire déjà coché ; « rv-none » jamais écrit ; un clic ajoute les deux lignes", async () => {
     await scene("F_GMCE_VARIANTS.activate");
     const accessory = await makeGmceMixed(DB);
     const page = await newPage();
-    await page.goto(BASE + `/famille/gmce-demo?article=${accessory}`); // l'accessoire est la sélection initiale (pas un choix)
-    await page.getByTestId("variant-selector").waitFor();
-    assert.deepEqual(await page.locator("[data-testid=variant-selector] fieldset").evaluateAll((els) => els.map((e) => e.getAttribute("data-axis"))), ["type", "couleur", "taille"], "Type en premier");
-    assert.equal(await page.locator('input[type=radio][value="rv-none"]').count(), 0, "aucune pastille pour « pas de valeur »");
+    await page.goto(BASE + `/famille/gmce-demo?article=${accessory}`);
+    await page.getByTestId("accessory-picker").waitFor();
+    assert.deepEqual(await page.locator("[data-testid=variant-selector] fieldset").evaluateAll((els) => els.map((e) => e.getAttribute("data-axis"))), ["couleur", "taille"], "les sélecteurs ne portent que le produit (DA5)");
+    assert.equal(await page.locator('input[type=radio][value="Accessoire"]').count(), 0);
     assert.equal(((await page.locator("main").innerText()).toLowerCase()).includes("rv-none"), false, "« rv-none » n'est écrit nulle part sur la fiche");
-    assert.equal(await page.locator('input[type=radio][value="Accessoire"]').isChecked(), true);
-    assert.equal(await page.locator('fieldset[data-axis="taille"] input:checked').count(), 0, "aucune taille cochée sur l'accessoire");
-    await page.getByTestId("selected-variant").getByText("Couleur : Rouge · Type : Accessoire").waitFor();
-    await shot(page, "U17-accessoire-sans-dimension");
-    // Ajout de l'accessoire : la ligne ne montre pas la taille, le serveur chiffre la ligne avec les axes exacts (« rv-none » compris).
-    await page.getByRole("button", { name: "Ajouter au panier" }).click();
-    await page.locator('[role="status"]').getByText(/Ajouté au panier — \d+ × Couleur : Rouge · Type : Accessoire/).waitFor();
-    const line = page.getByTestId("drawer-line").first();
-    await line.waitFor();
-    const lineText = await line.innerText();
-    assert.match(lineText, /Type : Accessoire/);
-    assert.equal(/taille/i.test(lineText), false, "la ligne du panier ne montre pas la taille de l'accessoire");
-    assert.equal(lineText.toLowerCase().includes("rv-none"), false, "le panier n'écrit pas l'axe sans valeur");
-    await page.keyboard.press("Escape");
-    await page.getByTestId("cart-drawer").waitFor({ state: "hidden" }).catch(() => {});
-    // Clic sur une taille : on quitte l'accessoire vers un produit publié réel ; l'ajustement est dit sans « rv-none ».
-    await page.locator('label:has(input[value="M"])').click();
-    await page.getByTestId("variant-adjusted").getByText(/Autres choix ajustés.*Type « Accessoire » → « Produit »/).waitFor();
-    assert.equal((await page.getByTestId("variant-adjusted").innerText()).toLowerCase().includes("rv-none"), false);
-    assert.match(page.url(), /\?article=PI-000000363$/);
-    await page.locator('input[type=radio][value="Produit"]').waitFor();
-    assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true);
-    // Retour à l'accessoire par l'axe Type : la taille disparaît de la ligne choisie, rien d'écrit en « rv-none ».
-    await page.locator('label:has(input[value="Accessoire"])').click();
-    await page.getByTestId("selected-variant").getByText("Couleur : Rouge · Type : Accessoire").waitFor();
-    assert.equal(((await page.locator("main").innerText()).toLowerCase()).includes("rv-none"), false);
+    const row = page.getByTestId("accessory-row");
+    assert.equal(await row.count(), 1);
+    assert.equal(await row.getAttribute("data-key"), accessory);
+    assert.equal(await row.locator("input[type=checkbox]").isChecked(), true, "l'accessoire de l'adresse est coché");
+    assert.match(await row.innerText(), /Accessoire · Rouge/);
+    await page.waitForURL((u) => u.searchParams.get("article") !== accessory, { timeout: 5000 }); // l'adresse porte le produit affiché
+    await shot(page, "U17-accessoire-coche");
+    await page.getByRole("button", { name: "Ajouter au panier · 2 articles" }).click();
+    await page.getByTestId("drawer-line").nth(1).waitFor();
+    const lines = await page.getByTestId("drawer-line").allInnerTexts();
+    assert.equal(lines.length, 2, "un seul clic : deux lignes dans le panier");
+    assert.equal(lines.some((t) => /Accessoire : Accessoire · Rouge/.test(t)), true, lines.join(" | "));
+    assert.equal(lines.join(" ").toLowerCase().includes("rv-none"), false, "le panier n'écrit pas l'axe sans valeur");
     await page.context().close();
   });
 
-  for (const names of [["Housse inventée", "Coussin inventé"], ["Housse inventée"]]) {
-    test(`U17b — « Choix de l'accessoire », ${names.length} accessoire(s) : la fiche s'ouvre sur le produit ; le choix est affiché, grisé et non sélectionnable (souris et clavier) tant que « Type » ≠ « Accessoire », puis actif`, async () => {
+  const SIX = ["Housse inventée", "Coussin inventé", "Patin inventé", "Barre inventée", "Pied inventé", "Chariot inventé"];
+  for (const names of [["Housse inventée", "Coussin inventé"], ["Housse inventée"], SIX]) {
+    test(`U17b — DA5 et DA7, ${names.length} accessoire(s) : sélecteurs du produit seul, accessoires en cases sous le produit, total détaillé, un seul bouton qui ajoute toutes les lignes ; « Commander seulement les accessoires » met le produit à 0`, async () => {
       await scene("F_GMCE_VARIANTS.activate");
       const keys = await makeGmceAccessories(DB, names);
       const page = await newPage();
       await page.goto(BASE + "/famille/gmce-demo"); // les accessoires viennent AVANT les produits dans l'ordre des Items
-      await page.getByTestId("variant-selector").waitFor();
-      const group = page.locator('fieldset[data-axis="accessoire"]');
-      const radios = group.locator("input[type=radio]");
-      assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true, "ouverture sur le produit principal");
-      assert.equal(keys.some((k) => page.url().includes(k)), false);
-      assert.equal((await page.locator("[data-testid=variant-selector] fieldset").evaluateAll((els) => els.map((e) => e.getAttribute("data-axis"))))[0], "type", "Type en premier");
-      assert.deepEqual(await page.locator('fieldset[data-axis="type"] input[type=radio]').evaluateAll((els) => els.map((e) => e.value)), ["Produit", "Accessoire"], "« Produit » avant « Accessoire »");
-      assert.equal(await group.getAttribute("data-locked"), "true");
-      assert.match(await group.locator("legend").innerText(), /^Choix de l.accessoire/);
-      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => [e.value, e.getAttribute("aria-disabled"), e.checked])), names.map((n) => [n, "true", false]), "le nom de chaque accessoire, grisé, rien de coché");
-      const hint = page.getByTestId("accessory-locked");
-      assert.equal(await hint.innerText(), "Choisissez « Accessoire » dans « Type » pour choisir un accessoire.");
-      assert.equal(await group.getAttribute("aria-describedby"), await hint.getAttribute("id"), "le groupe grisé est décrit par le texte qui dit pourquoi");
-      assert.equal(((await page.locator("main").innerText()).toLowerCase()).includes("rv-none"), false);
-      await shot(page, `U17b-${names.length}-grise`);
-      // Souris : un clic sur un accessoire grisé ne change rien. Playwright le lit déjà comme désactivé (aria-disabled) : le clic est forcé, comme celui d'un acheteur.
-      assert.equal(await radios.first().isEnabled(), false, "lu comme désactivé par les outils d'accessibilité");
-      const before = page.url();
-      await group.locator("label").first().click({ force: true });
-      await page.waitForTimeout(300);
-      assert.equal(page.url(), before);
-      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => e.checked)), names.map(() => false), "toujours rien de coché après le clic");
-      assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true);
-      // Clavier : focus sur le groupe grisé, flèches : rien ne change.
-      await radios.first().focus();
-      await page.keyboard.press("ArrowRight");
-      await page.keyboard.press("Space");
-      await page.waitForTimeout(300);
-      assert.equal(page.url(), before);
-      assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true);
-      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => e.checked)), names.map(() => false));
-      // « Accessoire » dans « Type » : le premier accessoire, le groupe devient actif.
-      await page.locator('label:has(input[value="Accessoire"])').click();
-      await page.waitForURL(new RegExp(`\\?article=${keys[0]}$`));
-      assert.equal(await group.getAttribute("data-locked"), null);
-      assert.equal(await hint.count(), 0, "le texte « grisé » disparaît");
-      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => [e.getAttribute("aria-disabled"), e.checked])), names.map((_, n) => [null, n === 0]));
-      await shot(page, `U17b-${names.length}-actif`);
-      if (names.length === 2) {
-        await group.locator(`label:has(input[value="${names[1]}"])`).click(); // on choisit lequel
-        await page.waitForURL(new RegExp(`\\?article=${keys[1]}$`));
-        assert.equal(await radios.nth(1).isChecked(), true);
-      }
-      // ?article= d'un accessoire : la fiche s'ouvre dessus, groupe actif.
-      await page.goto(BASE + `/famille/gmce-demo?article=${keys[0]}`);
-      await page.getByTestId("variant-selector").waitFor();
-      assert.equal(await group.getAttribute("data-locked"), null);
-      assert.equal(await radios.first().isChecked(), true);
+      await page.getByTestId("accessory-picker").waitFor();
+      const axes = await page.locator("[data-testid=variant-selector] fieldset").evaluateAll((els) => els.map((e) => e.getAttribute("data-axis")));
+      assert.equal(axes.includes("type") || axes.includes("accessoire"), false, `ni « Type », ni « Choix de l'accessoire » : ${axes}`);
+      assert.equal(await page.getByTestId("accessory-locked").count(), 0, "plus de sélecteur grisé (110e série remplacée)");
+      assert.equal(keys.some((k) => page.url().includes(k)), false, "ouverture sur le produit");
+      assert.equal(await page.locator("#accessoires-h").innerText(), "Des accessoires sont également disponibles pour ce produit");
+      const rows = page.getByTestId("accessory-row");
+      assert.equal(await rows.count(), Math.min(4, names.length), "quatre accessoires au plus");
+      if (names.length > 4) {
+        await page.getByTestId("accessory-all").getByText(`Voir les ${names.length} accessoires`).click();
+        assert.equal(await rows.count(), names.length);
+      } else assert.equal(await page.getByTestId("accessory-all").count(), 0);
+      assert.deepEqual(await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-key"))), keys);
+      const texts = await rows.allInnerTexts();
+      names.forEach((n, i) => { assert.match(texts[i], new RegExp(n)); assert.match(texts[i], /Réf\. /); });
+      const box = rows.first().locator("input[type=checkbox]");
+      const qty = rows.first().locator('input[type=text]');
+      assert.equal(await box.isChecked(), false);
+      assert.equal(await qty.isDisabled(), true, "quantité grisée tant que la case est vide");
+      await shot(page, `U17b-${names.length}-fiche-1440`);
+      // DA5 : on coche ; la quantité vaut le minimum de commande ; le total détaille les deux lignes ; un seul bouton, qui ajoute les deux.
+      await box.check();
+      assert.equal(await qty.isEnabled(), true);
+      const q = await qty.inputValue();
+      assert.match(q, /^\d+$/);
+      const summary = page.getByTestId("summary-line");
+      await summary.nth(1).waitFor();
+      assert.match(await summary.nth(0).innerText(), /^\d+ × /);
+      assert.equal(/Produit/.test(await summary.nth(0).innerText()) || /Type/.test(await page.getByTestId("selected-variant").innerText()), false, "« Type : Produit » n'est plus écrit");
+      assert.match(await summary.nth(1).innerText(), new RegExp(`^${q} × ${names[0]}`));
+      await page.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
+      assert.match(await page.getByTestId("summary-total").innerText(), /Total[\s\S]*\d/, "le total chiffré par le serveur");
+      await shot(page, `U17b-${names.length}-coche-1440`);
+      await page.getByRole("button", { name: "Ajouter au panier · 2 articles" }).click();
+      await page.getByTestId("drawer-line").nth(1).waitFor();
+      assert.equal(await page.getByTestId("drawer-line").count(), 2, "un seul clic : deux lignes dans le panier");
+      assert.equal(await page.locator("#tiroir-titre").innerText(), "Mon panier", "avec un accessoire coché, pas de rappel (DA6 seulement pour le produit seul)");
+      await page.keyboard.press("Escape");
+      await page.getByTestId("cart-drawer").waitFor({ state: "hidden" }).catch(() => {});
+      // DA7 : le produit passe à 0, le bouton ne compte plus que l'accessoire, le lien s'inverse.
+      await page.getByTestId("accessories-only").getByText("Commander seulement les accessoires").click();
+      assert.equal(await page.locator("#qty-gmce-demo").inputValue(), "0");
+      assert.match(await summary.nth(0).innerText(), /^0 × /);
+      await page.getByRole("button", { name: "Ajouter au panier · 1 article" }).waitFor();
+      assert.equal(await page.getByTestId("accessories-only").innerText(), "Commander aussi ce produit");
+      await page.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
+      await shot(page, `U17b-${names.length}-accessoires-seuls-1440`);
+      await page.getByTestId("accessories-only").click();
+      assert.notEqual(await page.locator("#qty-gmce-demo").inputValue(), "0", "« Commander aussi ce produit » rend la quantité du produit");
+      await page.getByRole("button", { name: "Ajouter au panier · 2 articles" }).waitFor();
+      // Décocher : la quantité se grise, le bouton ne compte plus que le produit.
+      await box.uncheck();
+      assert.equal(await qty.isDisabled(), true);
+      await page.getByRole("button", { name: "Ajouter au panier · 1 article" }).waitFor();
       await page.context().close();
     });
   }
+
+  test("U17c — DA6 : le produit ajouté seul ouvre « Ajouté au panier », « Souvent pris avec ce produit », « Ajouter aussi » ; téléphone 390 : barre du bas avec le total et un seul bouton", async () => {
+    await scene("F_GMCE_VARIANTS.activate");
+    const names = ["Housse inventée", "Coussin inventé"];
+    const keys = await makeGmceAccessories(DB, names);
+    const page = await newPage();
+    await page.goto(BASE + "/famille/gmce-demo");
+    await page.getByTestId("accessory-picker").waitFor();
+    await page.getByRole("button", { name: "Ajouter au panier · 1 article" }).click();
+    const recall = page.getByTestId("drawer-recall");
+    await recall.waitFor();
+    assert.equal(await page.locator("#tiroir-titre").innerText(), "Ajouté au panier");
+    const added = await page.getByTestId("recall-added").innerText();
+    assert.match(added, /\d+ × /);
+    assert.equal(/Produit|Accessoire/.test(added), false, `« Type » n'est plus écrit : ${added}`);
+    assert.equal(await recall.getByText("Souvent pris avec ce produit").count(), 1);
+    const suggestions = page.getByTestId("recall-suggestion");
+    assert.deepEqual((await suggestions.allInnerTexts()).map((t) => names.find((n) => t.includes(n))), names);
+    await recall.getByRole("link", { name: "Voir le panier complet" }).waitFor();
+    await recall.getByTestId("drawer-order").waitFor();
+    assert.match(await recall.getByTestId("drawer-order").innerText(), /Finaliser la commande/);
+    // Le tiroir est une fenêtre fixe : capture de l'écran visible, pas de la page entière.
+    await page.screenshot({ path: path.join(OUT, "U17c-rappel-1440.png") });
+    note(`capture ${path.relative(ROOT, path.join(OUT, "U17c-rappel-1440.png"))} (tiroir « Ajouté au panier », 1440×900)`);
+    await suggestions.first().getByTestId("recall-add").click();
+    await suggestions.first().getByText(new RegExp(`✓ Ajouté : \\d+ × ${names[0]}`)).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("cart-drawer").waitFor({ state: "hidden" }).catch(() => {});
+    await page.getByTestId("cart-button").click();
+    await page.getByTestId("drawer-line").nth(1).waitFor();
+    assert.equal(await page.locator("#tiroir-titre").innerText(), "Mon panier", "le bouton Panier ouvre le panier ordinaire");
+    assert.equal(await page.getByTestId("drawer-line").count(), 2, "le produit et l'accessoire ajouté aussi");
+    await page.context().close();
+    // Téléphone : les blocs s'empilent ; la barre du bas garde le total et le seul bouton « Ajouter au panier (2) ».
+    const phone = await newPage(VIEWPORTS.mobile);
+    await phone.goto(BASE + `/famille/gmce-demo?article=${keys[0]}`);
+    await phone.getByTestId("accessory-picker").waitFor();
+    await phone.getByRole("button", { name: "Ajouter au panier (2)" }).waitFor();
+    assert.equal(await phone.getByRole("button", { name: /Ajouter au panier/ }).count(), 1, "un seul bouton d'ajout");
+    const bar = phone.getByTestId("add-bar");
+    assert.equal(await bar.evaluate((e) => getComputedStyle(e).position), "fixed");
+    await phone.waitForFunction(() => !document.querySelector("[data-testid=add-bar]")?.textContent?.includes("…"));
+    assert.match(await bar.innerText(), /Total[\s\S]*\d/);
+    await assertNoHScroll(phone, "fiche à accessoires, 390");
+    await shot(phone, "U17c-fiche-390");
+    await phone.context().close();
+  });
 
   test("U19 — conditionnements (lots) : valeurs rangées par la vitrine, Unitaire présélectionné, jamais « l'unité » pour un lot, total = prix du lot × quantité, « À partir de » d'une famille à lots seuls", async () => {
     await scene("F_GMCE_VARIANTS.activate");
