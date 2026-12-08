@@ -72,8 +72,12 @@ export function shownAxes(axes: AxisDisplay[]): AxisDisplay[] {
   return axes.filter((a) => a.value !== "" && a.value !== NO_AXIS_VALUE);
 }
 
+/** Ligne d'un accessoire (DA5, UX Forge 08/12) : son seul « axe » d'affichage dit la famille, lu « Accessoire de <famille> ». */
+export const ACCESSORY_OF = "Accessoire de";
+
 export function axesText(axes: AxisDisplay[]): string {
   const shown = shownAxes(axes);
+  if (shown.length === 1 && shown[0]!.label === ACCESSORY_OF) return `${ACCESSORY_OF} ${shown[0]!.value}`;
   return shown.length === 0 ? "Modèle unique" : shown.map((a) => `${a.label} : ${axisValue(a.value)}`).join(" · ");
 }
 

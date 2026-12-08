@@ -24,7 +24,7 @@ import { VariantSelector, type SelectorAxis } from "@/components/product/variant
 import { previewCart } from "@/components/site/api";
 import { useOpeningMetrics } from "@/components/site/use-opening-metrics";
 import { codeMessage, codesMessage, reportCodes } from "@/components/site/codes";
-import { axesText, axisValue, basisLabel, money, price, type AxisDisplay } from "@/components/site/format";
+import { ACCESSORY_OF, axesText, axisValue, basisLabel, money, price, type AxisDisplay } from "@/components/site/format";
 import type { PreviewJson, PreviewLineJson } from "@/lib/site-business/client-types";
 
 export type BuyBoxItem = {
@@ -125,7 +125,11 @@ export function FamilyBuyBox({
 
   // Les lignes que le bouton ajoutera : le produit (quantité > 0), puis chaque accessoire coché, dans l'ordre du bloc.
   const pickedRows = split.accessories.filter((a) => picked[a.public_item_key] !== undefined);
-  const accessoriesValid = pickedRows.every((a) => parseQty(picked[a.public_item_key]!) !== null);
+  // Un accessoire coché sous son minimum de commande n'est pas ajoutable (le serveur le refuserait) : la ligne le dit, le bouton est grisé.
+  const accessoryOk = (a: BuyBoxItem) => { const q = parseQty(picked[a.public_item_key]!); return q !== null && q >= minimumQuantity(a.rows); };
+  const accessoriesValid = pickedRows.every(accessoryOk);
+  // Famille avec accessoires : le produit sous son minimum grise aussi le bouton (jamais « Sur devis » pour cette cause).
+  const productBlocked = hasAccessories && belowMinimum;
   const wanted: Wanted[] = [];
   if (item && quantity !== null && quantity > 0) {
     const values = axesOf(item).map((a) => axisValue(a.value));
@@ -139,11 +143,11 @@ export function FamilyBuyBox({
     if (q === null) continue;
     const name = accessoryName(a);
     wanted.push({
-      draft: { public_item_key: a.public_item_key, variant_axes: a.variant_axes, quantity: q, family_name: familyName, family_slug: familySlug, axes: [{ label: "Accessoire", value: name }] },
+      draft: { public_item_key: a.public_item_key, variant_axes: a.variant_axes, quantity: q, family_name: name, family_slug: familySlug, axes: [{ label: ACCESSORY_OF, value: familyName }] },
       text: `${q} × ${name}`,
     });
   }
-  const addable = wanted.length > 0 && accessoriesValid && (productOff || quantity !== null);
+  const addable = wanted.length > 0 && accessoriesValid && !productBlocked && (productOff || quantity !== null);
   const wantedKey = JSON.stringify(wanted.map((w) => [w.draft.public_item_key, w.draft.quantity]));
   const [combo, setCombo] = useState<{ key: string; json: PreviewJson | null } | null>(null);
 
@@ -197,7 +201,7 @@ export function FamilyBuyBox({
 
   // DA5 : le total détaillé (produit et accessoires cochés) est un aperçu serveur de TOUTES les lignes, différé de 300 ms ; seule la réponse à la demande courante compte.
   useEffect(() => {
-    if (!hasAccessories || wanted.length === 0 || !accessoriesValid) {
+    if (!hasAccessories || wanted.length === 0 || !accessoriesValid || productBlocked) {
       setCombo(null);
       return;
     }
@@ -219,12 +223,29 @@ export function FamilyBuyBox({
       ctrl.abort();
     };
     // `wantedKey` dit toute la demande (Items et quantités) : `wanted` est recalculé à chaque rendu.
-  }, [wantedKey, hasAccessories, accessoriesValid]);
+  }, [wantedKey, hasAccessories, accessoriesValid, productBlocked]);
   const comboNow = combo && combo.key === wantedKey ? combo : null;
   const comboLine = (n: number): PreviewLineJson | null => {
     const l = comboNow?.json?.lines?.[n];
     return l && l.public_item_key === wanted[n]?.draft.public_item_key && l.quantity === wanted[n]?.draft.quantity ? l : null;
   };
+  // Montants du total détaillé (UX Forge, R2 : jamais « — », un montant absent est laissé vide). Aperçu en échec (réseau, 503) : aucun montant, une phrase le dit.
+  const blocked = !accessoriesValid || productBlocked;
+  const comboFailed = comboNow !== null && comboNow.json === null;
+  const lineAmount = (n: number): string => {
+    if (blocked || comboFailed) return "";
+    const l = comboLine(n);
+    if (comboNow === null || !l) return "…";
+    if (l.accepted && l.selection && l.line_total) return price(l.line_total, l.selection.tax_basis_or_status);
+    return isUnpricedOnly(l.error_codes) ? "Sur devis" : codesMessage(l.error_codes);
+  };
+  const totalText = (() => {
+    if (wanted.length === 0 || blocked || comboFailed) return "";
+    if (comboNow === null) return "…";
+    const json = comboNow.json!;
+    if (json.accepted && json.total_amount) return totalWithBasis(json);
+    return wanted.every((_, n) => { const l = comboLine(n); return !!l && ((l.accepted && !!l.selection) || isUnpricedOnly(l.error_codes)); }) ? "Selon devis" : "";
+  })();
 
   // Réponse de la demande courante seulement (variante ET quantité, côté demande et côté ligne renvoyée).
   const current =
@@ -275,12 +296,14 @@ export function FamilyBuyBox({
         const product = got[0];
         const recall: CartRecall | undefined = hasAccessories && asked.length === 1 && asked[0]!.draft.public_item_key === item.public_item_key ? {
           added: { text: asked[0]!.text, amount: product?.line_total && product.selection ? price(product.line_total, product.selection.tax_basis_or_status) : null, image_sha256: item.image_sha256 },
-          suggestions: split.accessories.slice(0, 3).map((a) => {
+          suggestions: split.accessories.filter((a) => !lines.some((l) => l.public_item_key === a.public_item_key)).slice(0, 3).map((a) => {
             const name = accessoryName(a);
-            return { name, image_sha256: a.image_sha256, price: firstTierPrice(a.rows), draft: { public_item_key: a.public_item_key, variant_axes: a.variant_axes, quantity: minimumQuantity(a.rows), family_name: familyName, family_slug: familySlug, axes: [{ label: "Accessoire", value: name }] } };
+            return { name, image_sha256: a.image_sha256, price: firstTierPrice(a.rows), draft: { public_item_key: a.public_item_key, variant_axes: a.variant_axes, quantity: minimumQuantity(a.rows), family_name: name, family_slug: familySlug, axes: [{ label: ACCESSORY_OF, value: familyName }] } };
           }),
         } : undefined;
-        asked.forEach((w, n) => add(w.draft, sequence, n === asked.length - 1 ? { announce: !toQuote, opener, ...(recall ? { recall } : {}) } : { announce: false }));
+        // Tous les accessoires déjà au panier : rien à rappeler, le tiroir ordinaire s'ouvre.
+        const withRecall = recall && recall.suggestions.length > 0 ? { recall } : {};
+        asked.forEach((w, n) => add(w.draft, sequence, n === asked.length - 1 ? { announce: !toQuote, opener, ...withRecall } : { announce: false }));
         if (toQuote) { router.push("/devis"); return; }
         if (asked.length > 1) {
           setFeedback({ kind: "ok", text: `Ajouté au panier — ${asked.map((w) => w.text).join(", ")}.${got.some(unpriced) ? " Seule une demande de devis sera possible pour les lignes sans prix." : ""}` });
@@ -324,7 +347,7 @@ export function FamilyBuyBox({
     <>
             {!quoteOnly && (hasAccessories ? (
             <div className="fixed inset-x-4 bottom-[72px] z-30 flex items-center gap-3 rounded-[3px] border border-line bg-white p-2 shadow-lg md:bottom-4 lg:static lg:z-auto lg:contents" data-testid="add-bar">
-              <p className="tabular text-sm lg:hidden"><span className="text-ink-2">Total</span> <strong>{wanted.length === 0 ? "—" : comboNow?.json?.accepted && comboNow.json.total_amount ? totalWithBasis(comboNow.json) : "…"}</strong></p>
+              <p className="tabular text-sm lg:hidden"><span className="text-ink-2">Total</span> <strong>{totalText}</strong></p>
               {addButton}
             </div>
             ) : addButton)}
@@ -432,20 +455,19 @@ export function FamilyBuyBox({
                 minimumOf={minimumOf}
               />
               <div className="space-y-1 text-sm" data-testid="order-summary" aria-live="polite">
-                {productOff && <p className="flex justify-between gap-3 text-ink-2" data-testid="summary-line"><span>0 × {familyName}</span><span>—</span></p>}
                 {wanted.map((w, n) => {
-                  const l = comboLine(n);
                   return (
                     <p key={w.draft.public_item_key} className="flex justify-between gap-3" data-testid="summary-line">
                       <span className="min-w-0">{w.text}</span>
-                      <span className="tabular shrink-0">{l?.accepted && l.selection && l.line_total ? price(l.line_total, l.selection.tax_basis_or_status) : comboNow === null ? "…" : "Sur devis"}</span>
+                      <span className="tabular shrink-0">{lineAmount(n)}</span>
                     </p>
                   );
                 })}
                 <p className="flex justify-between gap-3 border-t border-line pt-1 font-semibold" data-testid="summary-total">
                   <span>Total</span>
-                  <span className="tabular">{wanted.length === 0 ? "—" : comboNow?.json?.accepted && comboNow.json.total_amount ? totalWithBasis(comboNow.json) : comboNow === null ? "…" : "Selon devis"}</span>
+                  <span className="tabular">{totalText}</span>
                 </p>
+                {comboFailed && <p role="status" className="text-xs text-caution" data-testid="summary-unavailable">Les prix ne peuvent pas être vérifiés pour le moment.</p>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 {addButtons}

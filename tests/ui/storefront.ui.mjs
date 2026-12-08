@@ -803,7 +803,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.getByTestId("drawer-line").nth(1).waitFor();
     const lines = await page.getByTestId("drawer-line").allInnerTexts();
     assert.equal(lines.length, 2, "un seul clic : deux lignes dans le panier");
-    assert.equal(lines.some((t) => /Accessoire : Accessoire · Rouge/.test(t)), true, lines.join(" | "));
+    assert.equal(lines.some((t) => /^Accessoire · Rouge\s+Accessoire de /.test(t)), true, `ligne d'accessoire : son nom, puis « Accessoire de <famille> » : ${lines.join(" | ")}`);
     assert.equal(lines.join(" ").toLowerCase().includes("rv-none"), false, "le panier n'écrit pas l'axe sans valeur");
     await page.context().close();
   });
@@ -848,16 +848,26 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       await page.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
       assert.match(await page.getByTestId("summary-total").innerText(), /Total[\s\S]*\d/, "le total chiffré par le serveur");
       await shot(page, `U17b-${names.length}-coche-1440`);
+      // Sous le minimum de commande de l'accessoire : la ligne le dit, le bouton est grisé, jamais « Sur devis » (relectures -25 et r2).
+      await qty.fill("0");
+      await rows.first().getByTestId("accessory-minimum").getByText(`Quantité minimale : ${q}`).waitFor();
+      assert.equal(await page.getByRole("button", { name: /Ajouter au panier/ }).isDisabled(), true);
+      assert.equal((await page.getByTestId("order-summary").innerText()).includes("Sur devis"), false);
+      await qty.fill(q);
+      assert.equal(await rows.first().getByTestId("accessory-minimum").count(), 0);
+      await page.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
       await page.getByRole("button", { name: "Ajouter au panier · 2 articles" }).click();
       await page.getByTestId("drawer-line").nth(1).waitFor();
       assert.equal(await page.getByTestId("drawer-line").count(), 2, "un seul clic : deux lignes dans le panier");
+      assert.match((await page.getByTestId("drawer-line").allInnerTexts()).join(" | "), new RegExp(`${names[0]}\\s+Accessoire de `), "la ligne d'accessoire porte son nom, puis « Accessoire de <famille> »");
       assert.equal(await page.locator("#tiroir-titre").innerText(), "Mon panier", "avec un accessoire coché, pas de rappel (DA6 seulement pour le produit seul)");
       await page.keyboard.press("Escape");
       await page.getByTestId("cart-drawer").waitFor({ state: "hidden" }).catch(() => {});
       // DA7 : le produit passe à 0, le bouton ne compte plus que l'accessoire, le lien s'inverse.
       await page.getByTestId("accessories-only").getByText("Commander seulement les accessoires").click();
       assert.equal(await page.locator("#qty-gmce-demo").inputValue(), "0");
-      assert.match(await summary.nth(0).innerText(), /^0 × /);
+      assert.equal(await summary.count(), 1, "produit à 0 : sa ligne est masquée (UX Forge, 08/12)");
+      assert.match(await summary.nth(0).innerText(), new RegExp(`^${q} × ${names[0]}`));
       await page.getByRole("button", { name: "Ajouter au panier · 1 article" }).waitFor();
       assert.equal(await page.getByTestId("accessories-only").innerText(), "Commander aussi ce produit");
       await page.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
@@ -865,8 +875,9 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       await page.getByTestId("accessories-only").click();
       assert.notEqual(await page.locator("#qty-gmce-demo").inputValue(), "0", "« Commander aussi ce produit » rend la quantité du produit");
       await page.getByRole("button", { name: "Ajouter au panier · 2 articles" }).waitFor();
-      // Décocher : la quantité se grise, le bouton ne compte plus que le produit.
+      // Décocher : la quantité se grise, le bouton ne compte plus que le produit ; jamais « — » dans le total.
       await box.uncheck();
+      assert.equal((await page.getByTestId("order-summary").innerText()).includes("—"), false);
       assert.equal(await qty.isDisabled(), true);
       await page.getByRole("button", { name: "Ajouter au panier · 1 article" }).waitFor();
       await page.context().close();
