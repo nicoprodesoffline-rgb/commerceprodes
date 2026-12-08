@@ -28,11 +28,20 @@ export type DraftLine = {
   axes: AxisDisplay[];
 };
 
+/**
+ * DA6 (décision de l'Owner, 03/12) : le produit vient d'être ajouté seul alors que sa famille a des accessoires ; le panier qui s'ouvre montre la ligne ajoutée et
+ * rappelle les accessoires (« Souvent pris avec ce produit »), chacun avec son « Ajouter aussi ». Montants : ceux de l'aperçu serveur, déjà mis en texte.
+ */
+export type CartRecall = {
+  added: { text: string; amount: string | null; image_sha256: string | null };
+  suggestions: { name: string; image_sha256: string | null; price: string | null; draft: DraftLine }[];
+};
+
 type CartApi = {
   lines: DraftLine[];
   ackSequence: number | null;
   ready: boolean;
-  add: (line: DraftLine, catalogueSequence: number, opts?: { announce?: boolean; opener?: HTMLElement | null }) => void;
+  add: (line: DraftLine, catalogueSequence: number, opts?: { announce?: boolean; opener?: HTMLElement | null; recall?: CartRecall }) => void;
   setQuantity: (index: number, quantity: number) => void;
   acknowledge: (sequence: number) => void;
   remove: (index: number) => void;
@@ -173,7 +182,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     // Le GET en vol peut terminer avant le prochain effet React : rendre le geste visible au contrôle immédiatement.
     try { st?.setItem(KEY, JSON.stringify({ lines: next.lines, ack_sequence: next.ack })); } catch { /* brouillon seulement */ }
   }, [restart]);
-  const add = useCallback((line: DraftLine, sequence: number, opts?: { announce?: boolean; opener?: HTMLElement | null }) => {
+  const add = useCallback((line: DraftLine, sequence: number, opts?: { announce?: boolean; opener?: HTMLElement | null; recall?: CartRecall }) => {
     emitMetric(line.public_item_key, "add_to_cart");
     edit((local) => {
       const id = lineIdentity(line);
@@ -181,7 +190,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const next = i === -1 ? [...local.lines, line] : local.lines.map((l, j) => j === i ? { ...l, quantity: Math.min(MAX_QUANTITY, l.quantity + line.quantity) } : l);
       return { lines: next, ack: local.ack === null ? sequence : local.ack };
     });
-    if (opts?.announce !== false && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(CART_ADDED_EVENT, { detail: { opener: opts?.opener ?? null } }));
+    if (opts?.announce !== false && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(CART_ADDED_EVENT, { detail: { opener: opts?.opener ?? null, recall: opts?.recall ?? null } }));
   }, [edit]);
   const setQuantity = useCallback((index: number, quantity: number) => {
     const q = Math.max(1, Math.min(MAX_QUANTITY, Math.floor(quantity)));

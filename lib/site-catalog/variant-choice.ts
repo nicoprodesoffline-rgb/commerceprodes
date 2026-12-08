@@ -57,15 +57,24 @@ export function mainItems<T extends ChoiceItem>(items: readonly T[], typeAxis: s
 export const ACCESSORY_AXIS = "accessoire";
 /** La valeur de l'axe « type » d'un accessoire. */
 export const ACCESSORY_TYPE = "Accessoire";
-/** Le titre du sélecteur des accessoires sur la fiche (décision de l'Owner, 110e série), quel que soit le libellé publié. */
-export const ACCESSORY_LABEL = "Choix de l'accessoire";
 
 /**
- * Vrai quand le sélecteur des accessoires est GRISÉ (décision de l'Owner, 110e série) : il est toujours affiché, avec le nom de chaque accessoire, pour que
- * l'acheteur voie ce qui existe, mais il n'est sélectionnable qu'une fois « Accessoire » choisi dans « Type ». Même règle avec un seul accessoire.
+ * Famille mixte (décision de l'Owner, DA5 du 03/12, remplace la règle de la 110e série) : les sélecteurs ne portent plus que le produit ; les accessoires
+ * (« Type » = « Accessoire ») se cochent dans un bloc à part, sous le produit. Renvoie les Items du produit, leurs axes (sans « accessoire », sans « Type »
+ * quand le produit n'en a plus qu'une valeur ; seulement les valeurs que porte le produit) et les accessoires. Sans accessoire : la famille telle quelle.
  */
-export function accessoryLocked(axis: string, typeAxis: string | undefined, typeValue: string | undefined): boolean {
-  return axis === ACCESSORY_AXIS && typeAxis !== undefined && typeValue !== ACCESSORY_TYPE;
+export function splitAccessories<A extends { axis: string; values: string[] }, T extends ChoiceItem>(
+  schema: readonly A[], items: readonly T[],
+): { schema: A[]; items: T[]; accessories: T[] } {
+  const typeAxis = typeAxisOf(schema);
+  const accessories = typeAxis === undefined ? [] : items.filter((i) => valueOf(i, typeAxis) === ACCESSORY_TYPE);
+  if (accessories.length === 0 || accessories.length === items.length) return { schema: [...schema], items: [...items], accessories: [] };
+  const product = items.filter((i) => !accessories.includes(i));
+  const productTypes = new Set(product.map((i) => valueOf(i, TYPE_AXIS)).filter(isShown));
+  const productSchema = schema
+    .filter((a) => a.axis !== ACCESSORY_AXIS && !(a.axis === TYPE_AXIS && productTypes.size <= 1))
+    .map((a) => ({ ...a, values: a.values.filter((v) => product.some((i) => valueOf(i, a.axis) === v)) }));
+  return { schema: productSchema, items: product, accessories };
 }
 
 /** Oui s'il existe un Item publié qui porte `value` sur `axis` ET tous les choix épinglés des AUTRES axes. Aucun choix : toute valeur qui existe l'est. */

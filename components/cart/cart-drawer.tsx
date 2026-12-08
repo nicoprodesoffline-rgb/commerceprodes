@@ -3,9 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CART_ADDED_EVENT, CartCount, MAX_QUANTITY, useCart } from "@/components/cart/cart-provider";
+import { CART_ADDED_EVENT, CartCount, MAX_QUANTITY, useCart, type CartRecall } from "@/components/cart/cart-provider";
 import { totalWithBasis } from "@/components/cart/cart-summary";
 import { quoteAllowed, useCartPreview } from "@/components/cart/use-cart-preview";
+import { previewCart } from "@/components/site/api";
+import { codesMessage } from "@/components/site/codes";
+import { MediaImage } from "@/components/site/media-image";
+import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
 import { axesText, price } from "@/components/site/format";
 
 /**
@@ -13,9 +17,12 @@ import { axesText, price } from "@/components/site/format";
  * « Finaliser la commande » (ou « Demander un devis » quand une ligne n'a pas de prix) et « Voir le panier complet » ; fermeture par la croix, Échap ou un clic à côté.
  * `<dialog>` natif modal (focus gardé, rendu au bouton à la fermeture). Sans script, « Panier » est un lien vers la page panier. Les prix et le total sont ceux de l'aperçu serveur :
  * le navigateur n'en calcule aucun, et l'aperçu n'est demandé que tiroir ouvert.
+ * DA6 (décision de l'Owner, 03/12) : après l'ajout d'un produit seul dont la famille a des accessoires, le tiroir s'ouvre sur « Ajouté au panier » : la ligne ajoutée,
+ * « Souvent pris avec ce produit » (les accessoires de la famille, chacun avec « Ajouter aussi »), puis « Voir le panier complet » et « Finaliser la commande ».
  */
 export function CartDrawerButton() {
   const [open, setOpen] = useState(false);
+  const [recall, setRecall] = useState<CartRecall | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const cartLink = useRef<HTMLAnchorElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -23,7 +30,9 @@ export function CartDrawerButton() {
 
   useEffect(() => {
     const onAdded = (e: Event) => {
-      opener.current = (e as CustomEvent<{ opener?: HTMLElement | null }>).detail?.opener ?? null;
+      const detail = (e as CustomEvent<{ opener?: HTMLElement | null; recall?: CartRecall | null }>).detail;
+      opener.current = detail?.opener ?? null;
+      setRecall(detail?.recall ?? null);
       setOpen(true);
     };
     window.addEventListener(CART_ADDED_EVENT, onAdded);
@@ -46,6 +55,7 @@ export function CartDrawerButton() {
           if (e.metaKey || e.ctrlKey || e.shiftKey || typeof HTMLDialogElement === "undefined") return;
           e.preventDefault();
           opener.current = cartLink.current;
+          setRecall(null);
           setOpen(true);
         }}
         aria-haspopup="dialog"
@@ -59,6 +69,7 @@ export function CartDrawerButton() {
         aria-labelledby="tiroir-titre"
         onClose={() => {
           setOpen(false);
+          setRecall(null);
           // Le focus revient à l'élément qui a ouvert le tiroir (« Ajouter au panier », ou le bouton Panier) ; s'il a disparu, au bouton Panier.
           const back = opener.current?.isConnected ? opener.current : cartLink.current;
           opener.current = null;
@@ -68,7 +79,7 @@ export function CartDrawerButton() {
         className="m-0 ml-auto h-full max-h-none w-full max-w-md border-l border-line bg-white p-0 backdrop:bg-ink/40"
         data-testid="cart-drawer"
       >
-        {open && <DrawerBody onClose={() => setOpen(false)} />}
+        {open && (recall ? <RecallBody recall={recall} onClose={() => setOpen(false)} /> : <DrawerBody onClose={() => setOpen(false)} />)}
       </dialog>
     </>
   );
@@ -138,6 +149,81 @@ function DrawerBody({ onClose }: { onClose: () => void }) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** DA6 : « Ajouté au panier », la ligne ajoutée, les accessoires à ajouter aussi, puis les deux suites. Un accessoire passe par l'aperçu serveur avant d'entrer. */
+function RecallBody({ recall, onClose }: { recall: CartRecall; onClose: () => void }) {
+  const { add } = useCart();
+  const { state, stale } = useCartPreview();
+  const preview = state.kind === "ready" ? state.preview : null;
+  const canOrder = !!preview && !stale && preview.accepted;
+  const canQuote = !!preview && !stale && quoteAllowed(preview);
+  const [done, setDone] = useState<Record<string, "busy" | "added" | string>>({});
+  async function addToo(s: CartRecall["suggestions"][number]) {
+    const key = s.draft.public_item_key;
+    setDone((d) => ({ ...d, [key]: "busy" }));
+    const r = await previewCart([{ public_item_key: key, variant_axes: s.draft.variant_axes, quantity: s.draft.quantity }]);
+    const l = r.json?.lines?.[0];
+    if (r.status === 200 && r.json && l && ((l.accepted && l.selection) || isUnpricedOnly(l.error_codes))) {
+      add(s.draft, r.json.catalogue_sequence, { announce: false });
+      setDone((d) => ({ ...d, [key]: "added" }));
+    } else {
+      const codes = l?.error_codes?.length ? l.error_codes : r.network ? ["NETWORK"] : [r.json?.site_status ?? "TRANSPORT_ERROR"];
+      setDone((d) => ({ ...d, [key]: `Rien n'a été ajouté. ${codesMessage(codes)}` }));
+    }
+  }
+  return (
+    <div className="flex h-full flex-col" data-testid="drawer-recall">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h2 id="tiroir-titre" className="text-lg font-semibold">Ajouté au panier</h2>
+        <button type="button" onClick={onClose} aria-label="Fermer le panier" className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[9px] hover:bg-surface">×</button>
+      </div>
+      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
+        <div className="flex items-center gap-3 text-sm" data-testid="recall-added">
+          <MediaImage sha256={recall.added.image_sha256} alt="" width={80} className="h-12 w-12 shrink-0 overflow-hidden border border-line bg-white object-contain [&>span]:hidden" />
+          <p className="min-w-0 flex-1 font-medium">{recall.added.text}</p>
+          {recall.added.amount && <p className="tabular shrink-0 font-semibold">{recall.added.amount}</p>}
+        </div>
+        {recall.suggestions.length > 0 && (
+          <section aria-labelledby="souvent-h" className="rounded-[9px] border border-line-strong p-3">
+            <h3 id="souvent-h" className="mb-2 text-sm font-semibold">Souvent pris avec ce produit</h3>
+            <ul className="divide-y divide-line">
+              {recall.suggestions.map((s) => {
+                const st = done[s.draft.public_item_key];
+                return (
+                  <li key={s.draft.public_item_key} className="space-y-2 py-2" data-testid="recall-suggestion">
+                    <div className="flex items-center gap-3 text-sm">
+                      <MediaImage sha256={s.image_sha256} alt="" width={80} className="h-10 w-10 shrink-0 overflow-hidden border border-line bg-white object-contain [&>span]:hidden" />
+                      <p className="min-w-0 flex-1">{s.name}</p>
+                      <p className="tabular shrink-0">{s.price ?? "Sur devis"}</p>
+                    </div>
+                    <div className="flex justify-end">
+                      {st === "added" ? (
+                        <p role="status" className="text-sm text-positive">✓ Ajouté : {s.draft.quantity} × {s.name}</p>
+                      ) : (
+                        <button type="button" disabled={st === "busy"} onClick={() => void addToo(s)} className="inline-flex min-h-[44px] items-center rounded-[9px] border border-line-strong bg-white px-3 text-sm font-medium hover:bg-surface disabled:opacity-50" data-testid="recall-add">
+                          {st === "busy" ? "Vérification…" : "Ajouter aussi"}
+                        </button>
+                      )}
+                    </div>
+                    {st !== undefined && st !== "busy" && st !== "added" && <p role="alert" className="text-xs text-signal">{st}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2 border-t border-line px-4 py-3">
+        <Link href="/panier" onClick={onClose} className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[9px] border border-line-strong bg-white px-4 font-medium hover:bg-surface">Voir le panier complet</Link>
+        {canOrder ? (
+          <Link href="/commande" onClick={onClose} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-order">Finaliser la commande →</Link>
+        ) : canQuote ? (
+          <Link href="/devis" onClick={onClose} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-quote">Demander un devis →</Link>
+        ) : null}
+      </div>
     </div>
   );
 }

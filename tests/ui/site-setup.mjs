@@ -87,7 +87,7 @@ export async function addCloneFamilies(nameOrUrl, count) {
 }
 
 /**
- * Base de TEST seulement (décisions de l'Owner, 109e et 110e séries) : fait de la famille « gmce-demo » une famille MIXTE à la forme publiée par la Factory : axes « type »
+ * Base de TEST seulement (décisions de l'Owner, 109e série et DA5 du 03/12) : fait de la famille « gmce-demo » une famille MIXTE à la forme publiée par la Factory : axes « type »
  * puis « accessoire » (libellé « Choix de l'accessoire ») après ceux du produit ; les articles existants = « Produit » et « rv-none » sur « accessoire » ; un accessoire par
  * nom inventé de `names`, avec une clé PETITE (il vient AVANT les produits dans l'ordre des Items) et « rv-none » sur les axes du produit. Renvoie les clés des accessoires.
  */

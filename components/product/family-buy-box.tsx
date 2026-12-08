@@ -4,22 +4,28 @@
  * Bloc d'achat de la fiche Famille : variante → référence `PI-…` → paliers publiés → quantité → « Ajouter au panier »
  * (UNE action principale, UX-P10). Le prix pour la quantité saisie est demandé au SERVEUR (aperçu C0 `selectPrice`,
  * à l'instant serveur) ; le navigateur ne calcule ni ne choisit aucun prix.
+ * Famille mixte (décision de l'Owner, DA5 à DA7 du 03/12) : les sélecteurs ne portent que le produit, les accessoires se cochent dessous, le total détaille chaque
+ * ligne et UN seul bouton ajoute toutes les lignes ; « Commander seulement les accessoires » met la quantité du produit à 0. Ajout du produit seul : le panier qui
+ * s'ouvre rappelle les accessoires (DA6).
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { MAX_QUANTITY, useCart } from "@/components/cart/cart-provider";
+import { MAX_QUANTITY, useCart, type CartRecall, type DraftLine } from "@/components/cart/cart-provider";
+import { totalWithBasis } from "@/components/cart/cart-summary";
+import { AccessoryPicker, firstTierPrice } from "@/components/product/accessory-picker";
 import { minimumQuantity } from "@/components/product/minimum-quantity";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
-import { packValue } from "@/lib/site-catalog/conditionnement";
+import { openingKey, packValue } from "@/lib/site-catalog/conditionnement";
+import { ACCESSORY_AXIS, TYPE_AXIS, isShown, splitAccessories } from "@/lib/site-catalog/variant-choice";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import { PriceGrid, type PriceGridRow } from "@/components/product/price-grid";
 import { VariantSelector, type SelectorAxis } from "@/components/product/variant-selector";
 import { previewCart } from "@/components/site/api";
 import { useOpeningMetrics } from "@/components/site/use-opening-metrics";
 import { codeMessage, codesMessage, reportCodes } from "@/components/site/codes";
-import { axesText, basisLabel, money, price, type AxisDisplay } from "@/components/site/format";
-import type { PreviewLineJson } from "@/lib/site-business/client-types";
+import { ACCESSORY_OF, axesText, axisValue, basisLabel, money, price, type AxisDisplay } from "@/components/site/format";
+import type { PreviewJson, PreviewLineJson } from "@/lib/site-business/client-types";
 
 export type BuyBoxItem = {
   public_item_key: string;
@@ -48,6 +54,17 @@ type Quote =
   | ({ state: "error"; text: string; codes: string[] } & QuoteFor);
 
 type Feedback = { kind: "ok"; text: string } | { kind: "error"; text: string; codes: string[] } | null;
+
+/** Une ligne que le bouton ajoutera : ce que reçoit le panier et ce que le total écrit (« 50 × Chaise · Gris »). */
+type Wanted = { draft: DraftLine; text: string };
+
+/** Le nom d'un accessoire : sa valeur sur l'axe « accessoire », sinon ses autres valeurs montrées, après « Accessoire ». */
+function accessoryName(i: BuyBoxItem): string {
+  const own = i.variant_axes[ACCESSORY_AXIS];
+  if (isShown(own)) return axisValue(own);
+  const rest = Object.entries(i.variant_axes).filter(([k, v]) => k !== TYPE_AXIS && isShown(v)).map(([, v]) => axisValue(v));
+  return ["Accessoire", ...rest].join(" · ");
+}
 
 function parseQty(raw: string): number | null {
   if (!/^\d{1,7}$/.test(raw.trim())) return null;
@@ -80,22 +97,64 @@ export function FamilyBuyBox({
 }) {
   const { add, lines } = useCart();
   const router = useRouter();
-  const [selectedKey, setSelectedKey] = useState(initialKey ?? items[0]?.public_item_key ?? "");
+  const split = splitAccessories(schema, items);
+  const hasAccessories = split.accessories.length > 0;
+  // « Type » n'est plus un sélecteur quand les accessoires sont à part : « Type : Produit » n'est plus écrit (fiche, total, panier).
+  const typeLabel = split.schema.some((a) => a.axis === TYPE_AXIS) ? undefined : schema.find((a) => a.axis === TYPE_AXIS)?.label;
+  const axesOf = (i: BuyBoxItem): AxisDisplay[] => (typeLabel === undefined ? i.axes : i.axes.filter((a) => a.label !== typeLabel));
+  // `?article=` d'un accessoire : la fiche s'ouvre sur le produit, l'accessoire déjà coché.
+  const initialAccessory = split.accessories.find((a) => a.public_item_key === initialKey);
+  const [selectedKey, setSelectedKey] = useState(
+    (initialAccessory ? openingKey(split.items, split.schema, undefined) : initialKey) ?? split.items[0]?.public_item_key ?? "",
+  );
   useOpeningMetrics("views", [selectedKey]);
   const [qtyRaw, setQtyRaw] = useState(() => String(minimumQuantity(items.find((i) => i.public_item_key === selectedKey)?.rows ?? [])));
   const [quote, setQuote] = useState<Quote>({ state: "idle" });
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  // États ajoutés par DA5, déclarés APRÈS ceux d'avant : leur ordre d'appel ne change pas.
+  const [picked, setPicked] = useState<Record<string, string>>(() => (initialAccessory ? { [initialAccessory.public_item_key]: String(minimumQuantity(initialAccessory.rows)) } : {}));
   const qtyId = useRef(`qty-${familySlug}`).current;
   const item = items.find((i) => i.public_item_key === selectedKey);
-  const quantity = parseQty(qtyRaw);
+  // DA7 : « Commander seulement les accessoires » met la quantité du produit à 0 (famille avec accessoires seulement).
+  const productOff = hasAccessories && qtyRaw.trim() === "0";
+  const quantity = productOff ? 0 : parseQty(qtyRaw);
   const minimum = minimumQuantity(item?.rows ?? []);
-  const belowMinimum = minimum > 1 && /^\d+$/.test(qtyRaw) && Number(qtyRaw) < minimum;
+  const belowMinimum = !productOff && minimum > 1 && /^\d+$/.test(qtyRaw) && Number(qtyRaw) < minimum;
+  const minimumOf = (key: string) => minimumQuantity(split.accessories.find((a) => a.public_item_key === key)?.rows ?? []);
+
+  // Les lignes que le bouton ajoutera : le produit (quantité > 0), puis chaque accessoire coché, dans l'ordre du bloc.
+  const pickedRows = split.accessories.filter((a) => picked[a.public_item_key] !== undefined);
+  // Un accessoire coché sous son minimum de commande n'est pas ajoutable (le serveur le refuserait) : la ligne le dit, le bouton est grisé.
+  const accessoryOk = (a: BuyBoxItem) => { const q = parseQty(picked[a.public_item_key]!); return q !== null && q >= minimumQuantity(a.rows); };
+  const accessoriesValid = pickedRows.every(accessoryOk);
+  // Famille avec accessoires : le produit sous son minimum grise aussi le bouton (jamais « Sur devis » pour cette cause).
+  const productBlocked = hasAccessories && belowMinimum;
+  const wanted: Wanted[] = [];
+  if (item && quantity !== null && quantity > 0) {
+    const values = axesOf(item).map((a) => axisValue(a.value));
+    wanted.push({
+      draft: { public_item_key: item.public_item_key, variant_axes: item.variant_axes, quantity, family_name: familyName, family_slug: familySlug, axes: axesOf(item) },
+      text: `${quantity} × ${[familyName, ...values].join(" · ")}`,
+    });
+  }
+  for (const a of pickedRows) {
+    const q = parseQty(picked[a.public_item_key]!);
+    if (q === null) continue;
+    const name = accessoryName(a);
+    wanted.push({
+      draft: { public_item_key: a.public_item_key, variant_axes: a.variant_axes, quantity: q, family_name: name, family_slug: familySlug, axes: [{ label: ACCESSORY_OF, value: familyName }] },
+      text: `${q} × ${name}`,
+    });
+  }
+  const addable = wanted.length > 0 && accessoriesValid && !productBlocked && (productOff || quantity !== null);
+  const wantedKey = JSON.stringify(wanted.map((w) => [w.draft.public_item_key, w.draft.quantity]));
+  const [combo, setCombo] = useState<{ key: string; json: PreviewJson | null } | null>(null);
 
   function selectVariant(key: string) {
     setSelectedKey(key);
     const nextMinimum = minimumQuantity(items.find((i) => i.public_item_key === key)?.rows ?? []);
-    if (nextMinimum > 1) setQtyRaw(String(nextMinimum));
+    if (nextMinimum > 1 && !productOff) setQtyRaw(String(nextMinimum));
     setFeedback(null);
   }
 
@@ -111,7 +170,7 @@ export function FamilyBuyBox({
 
   // Prix pour la quantité saisie : aperçu serveur, différé de 300 ms, annulé si la saisie change.
   useEffect(() => {
-    if (!item || quantity === null) {
+    if (!item || quantity === null || quantity === 0) {
       setQuote({ state: "idle" });
       return;
     }
@@ -140,6 +199,54 @@ export function FamilyBuyBox({
     };
   }, [item, quantity]);
 
+  // DA5 : le total détaillé (produit et accessoires cochés) est un aperçu serveur de TOUTES les lignes, différé de 300 ms ; seule la réponse à la demande courante compte.
+  useEffect(() => {
+    if (!hasAccessories || wanted.length === 0 || !accessoriesValid || productBlocked) {
+      setCombo(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    const asked = wantedKey;
+    const request = wanted.map((w) => ({ public_item_key: w.draft.public_item_key, variant_axes: w.draft.variant_axes, quantity: w.draft.quantity }));
+    setCombo(null);
+    const timer = setTimeout(async () => {
+      try {
+        const r = await previewCart(request, ctrl.signal);
+        if (ctrl.signal.aborted) return;
+        setCombo({ key: asked, json: r.status === 200 && r.json ? r.json : null });
+      } catch {
+        /* annulé */
+      }
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+    // `wantedKey` dit toute la demande (Items et quantités) : `wanted` est recalculé à chaque rendu.
+  }, [wantedKey, hasAccessories, accessoriesValid, productBlocked]);
+  const comboNow = combo && combo.key === wantedKey ? combo : null;
+  const comboLine = (n: number): PreviewLineJson | null => {
+    const l = comboNow?.json?.lines?.[n];
+    return l && l.public_item_key === wanted[n]?.draft.public_item_key && l.quantity === wanted[n]?.draft.quantity ? l : null;
+  };
+  // Montants du total détaillé (UX Forge, R2 : jamais « — », un montant absent est laissé vide). Aperçu en échec (réseau, 503) : aucun montant, une phrase le dit.
+  const blocked = !accessoriesValid || productBlocked;
+  const comboFailed = comboNow !== null && comboNow.json === null;
+  const lineAmount = (n: number): string => {
+    if (blocked || comboFailed) return "";
+    const l = comboLine(n);
+    if (comboNow === null || !l) return "…";
+    if (l.accepted && l.selection && l.line_total) return price(l.line_total, l.selection.tax_basis_or_status);
+    return isUnpricedOnly(l.error_codes) ? "Sur devis" : codesMessage(l.error_codes);
+  };
+  const totalText = (() => {
+    if (wanted.length === 0 || blocked || comboFailed) return "";
+    if (comboNow === null) return "…";
+    const json = comboNow.json!;
+    if (json.accepted && json.total_amount) return totalWithBasis(json);
+    return wanted.every((_, n) => { const l = comboLine(n); return !!l && ((l.accepted && !!l.selection) || isUnpricedOnly(l.error_codes)); }) ? "Selon devis" : "";
+  })();
+
   // Réponse de la demande courante seulement (variante ET quantité, côté demande et côté ligne renvoyée).
   const current =
     quote.state !== "idle" && quantity !== null && quote.key === item?.public_item_key && quote.quantity === quantity
@@ -166,28 +273,51 @@ export function FamilyBuyBox({
     ((item.rows ?? []).length > 0 && (item.rows ?? []).every((r) => !r.selected && r.error_codes?.length === 1 && r.error_codes[0] === "QUOTE_ONLY")) ||
     (current?.state === "line" && current.line.error_codes?.length === 1 && current.line.error_codes[0] === "QUOTE_ONLY");
 
-  /** Ajoute la variante au panier (prix vérifié par le serveur) ; `toQuote` ouvre ensuite la demande de devis : même parcours que depuis le panier, aucun second formulaire. */
+  /**
+   * Ajoute au panier toutes les lignes voulues (le produit, puis les accessoires cochés) en UN geste, après un aperçu serveur de toutes : si une seule est
+   * refusée, rien n'est ajouté. `toQuote` ouvre ensuite la demande de devis : même parcours que depuis le panier, aucun second formulaire.
+   */
   async function onAdd(toQuote = false) {
-    if (!item || quantity === null) return;
+    if (!item || !addable) return;
+    const asked = wanted;
     // Le bouton qui a lancé l'ajout : le tiroir lui rend le focus à sa fermeture (il est désactivé pendant la vérification, donc le lire plus tard ne donnerait rien).
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setBusy(true);
     setFeedback(null);
     try {
-      const r = await previewCart([{ public_item_key: item.public_item_key, variant_axes: item.variant_axes, quantity }]);
-      const l = r.json?.lines?.[0];
-      const draft = { public_item_key: item.public_item_key, variant_axes: item.variant_axes, quantity, family_name: familyName, family_slug: familySlug, axes: item.axes };
+      const r = await previewCart(asked.map((w) => ({ public_item_key: w.draft.public_item_key, variant_axes: w.draft.variant_axes, quantity: w.draft.quantity })));
+      const got = asked.map((_, n) => r.json?.lines?.[n]);
+      const priced = (l: PreviewLineJson | undefined) => !!(l?.accepted && l.selection);
+      const unpriced = (l: PreviewLineJson | undefined) => !!l && !priced(l) && isUnpricedOnly(l.error_codes);
       if (r.network) setFeedback({ kind: "error", text: `${codeMessage("NETWORK")} Rien n'a été ajouté.`, codes: ["NETWORK"] });
-      else if (r.status === 200 && l?.accepted && l.selection && r.json) {
-        add(draft, r.json.catalogue_sequence, { announce: !toQuote, opener });
+      else if (r.status === 200 && r.json && got.every((l) => priced(l) || unpriced(l))) {
+        const sequence = r.json.catalogue_sequence;
+        // DA6 : le produit ajouté seul, quand la famille a des accessoires : le panier qui s'ouvre les rappelle.
+        const product = got[0];
+        const recall: CartRecall | undefined = hasAccessories && asked.length === 1 && asked[0]!.draft.public_item_key === item.public_item_key ? {
+          added: { text: asked[0]!.text, amount: product?.line_total && product.selection ? price(product.line_total, product.selection.tax_basis_or_status) : null, image_sha256: item.image_sha256 },
+          suggestions: split.accessories.filter((a) => !lines.some((l) => l.public_item_key === a.public_item_key)).slice(0, 3).map((a) => {
+            const name = accessoryName(a);
+            return { name, image_sha256: a.image_sha256, price: firstTierPrice(a.rows), draft: { public_item_key: a.public_item_key, variant_axes: a.variant_axes, quantity: minimumQuantity(a.rows), family_name: name, family_slug: familySlug, axes: [{ label: ACCESSORY_OF, value: familyName }] } };
+          }),
+        } : undefined;
+        // Tous les accessoires déjà au panier : rien à rappeler, le tiroir ordinaire s'ouvre.
+        const withRecall = recall && recall.suggestions.length > 0 ? { recall } : {};
+        asked.forEach((w, n) => add(w.draft, sequence, n === asked.length - 1 ? { announce: !toQuote, opener, ...withRecall } : { announce: false }));
         if (toQuote) { router.push("/devis"); return; }
-        setFeedback({ kind: "ok", text: `Ajouté au panier — ${quantity} × ${axesText(item.axes)}, ${unit(l.selection.unit_amount, l.selection.tax_basis_or_status)}${pack ? " chacun" : " l'unité"}.` });
-      } else if (r.status === 200 && l && r.json && isUnpricedOnly(l.error_codes)) {
-        add(draft, r.json.catalogue_sequence, { announce: !toQuote, opener });
-        if (toQuote) { router.push("/devis"); return; }
-        setFeedback({ kind: "ok", text: `Ajouté au panier sans prix — ${quantity} × ${axesText(item.axes)}. Seule une demande de devis sera possible pour cette ligne.` });
+        if (asked.length > 1) {
+          setFeedback({ kind: "ok", text: `Ajouté au panier — ${asked.map((w) => w.text).join(", ")}.${got.some(unpriced) ? " Seule une demande de devis sera possible pour les lignes sans prix." : ""}` });
+        } else {
+          const l = got[0]!;
+          const q = asked[0]!.draft.quantity;
+          const shown = asked[0]!.draft.public_item_key === item.public_item_key ? axesText(axesOf(item)) : asked[0]!.text.replace(/^\d+ × /, "");
+          setFeedback(priced(l)
+            ? { kind: "ok", text: `Ajouté au panier — ${q} × ${shown}, ${unit(l.selection!.unit_amount, l.selection!.tax_basis_or_status)}${pack && asked[0]!.draft.public_item_key === item.public_item_key ? " chacun" : " l'unité"}.` }
+            : { kind: "ok", text: `Ajouté au panier sans prix — ${q} × ${shown}. Seule une demande de devis sera possible pour cette ligne.` });
+        }
       } else {
-        const codes = l?.error_codes?.length ? l.error_codes : r.json?.error_codes?.length ? r.json.error_codes : [r.json?.site_status ?? "TRANSPORT_ERROR"];
+        const refused = got.find((l) => l && !priced(l) && !unpriced(l));
+        const codes = refused?.error_codes?.length ? refused.error_codes : r.json?.error_codes?.length ? r.json.error_codes : [r.json?.site_status ?? "TRANSPORT_ERROR"];
         setFeedback({ kind: "error", text: `Rien n'a été ajouté. ${codesMessage(codes)}`, codes });
       }
     } finally {
@@ -196,6 +326,44 @@ export function FamilyBuyBox({
   }
 
   const unit = price;
+  const count = wanted.length;
+  // Famille avec accessoires (DA5) : le bouton dit le nombre de lignes ; sur téléphone, il est dans une barre du bas avec le total.
+  const addLabel = busy ? "Vérification…" : hasAccessories
+    ? <><span className="lg:hidden">Ajouter au panier ({count})</span><span className="hidden lg:inline">Ajouter au panier · {count} article{count > 1 ? "s" : ""}</span></>
+    : "Ajouter au panier";
+  const addButton = (
+    <button
+      type="button"
+      onClick={() => onAdd()}
+      disabled={busy || !addable}
+      className={hasAccessories
+        ? "product-add-to-cart min-h-[48px] flex-1 rounded-[3px] bg-[color:var(--color-brand,#a71c19)] px-5 py-3 font-semibold text-white hover:bg-[color:var(--color-brand-dark,#8f1815)] disabled:cursor-not-allowed disabled:opacity-50 lg:flex-none"
+        : "product-add-to-cart fixed inset-x-4 bottom-[72px] z-30 min-h-[48px] rounded-[3px] bg-[color:var(--color-brand,#a71c19)] md:bottom-4 lg:static lg:z-auto lg:flex-1 px-5 py-3 font-semibold text-white hover:bg-[color:var(--color-brand-dark,#8f1815)] disabled:cursor-not-allowed disabled:opacity-50"}
+    >
+      {addLabel}
+    </button>
+  );
+  const addButtons = (
+    <>
+            {!quoteOnly && (hasAccessories ? (
+            <div className="fixed inset-x-4 bottom-[72px] z-30 flex items-center gap-3 rounded-[3px] border border-line bg-white p-2 shadow-lg md:bottom-4 lg:static lg:z-auto lg:contents" data-testid="add-bar">
+              <p className="tabular text-sm lg:hidden"><span className="text-ink-2">Total</span> <strong>{totalText}</strong></p>
+              {addButton}
+            </div>
+            ) : addButton)}
+            <button
+              type="button"
+              onClick={() => onAdd(true)}
+              disabled={busy || !addable}
+              className={quoteOnly
+                ? "min-h-[48px] w-full rounded-[3px] bg-[color:var(--color-brand,#a71c19)] px-5 py-3 font-semibold text-white hover:bg-[color:var(--color-brand-dark,#8f1815)] disabled:cursor-not-allowed disabled:opacity-50 lg:flex-1"
+                : `min-h-[48px] w-full rounded-[3px] border border-[color:var(--color-brand,#a71c19)] bg-white px-5 py-3 font-semibold text-[color:var(--color-brand,#a71c19)] hover:bg-[color:var(--color-brand-subtle,#f6e9e8)] disabled:cursor-not-allowed disabled:opacity-50${hasAccessories ? " lg:w-auto" : ""}`}
+              data-testid="quote-from-family"
+            >
+              Demander un devis
+            </button>
+    </>
+  );
 
   return (
     <section aria-labelledby="buy-h" className={`grid min-w-0 grid-cols-1 items-start gap-6 lg:gap-10 [overflow-wrap:anywhere] ${className}`}>
@@ -206,7 +374,7 @@ export function FamilyBuyBox({
           <h1 id="buy-h" className="scroll-mt-40 text-2xl font-semibold leading-tight text-ink sm:text-3xl">{familyName}</h1>
           <div className="text-sm text-ink-2" data-testid="selected-variant">
             <p>Référence <span className="font-medium text-ink" data-testid="item-ref" data-key={item.public_item_key}>{shortRef(item.public_item_key)}</span></p>
-            {item.axes.length > 0 && <p className="mt-1">{axesText(item.axes)}</p>}
+            {axesOf(item).length > 0 && <p className="mt-1">{axesText(axesOf(item))}</p>}
           </div>
           {quoteOnly && <p className="text-2xl font-semibold text-[color:var(--color-brand,#a71c19)]" data-testid="product-price-quote">Prix sur devis</p>}
           {priced?.selection && (
@@ -217,13 +385,13 @@ export function FamilyBuyBox({
           )}
         </div>
         <div className="order-3 min-w-0 space-y-6" data-testid="product-controls">
-          <VariantSelector options={schema} items={items} selectedKey={selectedKey} onSelect={selectVariant} />
+          <VariantSelector options={split.schema} items={split.items} selectedKey={selectedKey} onSelect={selectVariant} />
 
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label htmlFor={qtyId} className="mb-1 block text-sm font-medium">Quantité</label>
               <div className="flex">
-                <button type="button" aria-label="Diminuer la quantité" onClick={() => setQtyRaw(String(Math.max(1, (quantity ?? 2) - 1)))} className="h-[44px] w-[44px] rounded-l-[9px] border border-line-strong bg-white text-lg">−</button>
+                <button type="button" aria-label="Diminuer la quantité" onClick={() => setQtyRaw(String(Math.max(quantity === 0 ? 0 : 1, (quantity ?? 2) - 1)))} className="h-[44px] w-[44px] rounded-l-[9px] border border-line-strong bg-white text-lg">−</button>
                 <input
                   id={qtyId}
                   type="text"
@@ -239,38 +407,18 @@ export function FamilyBuyBox({
               </div>
               {minimum > 1 && <p id={`${qtyId}-minimum`} className="mt-1 text-sm text-ink-2">Quantité minimale : {minimum}</p>}
             </div>
-            {!quoteOnly && (
-            <button
-              type="button"
-              onClick={() => onAdd()}
-              disabled={busy || quantity === null}
-              className="product-add-to-cart fixed inset-x-4 bottom-[72px] z-30 min-h-[48px] rounded-[3px] bg-[color:var(--color-brand,#a71c19)] md:bottom-4 lg:static lg:z-auto lg:flex-1 px-5 py-3 font-semibold text-white hover:bg-[color:var(--color-brand-dark,#8f1815)] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {busy ? "Vérification…" : "Ajouter au panier"}
-            </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onAdd(true)}
-              disabled={busy || quantity === null}
-              className={quoteOnly
-                ? "min-h-[48px] w-full rounded-[3px] bg-[color:var(--color-brand,#a71c19)] px-5 py-3 font-semibold text-white hover:bg-[color:var(--color-brand-dark,#8f1815)] disabled:cursor-not-allowed disabled:opacity-50 lg:flex-1"
-                : "min-h-[48px] w-full rounded-[3px] border border-[color:var(--color-brand,#a71c19)] bg-white px-5 py-3 font-semibold text-[color:var(--color-brand,#a71c19)] hover:bg-[color:var(--color-brand-subtle,#f6e9e8)] disabled:cursor-not-allowed disabled:opacity-50"}
-              data-testid="quote-from-family"
-            >
-              Demander un devis
-            </button>
+            {!hasAccessories && addButtons}
           </div>
           <p
             id={`${qtyId}-help`}
             className="-mt-2 text-sm"
             aria-live="polite"
-            aria-busy={!belowMinimum && quantity !== null && (current === null || current.state === "loading")}
+            aria-busy={!belowMinimum && quantity !== null && quantity > 0 && (current === null || current.state === "loading")}
             data-testid="qty-price"
-            data-quote-state={quantity === null ? "invalid" : current === null ? "loading" : current.state}
+            data-quote-state={productOff ? "off" : quantity === null ? "invalid" : current === null ? "loading" : current.state}
             data-quote-quantity={current && current.state !== "loading" ? current.quantity : undefined}
           >
-            {belowMinimum ? (
+            {productOff ? null : belowMinimum ? (
               <span className="text-signal">Quantité minimale : {minimum}</span>
             ) : quantity === null ? (
               <span className="text-signal">Saisissez une quantité entière entre 1 et 1 000 000.</span>
@@ -289,6 +437,46 @@ export function FamilyBuyBox({
               <span className="text-ink-2" data-codes={current.line.error_codes.join(" ")}>Pour {quantity} : {codesMessage(current.line.error_codes)}</span>
             )}
           </p>
+
+          {hasAccessories && (
+            <>
+              <AccessoryPicker
+                accessories={split.accessories.map((a) => ({ key: a.public_item_key, name: accessoryName(a), image_sha256: a.image_sha256, rows: a.rows }))}
+                picked={picked}
+                onPick={(key, on) => setPicked((p) => {
+                  const { [key]: _gone, ...rest } = p;
+                  return on ? { ...p, [key]: String(minimumOf(key)) } : rest;
+                })}
+                onQuantity={(key, raw) => setPicked((p) => (p[key] === undefined ? p : { ...p, [key]: raw }))}
+                lineOf={(key) => {
+                  const n = wanted.findIndex((w) => w.draft.public_item_key === key);
+                  return n === -1 ? null : comboLine(n);
+                }}
+                minimumOf={minimumOf}
+              />
+              <div className="space-y-1 text-sm" data-testid="order-summary" aria-live="polite">
+                {wanted.map((w, n) => {
+                  return (
+                    <p key={w.draft.public_item_key} className="flex justify-between gap-3" data-testid="summary-line">
+                      <span className="min-w-0">{w.text}</span>
+                      <span className="tabular shrink-0">{lineAmount(n)}</span>
+                    </p>
+                  );
+                })}
+                <p className="flex justify-between gap-3 border-t border-line pt-1 font-semibold" data-testid="summary-total">
+                  <span>Total</span>
+                  <span className="tabular">{totalText}</span>
+                </p>
+                {comboFailed && <p role="status" className="text-xs text-caution" data-testid="summary-unavailable">Les prix ne peuvent pas être vérifiés pour le moment.</p>}
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {addButtons}
+                <button type="button" onClick={() => setQtyRaw(productOff ? String(minimum) : "0")} className="inline-flex min-h-[44px] items-center text-sm font-medium underline lg:ml-auto" data-testid="accessories-only">
+                  {productOff ? "Commander aussi ce produit" : "Commander seulement les accessoires"}
+                </button>
+              </div>
+            </>
+          )}
 
           <div role="status" aria-live="polite" className="text-sm">
             {feedback && (
