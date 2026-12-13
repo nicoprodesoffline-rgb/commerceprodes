@@ -189,3 +189,26 @@ test("UX-C13 : la barre compte les configurations (jamais « 3 produits » pour 
   assert.match(text(nodes(tree, (n) => n.props?.role === "status")[0]), /maximum atteint/);
   assert.equal(bar([]), null);
 });
+
+test("Z (SOURCES) : sans axe de conditionnement, c'est l'unité — comparable à « à l'unité » ; un lot reste non comparable", () => {
+  const v = view({ slots: THREE, configs: ORACLE });
+  const line = (unit) => accepted("PI-X", 1, unit, unit);
+  const unit = v.bestSlots([{ id: "a", pack: null, line: line("10.00") }, { id: "b", pack: "à l'unité", line: line("12.00") }]);
+  assert.deepEqual([...unit.best], ["a"]);
+  assert.equal(unit.mixed, false);
+  const lot = v.bestSlots([{ id: "a", pack: null, line: line("10.00") }, { id: "b", pack: "Lot de 10", line: line("80.00") }]);
+  assert.deepEqual([...lot.best], []);
+  assert.equal(lot.mixed, true);
+});
+
+test("AA (SOURCES, 02 UX-C09) : un prix en échec propose « Réessayer » dans SA colonne ; le clic relance cette colonne seulement", () => {
+  const v = view({ slots: THREE, configs: ORACLE });
+  v.setQuotes({ "banc-rivage~1": { state: "failed", key: "PI-900102", quantity: 10 }, "banc-rivage": quote("PI-900101", 5, accepted("PI-900101", 5, "198.00", "990.00")) });
+  assert.equal(byTestId(v.col("banc-rivage"), "compare-retry").length, 0, "pas de relance quand le prix est là");
+  const retry = byTestId(v.col("banc-rivage~1"), "compare-retry")[0];
+  assert.equal(text(retry), "Réessayer");
+  retry.props.onClick();
+  v.render();
+  assert.equal(text(byTestId(v.col("banc-rivage~1"), "compare-price")[0]), "Vérification…", "la colonne repart en vérification");
+  assert.equal(text(byTestId(v.col("banc-rivage"), "compare-price")[0]).replace(/\s/g, " "), "198,00 € HT", "l'autre colonne garde son prix");
+});

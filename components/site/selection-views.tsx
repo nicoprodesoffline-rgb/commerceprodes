@@ -132,7 +132,9 @@ const cents = (amount: string): bigint | null => {
  * le plus bas prix unitaire rendu par le serveur (ex æquo tous marqués). Conditionnements différents : aucune marque, la page le dit (`mixed`).
  */
 export function bestSlots(entries: readonly { id: string; pack: string | null; line: PreviewLineJson | null }[]): { best: Set<string>; mixed: boolean } {
-  const priced = entries.flatMap((e) => (e.line?.accepted && e.line.selection ? [{ id: e.id, group: `${e.pack ?? ""}|${e.line.selection.tax_basis_or_status}|${e.line.selection.currency}`, cents: cents(e.line.selection.unit_amount) }] : []));
+  // L'unité (contrôle SOURCES Z) : pas d'axe de conditionnement, ou une valeur sans nombre (« à l'unité », « Unitaire » : la règle de rangement de l'axe, conditionnement.ts).
+  const packGroup = (pack: string | null) => (pack === null || !/\d/.test(pack) ? "" : pack);
+  const priced = entries.flatMap((e) => (e.line?.accepted && e.line.selection ? [{ id: e.id, group: `${packGroup(e.pack)}|${e.line.selection.tax_basis_or_status}|${e.line.selection.currency}`, cents: cents(e.line.selection.unit_amount) }] : []));
   if (priced.length < 2 || priced.some((p) => p.cents === null)) return { best: new Set(), mixed: false };
   if (new Set(priced.map((p) => p.group)).size > 1) return { best: new Set(), mixed: true };
   const lowest = priced.reduce((a, b) => (b.cents! < a ? b.cents! : a), priced[0]!.cents!);
@@ -150,11 +152,11 @@ function slotPrice(quote: SlotQuote | null): string {
 
 type ColumnProps = {
   slot: CompareSlot; family: FamilyItemsJson; config: CompareConfig; quote: SlotQuote | null; best: boolean; showDelay: boolean; canCopy: boolean;
-  onConfig: (config: CompareConfig) => void; onCopy: () => void; onRemove: () => void;
+  onConfig: (config: CompareConfig) => void; onCopy: () => void; onRemove: () => void; onRetry: () => void;
 };
 
 /** Une configuration comparée (V5 cxCompare) : photo, nom, référence exacte, modèle, quantité, prix du serveur, paliers, total, délai, actions. Lignes alignées par sous-grille. */
-export function CompareColumn({ slot, family, config, quote, best, showDelay, canCopy, onConfig, onCopy, onRemove }: ColumnProps) {
+export function CompareColumn({ slot, family, config, quote, best, showDelay, canCopy, onConfig, onCopy, onRemove, onRetry }: ColumnProps) {
   const split = splitAccessories(family.schema, family.items);
   const typeLabel = split.schema.some((a) => a.axis === TYPE_AXIS) ? undefined : family.schema.find((a) => a.axis === TYPE_AXIS)?.label;
   const axesOf = (i: (typeof split.items)[number]) => (typeLabel === undefined ? i.axes : i.axes.filter((a) => a.label !== typeLabel));
@@ -223,6 +225,9 @@ export function CompareColumn({ slot, family, config, quote, best, showDelay, ca
       <div className={`${cell} space-y-1`} aria-live="polite">
         <span className="block text-xs text-ink-2">{isPack ? "Prix du conditionnement" : "Prix unitaire"}</span>
         <strong className="tabular block text-2xl font-semibold" data-testid="compare-price" data-codes={line && !line.accepted ? line.error_codes.join(" ") : undefined}>{quantity === null ? "—" : slotPrice(current)}</strong>
+        {current?.state === "failed" && (
+          <button type="button" onClick={onRetry} className="inline-flex min-h-[44px] items-center text-sm font-medium underline" data-testid="compare-retry">Réessayer</button>
+        )}
         {isPack && <span className="block text-xs text-ink-2">{pack}</span>}
         {best && <span className="inline-block rounded-full bg-signal px-2 py-0.5 text-[11px] font-semibold text-white" data-testid="compare-best">Meilleur prix</span>}
       </div>
@@ -287,6 +292,12 @@ export function CompareView() {
   };
   const shown = slots.flatMap((slot) => { const family = familyOf(slot.slug); const config = configOf(slot); return family && config ? [{ slot, family, config }] : []; });
   const [quotes, setQuotes] = useState<Record<string, SlotQuote>>({});
+  // « Réessayer » d'une colonne (contrôle SOURCES AA) : sa réponse en échec est oubliée, l'effet la redemande.
+  const [retries, setRetries] = useState(0);
+  const retry = (id: string) => {
+    setQuotes((all) => { const { [id]: _failed, ...rest } = all; return rest; });
+    setRetries((n) => n + 1);
+  };
   const quotesRef = useRef(quotes);
   quotesRef.current = quotes;
   // Une demande par colonne valide (jamais une ligne commune : deux colonnes du même article seraient un doublon pour le serveur).
@@ -314,8 +325,8 @@ export function CompareView() {
       }
     }, 300);
     return () => { clearTimeout(timer); ctrl.abort(); };
-    // `requestKey` dit toutes les demandes (colonne, référence, quantité) : `requests` est recalculé à chaque rendu.
-  }, [requestKey]);
+    // `requestKey` dit toutes les demandes (colonne, référence, quantité) : `requests` est recalculé à chaque rendu ; `retries` relance une colonne en échec.
+  }, [requestKey, retries]);
   const lineOf = (id: string, config: CompareConfig, family: FamilyItemsJson): PreviewLineJson | null => {
     const q = quotes[id];
     const item = family.items.find((i) => i.public_item_key === config.key);
@@ -350,6 +361,7 @@ export function CompareView() {
                     onConfig={(next) => setCompareConfig(slot.id, next)}
                     onCopy={() => copyCompareSlot(slot.slug, config)}
                     onRemove={() => removeCompareSlot(slot.id)}
+                    onRetry={() => retry(slot.id)}
                   />
                 ))}
               </div>
