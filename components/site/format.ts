@@ -51,6 +51,14 @@ export function price(amount: string, basis: string | null | undefined): string 
   return `${money(amount)} ${basisLabel(basis)}`.trimEnd();
 }
 
+/** Une ligne d'aperçu non chiffrée, en deux mots : « Sur devis » (fenêtre `rq-`), « Prix non disponible » (aucun prix publié, maintenant ou jamais) ; sinon `null` : le motif du serveur est à dire. */
+export function unpricedLabel(codes: readonly string[]): string | null {
+  if (codes.length === 0) return "Prix non disponible";
+  if (codes.length === 1 && codes[0] === "QUOTE_ONLY") return "Sur devis";
+  if (codes.length === 1 && codes[0] === "PRICE_WINDOW_UNAVAILABLE") return "Prix non disponible";
+  return null;
+}
+
 export function quantityRange(min: number, max: number | null): string {
   if (max === null) return `${min} et plus`;
   if (min === max) return `${min}`;

@@ -14,7 +14,7 @@ import type { PriceGridRow } from "@/components/product/price-grid";
 import { minimumQuantity, quantityMessage, readQuantity } from "@/components/product/minimum-quantity";
 import { codesMessage } from "@/components/site/codes";
 import { MediaImage } from "@/components/site/media-image";
-import { price } from "@/components/site/format";
+import { price, unpricedLabel } from "@/components/site/format";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import type { PreviewLineJson } from "@/lib/site-business/client-types";
 
@@ -32,12 +32,9 @@ export function firstTierPrice(rows: readonly PriceGridRow[]): string | null {
   return at?.selected && at.unit_amount ? price(at.unit_amount, at.tax_basis_or_status) : null;
 }
 
-/** Une ligne non chiffrée : « Sur devis » (fenêtre `rq-`), « Prix non disponible » (aucun prix publié, maintenant ou jamais), sinon le motif du serveur. */
+/** Une ligne non chiffrée : « Sur devis », « Prix non disponible » (`unpricedLabel`), sinon le motif du serveur. */
 function unpricedText(codes: readonly string[]): string {
-  if (codes.length === 0) return "Prix non disponible";
-  if (codes.length === 1 && codes[0] === "QUOTE_ONLY") return "Sur devis";
-  if (codes.length === 1 && codes[0] === "PRICE_WINDOW_UNAVAILABLE") return "Prix non disponible";
-  return codesMessage(codes);
+  return unpricedLabel(codes) ?? codesMessage(codes);
 }
 
 /** Le prix unitaire et le total de ligne d'un accessoire, et les codes qui les expliquent. `quote` : l'aperçu de la ligne cochée à une quantité valide. */

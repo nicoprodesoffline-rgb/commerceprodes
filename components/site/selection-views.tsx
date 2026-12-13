@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { CART_ADDED_EVENT, useCart } from "@/components/cart/cart-provider";
+import { CART_ADDED_EVENT, MAX_QUANTITY, useCart } from "@/components/cart/cart-provider";
+import { minimumQuantity, quantityMessage, readQuantity } from "@/components/product/minimum-quantity";
 import { previewCart } from "@/components/site/api";
 import { codeMessage, codesMessage, reportCodes } from "@/components/site/codes";
 import { addWishlistToCart, type WishlistCartResult } from "@/components/site/wishlist-cart";
@@ -10,12 +11,15 @@ import { CarouselRow } from "@/components/site/carousel-row";
 import { MediaImage } from "@/components/site/media-image";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import { CompareButton, WishlistButton } from "@/components/site/list-buttons";
-import { count } from "@/components/site/format";
-import { KEYS, clearList, removeFromList, rememberRecent, useLocalList } from "@/components/site/local-list";
-import { useFamilies } from "@/components/site/use-families";
+import { axesText, basisLabel, count, money, price, quantityRange, unpricedLabel } from "@/components/site/format";
+import { KEYS, LIMITS, clearList, copyCompareSlot, removeCompareSlot, rememberRecent, removeFromList, setCompareConfig, useCompareConfigs, useCompareSlots, useLocalList, type CompareConfig, type CompareSlot } from "@/components/site/local-list";
+import { useFamilies, useFamilyItems, type FamilyItemsJson } from "@/components/site/use-families";
+import { packValue } from "@/lib/site-catalog/conditionnement";
+import { TYPE_AXIS, splitAccessories } from "@/lib/site-catalog/variant-choice";
+import type { PreviewLineJson } from "@/lib/site-business/client-types";
 import type { LookedUp } from "@/lib/site-catalog/family-lookup";
 
-function Status({ state, empty }: { state: ReturnType<typeof useFamilies>; empty: React.ReactNode }) {
+function Status({ state, empty }: { state: { status: "loading" } | { status: "unavailable" } | { status: "error" } | { status: "ready"; families: readonly unknown[] }; empty: React.ReactNode }) {
   if (state.status === "loading") return <p role="status" className="text-ink-2">Chargement…</p>;
   if (state.status === "unavailable") return <p role="alert" className="rounded-[14px] border border-caution bg-white p-4">Le catalogue est momentanément indisponible. Votre sélection est conservée sur cet appareil.</p>;
   if (state.status === "error") return <p role="alert" className="rounded-[14px] border border-caution bg-white p-4">Impossible de charger les produits pour le moment. Votre sélection est conservée sur cet appareil ; réessayez dans un instant.</p>;
@@ -115,73 +119,248 @@ export function WishlistView() {
   );
 }
 
-/** Comparateur au grain Famille : colonnes = familles (4 au plus), lignes = ce que C0 publie d'une famille. « Meilleur prix » posé par le serveur. */
+type SlotQuote = { key: string; quantity: number } & ({ state: "loading" } | { state: "failed" } | { state: "line"; line: PreviewLineJson });
+
+/** Centimes exacts d'un montant C0 (« 198.00 ») : pour ranger des prix rendus par le serveur, jamais pour en calculer un. */
+const cents = (amount: string): bigint | null => {
+  const m = /^(\d+)\.(\d{2})$/.exec(amount);
+  return m ? BigInt(m[1]!) * 100n + BigInt(m[2]!) : null;
+};
+
+/**
+ * « Meilleur prix » (décision EC du 13/12) : seulement entre configurations chiffrées au MÊME conditionnement, même base fiscale et même devise, au moins deux ;
+ * le plus bas prix unitaire rendu par le serveur (ex æquo tous marqués). Conditionnements différents : aucune marque, la page le dit (`mixed`).
+ */
+export function bestSlots(entries: readonly { id: string; pack: string | null; line: PreviewLineJson | null }[]): { best: Set<string>; mixed: boolean } {
+  const priced = entries.flatMap((e) => (e.line?.accepted && e.line.selection ? [{ id: e.id, group: `${e.pack ?? ""}|${e.line.selection.tax_basis_or_status}|${e.line.selection.currency}`, cents: cents(e.line.selection.unit_amount) }] : []));
+  if (priced.length < 2 || priced.some((p) => p.cents === null)) return { best: new Set(), mixed: false };
+  if (new Set(priced.map((p) => p.group)).size > 1) return { best: new Set(), mixed: true };
+  const lowest = priced.reduce((a, b) => (b.cents! < a ? b.cents! : a), priced[0]!.cents!);
+  return { best: new Set(priced.filter((p) => p.cents === lowest).map((p) => p.id)), mixed: false };
+}
+
+/** Prix d'une colonne : celui du serveur pour SA référence à SA quantité ; sinon l'état (vérification, panne, sur devis, motif). */
+function slotPrice(quote: SlotQuote | null): string {
+  if (quote === null || quote.state === "loading") return "Vérification…";
+  if (quote.state === "failed") return "Non vérifiable";
+  const { line } = quote;
+  if (line.accepted && line.selection) return price(line.selection.unit_amount, line.selection.tax_basis_or_status);
+  return unpricedLabel(line.error_codes) ?? codesMessage(line.error_codes);
+}
+
+type ColumnProps = {
+  slot: CompareSlot; family: FamilyItemsJson; config: CompareConfig; quote: SlotQuote | null; best: boolean; showDelay: boolean; canCopy: boolean;
+  onConfig: (config: CompareConfig) => void; onCopy: () => void; onRemove: () => void;
+};
+
+/** Une configuration comparée (V5 cxCompare) : photo, nom, référence exacte, modèle, quantité, prix du serveur, paliers, total, délai, actions. Lignes alignées par sous-grille. */
+export function CompareColumn({ slot, family, config, quote, best, showDelay, canCopy, onConfig, onCopy, onRemove }: ColumnProps) {
+  const split = splitAccessories(family.schema, family.items);
+  const typeLabel = split.schema.some((a) => a.axis === TYPE_AXIS) ? undefined : family.schema.find((a) => a.axis === TYPE_AXIS)?.label;
+  const axesOf = (i: (typeof split.items)[number]) => (typeLabel === undefined ? i.axes : i.axes.filter((a) => a.label !== typeLabel));
+  const item = split.items.find((i) => i.public_item_key === config.key) ?? split.items[0];
+  if (!item) return null;
+  const minimum = minimumQuantity(item.rows);
+  const verdict = readQuantity(config.qty, minimum, MAX_QUANTITY);
+  const quantity = verdict.ok ? verdict.quantity : null;
+  const current = quote && quantity !== null && quote.key === item.public_item_key && quote.quantity === quantity ? quote : null;
+  const line = current?.state === "line" ? current.line : null;
+  const pack = packValue(item.variant_axes);
+  const isPack = pack !== null && pack !== "à l'unité";
+  const tiers = item.rows.filter((r) => r.selected && r.unit_amount);
+  const id = slot.id.replace(/[^a-z0-9-]/g, "-");
+  const setQty = (raw: string) => onConfig({ key: item.public_item_key, qty: raw });
+  const cell = "min-w-0 border-x border-line bg-white px-4";
+  return (
+    <div className={`grid grid-rows-subgrid ${showDelay ? "row-span-9" : "row-span-8"} [overflow-wrap:anywhere]`} data-testid="compare-col" data-slot={slot.id}>
+      <div className={`${cell} border-t pt-4`}><MediaImage sha256={item.own_image_sha256 ?? family.image_sha256} alt="" width={320} className="aspect-[1.35] w-full bg-surface object-contain" /></div>
+      <div className={cell}>
+        <h2 className="text-base font-semibold"><Link href={`/famille/${family.slug}?article=${item.public_item_key}`} className="hover:underline">{family.name}</Link></h2>
+        <p className="text-xs text-ink-2">Réf. <span data-testid="compare-ref">{shortRef(item.public_item_key)}</span></p>
+      </div>
+      <div className={`${cell} space-y-1`}>
+        <label htmlFor={`compare-ref-${id}`} className="block text-xs font-medium text-ink-2">Modèle / variante</label>
+        {split.items.length > 1 ? (
+          <select
+            id={`compare-ref-${id}`}
+            value={item.public_item_key}
+            onChange={(e) => {
+              const next = split.items.find((i) => i.public_item_key === e.target.value);
+              if (!next) return;
+              // Quantité gardée si elle vaut pour le nouveau modèle, sinon son minimum (02 UX-C13).
+              const keep = readQuantity(config.qty, minimumQuantity(next.rows), MAX_QUANTITY).ok;
+              onConfig({ key: next.public_item_key, qty: keep ? config.qty : String(minimumQuantity(next.rows)) });
+            }}
+            className="min-h-[44px] w-full rounded-[3px] border border-line-strong bg-white px-2 text-xs"
+            data-testid="compare-model"
+          >
+            {split.items.map((i) => <option key={i.public_item_key} value={i.public_item_key}>{[axesText(axesOf(i)), shortRef(i.public_item_key)].filter(Boolean).join(" · ")}</option>)}
+          </select>
+        ) : (
+          <p id={`compare-ref-${id}`} className="text-sm">{axesText(axesOf(item)) || "Modèle unique"}</p>
+        )}
+      </div>
+      <div className={`${cell} space-y-1`}>
+        <label htmlFor={`compare-q-${id}`} className="block text-xs font-medium text-ink-2">Quantité</label>
+        <div className="flex">
+          <button type="button" aria-label={`Diminuer la quantité de ${family.name}`} onClick={() => setQty(String(quantity === null ? minimum : Math.max(minimum, quantity - 1)))} className="h-[44px] w-[44px] rounded-l-[3px] border border-line-strong bg-white">−</button>
+          <input
+            id={`compare-q-${id}`}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            value={config.qty}
+            aria-invalid={!verdict.ok}
+            aria-describedby={!verdict.ok ? `compare-q-${id}-err` : undefined}
+            onChange={(e) => setQty(e.target.value)}
+            className="tabular h-[44px] w-20 border-y border-line-strong bg-white px-2 text-center"
+            data-testid="compare-qty"
+          />
+          <button type="button" aria-label={`Augmenter la quantité de ${family.name}`} onClick={() => setQty(String(quantity === null ? minimum : Math.min(MAX_QUANTITY, quantity + 1)))} className="h-[44px] w-[44px] rounded-r-[3px] border border-line-strong bg-white">+</button>
+        </div>
+        {!verdict.ok && <p id={`compare-q-${id}-err`} className="text-xs text-signal">{quantityMessage(verdict.reason, minimum)}</p>}
+      </div>
+      <div className={`${cell} space-y-1`} aria-live="polite">
+        <span className="block text-xs text-ink-2">{isPack ? "Prix du conditionnement" : "Prix unitaire"}</span>
+        <strong className="tabular block text-2xl font-semibold" data-testid="compare-price" data-codes={line && !line.accepted ? line.error_codes.join(" ") : undefined}>{quantity === null ? "—" : slotPrice(current)}</strong>
+        {isPack && <span className="block text-xs text-ink-2">{pack}</span>}
+        {best && <span className="inline-block rounded-full bg-signal px-2 py-0.5 text-[11px] font-semibold text-white" data-testid="compare-best">Meilleur prix</span>}
+      </div>
+      <div className={cell} data-testid="compare-tiers">
+        {tiers.length < 2 ? (
+          <span className="text-xs text-ink-2">{tiers.length === 1 ? "Tarif unique" : "Aucun prix publié"}</span>
+        ) : (
+          <ul className="tabular text-xs">
+            {tiers.map((r) => {
+              const on = !!line?.selection && line.selection.rate_id === r.rate_id;
+              return (
+                <li key={r.tier_quantity} className={`flex justify-between gap-2 border-b border-line py-1 ${on ? "border-l-2 border-l-ink bg-[#eaeae8] pl-1 font-semibold" : ""}`} aria-current={on ? "true" : undefined}>
+                  <span>{quantityRange(r.quantity_min, r.quantity_max)}</span>
+                  <span>{money(r.unit_amount!)} {basisLabel(r.tax_basis_or_status)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      <div className={`${cell} flex justify-between gap-2 text-sm`}>
+        <span className="text-ink-2">Total ligne</span>
+        <b className="tabular" data-testid="compare-total">{line?.accepted && line.selection && line.line_total ? price(line.line_total, line.selection.tax_basis_or_status) : "—"}</b>
+      </div>
+      {showDelay && (
+        <dl className={`${cell} flex justify-between gap-2 text-xs`}>
+          <dt className="text-ink-2">Délai</dt>
+          <dd className="text-right" data-testid="compare-delay">{family.delivery_delay ?? "—"}</dd>
+        </dl>
+      )}
+      <div className={`${cell} space-y-1 border-b pb-4`}>
+        <Link href={`/famille/${family.slug}?article=${item.public_item_key}`} className="inline-flex min-h-[44px] items-center text-sm font-medium underline">Voir la fiche →</Link>
+        {canCopy && split.items.length > 1 && (
+          <div><button type="button" onClick={onCopy} className="inline-flex min-h-[44px] items-center text-sm font-medium underline" data-testid="compare-copy">Comparer une autre variante</button></div>
+        )}
+        <div><button type="button" onClick={onRemove} className="inline-flex min-h-[44px] items-center rounded-[3px] border border-line-strong bg-white px-2.5 text-xs font-medium hover:bg-surface" data-testid="compare-remove">Retirer<span className="sr-only"> {family.name}, réf. {shortRef(item.public_item_key)}, du comparateur</span></button></div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Comparateur par configuration (V5, 02 UX-C13) : une colonne par emplacement (famille ou copie, 4 au plus), chacune avec SON modèle et SA quantité ; les articles
+ * viennent de la lecture E7, chaque prix de l'aperçu serveur pour SA référence à SA quantité (réponse périmée ignorée). Changer une colonne laisse les autres intactes.
+ */
 export function CompareView() {
   const list = useLocalList(KEYS.compare);
-  const state = useFamilies(list);
-  const enough = list.length >= 2;
+  const slots = useCompareSlots();
+  const configs = useCompareConfigs();
+  const state = useFamilyItems(list);
+  const families = state.status === "ready" ? state.families : [];
+  const familyOf = (slug: string) => families.find((f) => f.slug === slug);
+  // Configuration d'un emplacement : la sienne, sinon l'ouverture déterministe de la famille à son minimum.
+  const configOf = (slot: CompareSlot): CompareConfig | null => {
+    const own = configs[slot.id];
+    if (own) return own;
+    const f = familyOf(slot.slug);
+    if (!f) return null;
+    const main = splitAccessories(f.schema, f.items).items;
+    const item = main.find((i) => i.public_item_key === f.opening_key) ?? main[0];
+    return item ? { key: item.public_item_key, qty: String(minimumQuantity(item.rows)) } : null;
+  };
+  const shown = slots.flatMap((slot) => { const family = familyOf(slot.slug); const config = configOf(slot); return family && config ? [{ slot, family, config }] : []; });
+  const [quotes, setQuotes] = useState<Record<string, SlotQuote>>({});
+  const quotesRef = useRef(quotes);
+  quotesRef.current = quotes;
+  // Une demande par colonne valide (jamais une ligne commune : deux colonnes du même article seraient un doublon pour le serveur).
+  const requests = shown.flatMap(({ slot, family, config }) => {
+    const item = family.items.find((i) => i.public_item_key === config.key);
+    const verdict = item ? readQuantity(config.qty, minimumQuantity(item.rows), MAX_QUANTITY) : null;
+    return item && verdict?.ok ? [{ id: slot.id, key: item.public_item_key, variant_axes: item.variant_axes, quantity: verdict.quantity }] : [];
+  });
+  const requestKey = JSON.stringify(requests.map((r) => [r.id, r.key, r.quantity]));
+  useEffect(() => {
+    const todo = requests.filter((r) => { const q = quotesRef.current[r.id]; return !q || q.key !== r.key || q.quantity !== r.quantity || q.state === "loading"; });
+    if (todo.length === 0) return;
+    const ctrl = new AbortController();
+    setQuotes((all) => ({ ...all, ...Object.fromEntries(todo.map((r) => [r.id, { state: "loading", key: r.key, quantity: r.quantity } as SlotQuote])) }));
+    const timer = setTimeout(() => {
+      for (const r of todo) {
+        previewCart([{ public_item_key: r.key, variant_axes: r.variant_axes, quantity: r.quantity }], ctrl.signal)
+          .then((res) => {
+            if (ctrl.signal.aborted) return;
+            const line = res.status === 200 ? res.json?.lines?.[0] : undefined;
+            const answer: SlotQuote = line && line.public_item_key === r.key && line.quantity === r.quantity ? { state: "line", line, key: r.key, quantity: r.quantity } : { state: "failed", key: r.key, quantity: r.quantity };
+            setQuotes((all) => ({ ...all, [r.id]: answer }));
+          })
+          .catch(() => { /* annulé : une nouvelle demande suit */ });
+      }
+    }, 300);
+    return () => { clearTimeout(timer); ctrl.abort(); };
+    // `requestKey` dit toutes les demandes (colonne, référence, quantité) : `requests` est recalculé à chaque rendu.
+  }, [requestKey]);
+  const lineOf = (id: string, config: CompareConfig, family: FamilyItemsJson): PreviewLineJson | null => {
+    const q = quotes[id];
+    const item = family.items.find((i) => i.public_item_key === config.key);
+    const verdict = item ? readQuantity(config.qty, minimumQuantity(item.rows), MAX_QUANTITY) : null;
+    return q?.state === "line" && verdict?.ok && q.key === config.key && q.quantity === verdict.quantity ? q.line : null;
+  };
+  const { best, mixed } = bestSlots(shown.map(({ slot, family, config }) => ({ id: slot.id, pack: packValue(family.items.find((i) => i.public_item_key === config.key)?.variant_axes), line: lineOf(slot.id, config, family) })));
+  const showDelay = shown.some(({ family }) => family.delivery_delay !== null);
+  const canCopy = slots.length < LIMITS[KEYS.compare];
   return (
     <div className="space-y-4" data-testid="compare-view">
-      <h1 className="text-2xl font-semibold">Comparer des produits</h1>
-      {!enough && state.status !== "unavailable" && state.status !== "error" ? (
-        emptyBox(<><p className="font-medium text-ink">Sélectionnez au moins 2 produits pour les comparer côte à côte.</p><Link href="/recherche" className="mt-3 inline-flex h-[44px] items-center rounded-[9px] bg-brand px-4 font-medium text-white hover:bg-brand-dark">← Retour au catalogue</Link></>)
+      <h1 className="text-2xl font-semibold">Comparer les produits</h1>
+      <p className="text-ink-2">Comparez les configurations et quantités réellement envisagées.</p>
+      {list.length === 0 ? (
+        emptyBox(<><p className="font-medium text-ink">Aucun produit à comparer. Utilisez « Comparer » sur une carte ou une fiche.</p><Link href="/recherche" className="mt-3 inline-flex h-[44px] items-center rounded-[3px] bg-brand px-4 font-medium text-white hover:bg-brand-dark">Voir le catalogue</Link></>)
       ) : (
         <>
           <Status state={state} empty={null} />
-          {state.status === "ready" && state.families.length > 0 && (
-            <div className="overflow-x-auto rounded-[14px] border border-line bg-white" data-testid="compare-table-scroll">
-              <table className="w-full min-w-[34rem] border-collapse text-sm">
-                <caption className="sr-only">Comparaison de {state.families.length} produits</caption>
-                <thead>
-                  <tr className="border-b border-line">
-                    <th scope="col" className="w-32 p-3 text-left text-xs font-medium text-ink-3">&nbsp;</th>
-                    {state.families.map((f) => (
-                      <th key={f.slug} scope="col" className="min-w-40 p-3 text-left align-top">
-                        <MediaImage sha256={f.imageSha} alt="" width={320} className="mb-2 aspect-square w-full rounded-[9px]" />
-                        <Link href={`/famille/${f.slug}`} className="font-semibold hover:underline">{f.name}</Link>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {([
-                    ["Catégorie", (f) => f.category ?? "—"],
-                    ["Référence", (f) => (f.reference ? shortRef(f.reference) : `${count(f.variantCount)} variantes`)],
-                    ["Choix", (f) => (f.axes.length ? f.axes.join(", ") : "Modèle unique")],
-                    ["Description", (f) => f.description || "—"],
-                  ] as [string, (f: LookedUp) => string][]).map(([label, cell]) => (
-                    <tr key={label} className="border-b border-line align-top">
-                      <th scope="row" className="p-3 text-left text-xs font-medium text-ink-3">{label}</th>
-                      {state.families.map((f) => <td key={f.slug} className={`p-3 ${label === "Référence" && f.reference ? "font-mono text-xs" : ""}`}>{cell(f)}</td>)}
-                    </tr>
-                  ))}
-                  <tr className="border-b border-line align-top">
-                    <th scope="row" className="p-3 text-left text-xs font-medium text-ink-3">Prix</th>
-                    {state.families.map((f) => (
-                      <td key={f.slug} className={`p-3 font-semibold ${f.best ? "bg-signal-subtle" : ""}`}>
-                        {f.priceText}
-                        {f.best && <span className="ml-2 inline-block rounded-full bg-signal px-2 py-0.5 text-[11px] font-semibold text-white">Meilleur prix</span>}
-                      </td>
-                    ))}
-                  </tr>
-                  <tr>
-                    <th scope="row" className="p-3 text-left text-xs font-medium text-ink-3">Actions</th>
-                    {state.families.map((f) => (
-                      <td key={f.slug} className="space-y-2 p-3">
-                        <Link href={`/famille/${f.slug}`} className="inline-flex min-h-[44px] items-center text-sm font-medium underline">Voir la fiche →</Link>
-                        <div><button type="button" onClick={() => removeFromList(KEYS.compare, f.slug)} className="inline-flex min-h-[44px] items-center rounded-[9px] border border-line-strong bg-white px-2.5 text-xs font-medium hover:bg-surface">Retirer<span className="sr-only"> {f.name} du comparateur</span></button></div>
-                      </td>
-                    ))}
-                  </tr>
-                </tbody>
-              </table>
+          {shown.length > 0 && (
+            <div className="overflow-x-auto pb-2" data-testid="compare-scroll">
+              <div className="grid gap-x-4" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(250px, 1fr))` }} data-testid="compare-grid">
+                {shown.map(({ slot, family, config }) => (
+                  <CompareColumn
+                    key={slot.id}
+                    slot={slot}
+                    family={family}
+                    config={config}
+                    quote={quotes[slot.id] ?? null}
+                    best={best.has(slot.id)}
+                    showDelay={showDelay}
+                    canCopy={canCopy}
+                    onConfig={(next) => setCompareConfig(slot.id, next)}
+                    onCopy={() => copyCompareSlot(slot.slug, config)}
+                    onRemove={() => removeCompareSlot(slot.id)}
+                  />
+                ))}
+              </div>
             </div>
           )}
+          {shown.length === 1 && <p className="text-sm text-ink-2">Ajoutez un autre produit, ou comparez une autre variante de celui-ci.</p>}
+          {mixed && <p role="note" className="text-sm text-ink-2" data-testid="compare-mixed">Pas de « meilleur prix » : les conditionnements comparés sont différents.</p>}
           {state.status === "ready" && state.missing.length > 0 && (
             <p role="note" className="text-sm text-ink-2">{state.missing.length} produit{state.missing.length > 1 ? "s" : ""} {state.missing.length > 1 ? "ne sont" : "n’est"} plus disponible{state.missing.length > 1 ? "s" : ""}.{" "}
               <button type="button" className="underline" onClick={() => state.missing.forEach((s) => removeFromList(KEYS.compare, s))}>Les retirer</button></p>
           )}
-          <p className="text-xs text-ink-3">Comparez les produits, puis choisissez votre variante sur la fiche pour connaître son prix.</p>
         </>
       )}
     </div>
