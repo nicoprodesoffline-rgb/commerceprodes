@@ -13,6 +13,8 @@ import { useRouter } from "next/navigation";
 import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { MAX_QUANTITY, useCart, type CartRecall, type DraftLine } from "@/components/cart/cart-provider";
 import { totalWithBasis } from "@/components/cart/cart-summary";
+import { quoteAllowed } from "@/components/cart/use-cart-preview";
+import { startQuote } from "@/components/checkout/quote-draft";
 import { AccessoryPicker, firstTierPrice, type AccessoryQuote } from "@/components/product/accessory-picker";
 import { minimumQuantity } from "@/components/product/minimum-quantity";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
@@ -290,7 +292,8 @@ export function FamilyBuyBox({
 
   /**
    * Ajoute au panier toutes les lignes voulues (le produit, puis les accessoires cochés) en UN geste, après un aperçu serveur de toutes : si une seule est
-   * refusée, rien n'est ajouté. `toQuote` ouvre ensuite la demande de devis : même parcours que depuis le panier, aucun second formulaire.
+   * refusée, rien n'est ajouté. `toQuote` (03 UX-C16) : ces mêmes lignes REMPLACENT le brouillon de devis (TRANSACTION), le panier n'est ni lu ni modifié,
+   * puis /devis ; seulement si l'aperçu permet un devis, sinon rien n'est envoyé et la fiche le dit.
    */
   async function onAdd(toQuote = false) {
     if (!item || !addable) return;
@@ -301,6 +304,19 @@ export function FamilyBuyBox({
     setFeedback(null);
     try {
       const r = await previewCart(asked.map((w) => ({ public_item_key: w.draft.public_item_key, variant_axes: w.draft.variant_axes, quantity: w.draft.quantity })));
+      if (toQuote) {
+        const nothing = "Rien n'a été envoyé au devis.";
+        if (r.network) setFeedback({ kind: "error", text: `${codeMessage("NETWORK")} ${nothing}`, codes: ["NETWORK"] });
+        else if (r.status === 200 && r.json && r.json.lines?.length === asked.length && quoteAllowed(r.json)) {
+          if (startQuote(asked.map((w) => w.draft), r.json.catalogue_sequence)) { router.push("/devis"); return; }
+          setFeedback({ kind: "error", text: nothing, codes: [] });
+        } else {
+          const refused = r.json?.lines?.find((l) => !l.accepted && !isUnpricedOnly(l.error_codes));
+          const codes = refused?.error_codes?.length ? refused.error_codes : r.json?.error_codes?.length ? r.json.error_codes : [r.json?.site_status ?? "TRANSPORT_ERROR"];
+          setFeedback({ kind: "error", text: `${nothing} ${codesMessage(codes)}`, codes });
+        }
+        return;
+      }
       const got = asked.map((_, n) => r.json?.lines?.[n]);
       const priced = (l: PreviewLineJson | undefined) => !!(l?.accepted && l.selection);
       const unpriced = (l: PreviewLineJson | undefined) => !!l && !priced(l) && isUnpricedOnly(l.error_codes);
@@ -318,8 +334,7 @@ export function FamilyBuyBox({
         } : undefined;
         // Tous les accessoires déjà au panier : rien à rappeler, le tiroir ordinaire s'ouvre.
         const withRecall = recall && recall.suggestions.length > 0 ? { recall } : {};
-        asked.forEach((w, n) => add(w.draft, sequence, n === asked.length - 1 ? { announce: !toQuote, opener, ...withRecall } : { announce: false }));
-        if (toQuote) { router.push("/devis"); return; }
+        asked.forEach((w, n) => add(w.draft, sequence, n === asked.length - 1 ? { announce: true, opener, ...withRecall } : { announce: false }));
         if (asked.length > 1) {
           setFeedback({ kind: "ok", text: `Ajouté au panier — ${asked.map((w) => w.text).join(", ")}.${got.some(unpriced) ? " Seule une demande de devis sera possible pour les lignes sans prix." : ""}` });
         } else {

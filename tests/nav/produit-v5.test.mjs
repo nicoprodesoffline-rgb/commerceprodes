@@ -221,3 +221,49 @@ test("P0-2 produit sur devis : « Commander seulement les accessoires » laisse 
   assert.equal(text(byTestId(tree, "accessories-only-hint")[0]), "Cochez au moins un accessoire.", "accessoires seuls sans case cochée : l'invitation le dit");
   assert.equal(b.addButton().props.disabled, true);
 });
+
+/** Fiche à devis : aperçu serveur et brouillon de devis enregistrés. */
+function quoteBox(previewLines, startQuoteResult = true) {
+  const calls = { add: [], push: [], startQuote: [] };
+  globalThis.document ??= { activeElement: null };
+  globalThis.HTMLElement ??= class {};
+  const b = buyBox({ extra: {
+    "next/navigation": { useRouter: () => ({ push: (url) => calls.push.push(url) }) },
+    "@/components/cart/cart-provider": { MAX_QUANTITY: 1000000, useCart: () => ({ add: (...a) => calls.add.push(a), lines: [] }) },
+    "@/components/site/api": { previewCart: async (lines) => ({ status: 200, network: false, json: { accepted: true, catalogue_sequence: 42, lines: previewLines(lines), total_amount: null, currency: "EUR" } }) },
+    "@/components/checkout/quote-draft": { startQuote: (lines, sequence) => { calls.startQuote.push([lines, sequence]); return startQuoteResult; } },
+  } });
+  b.set("picked", { "PI-A0": "5" });
+  return { b, calls };
+}
+const allAccepted = (lines) => lines.map((l) => accepted(l.public_item_key, l.quantity, "1.00", "1.00"));
+
+test("P0-3 « Demander un devis » : le brouillon de devis reçoit la configuration, le panier n'est pas touché, puis /devis", async () => {
+  const { b, calls } = quoteBox(allAccepted);
+  await b.quoteButton().props.onClick();
+  assert.equal(calls.add.length, 0, "le panier n'est jamais rempli par le devis (03 UX-C16)");
+  assert.equal(calls.startQuote.length, 1);
+  const [lines, sequence] = calls.startQuote[0];
+  assert.equal(sequence, 42, "la génération de l'aperçu");
+  assert.deepEqual(lines.map((l) => [l.public_item_key, l.quantity]), [["PI-P1", 1], ["PI-A0", 5]], "le produit et l'accessoire coché, à LEUR quantité");
+  assert.deepEqual(Object.keys(lines[0]).sort(), ["axes", "family_name", "family_slug", "public_item_key", "quantity", "variant_axes"], "exactement une ligne de panier (DraftLine)");
+  assert.deepEqual(calls.push, ["/devis"]);
+});
+
+test("P0-3 devis refusé par le brouillon : pas de navigation, « Rien n'a été envoyé au devis », panier intact", async () => {
+  const { b, calls } = quoteBox(allAccepted, false);
+  await b.quoteButton().props.onClick();
+  assert.equal(calls.add.length, 0);
+  assert.deepEqual(calls.push, []);
+  b.render();
+  assert.match(b.get("feedback")?.text ?? "", /Rien n'a été envoyé au devis/);
+});
+
+test("P0-3 devis impossible selon l'aperçu (ligne retirée) : ni brouillon, ni navigation, ni panier", async () => {
+  const { b, calls } = quoteBox((lines) => lines.map((l, n) => (n === 1 ? refused(l.public_item_key, l.quantity, ["ITEM_RETIRED"]) : accepted(l.public_item_key, l.quantity, "1.00", "1.00"))));
+  await b.quoteButton().props.onClick();
+  assert.equal(calls.add.length, 0);
+  assert.equal(calls.startQuote.length, 0);
+  assert.deepEqual(calls.push, []);
+  assert.match(b.get("feedback")?.text ?? "", /Rien n'a été envoyé au devis/);
+});
