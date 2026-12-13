@@ -39,11 +39,14 @@ const shot = async (p, name) => {
   if (OUT) await p.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: false });
 };
 const crumbs = (p) => p.$$eval('nav[aria-label="Fil d\'Ariane"] li', (lis) => lis.map((li) => li.textContent.replace(/^\//, "").trim()));
+// V5 (spec 01 UX-C02 §2.2) : bouton « Catalogue » ; univers en boutons, chacun avec son lien « Voir tout l'univers » ; lien « Tout le catalogue » vers /recherche.
+const TRIGGER = 'button[aria-controls]:has-text("Catalogue")';
 const openMenu = async (p) => {
-  await p.click('button[aria-controls]:has-text("Catégories")');
+  await p.click(TRIGGER);
   await p.waitForSelector('[data-testid="category-menu"] ul[data-level="1"]', { state: "visible" });
 };
-const menuKeys = (p) => p.$$eval('[data-testid="category-menu"] a', (as) => as.map((a) => a.getAttribute("href").replace("/categorie/", "")));
+const menuKeys = (p) => p.$$eval('[data-testid="category-menu"] a[href^="/categorie/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href").replace("/categorie/", "")))]);
+const menuFocusables = (p) => p.locator('[data-testid="category-menu"] .mega-panel').evaluate((panel) => [...panel.querySelectorAll("a,button,input")].filter((e) => e.getClientRects().length > 0).length);
 const menuLevels = (p) => p.$$eval('[data-testid="category-menu"] ul[data-level]', (us) => [...new Set(us.map((u) => u.getAttribute("data-level")))].sort());
 
 describe("2 niveaux", () => {
@@ -96,15 +99,23 @@ describe("3 niveaux", () => {
       }
       const { p, close } = await page("1280");
       try {
-        // Clavier : Entrée ouvre, Tab entre dans le panneau, Échap ferme et rend le focus au bouton, Tab hors du menu ferme.
+        // Clavier : Entrée ouvre, Tab entre dans le panneau (recherche des rubriques, fermer, univers, puis le groupe ouvert), Échap ferme et rend
+        // le focus au bouton, Tab hors du menu ferme (V5, spec 01 UX-C02 §2.2).
         await p.goto(BASE + "/");
-        const button = p.locator('button[aria-controls]:has-text("Catégories")');
+        const button = p.locator(TRIGGER);
         await button.focus();
         assert.equal(await button.getAttribute("aria-expanded"), "false");
         await p.keyboard.press("Enter");
         assert.equal(await button.getAttribute("aria-expanded"), "true");
         await p.keyboard.press("Tab");
-        assert.equal(await p.evaluate(() => document.activeElement?.getAttribute("href")), "/categorie/mobilier", "premier Tab : première rubrique");
+        assert.equal(await p.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Rechercher dans les rubriques", "premier Tab : recherche des rubriques");
+        await p.keyboard.press("Tab");
+        assert.equal(await p.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Fermer le catalogue", "puis le bouton de fermeture, nommé");
+        await p.keyboard.press("Tab");
+        assert.deepEqual(await p.evaluate(() => [document.activeElement?.classList.contains("mega-root"), document.activeElement?.getAttribute("aria-expanded")]), [true, "true"], "puis le premier univers, ouvert et annoncé (aria-expanded)");
+        assert.match(await p.evaluate(() => document.activeElement?.textContent ?? ""), /Mobilier/, "premier univers : Mobilier");
+        for (let i = 0; i < 20 && !(await p.evaluate(() => document.activeElement?.getAttribute("href")?.startsWith("/categorie/"))); i++) await p.keyboard.press("Tab");
+        assert.equal(await p.evaluate(() => document.activeElement?.getAttribute("href")), "/categorie/mobilier", "premier lien du groupe : tout l'univers Mobilier");
         await p.keyboard.press("Tab");
         assert.equal(await p.evaluate(() => document.activeElement?.getAttribute("href")), "/categorie/mobilier-chaises", "ordre de lecture = ordre visuel");
         await p.keyboard.press("Escape");
@@ -112,7 +123,7 @@ describe("3 niveaux", () => {
         assert.equal(await p.evaluate(() => document.activeElement?.getAttribute("aria-controls") !== null), true, "focus rendu au bouton");
         await p.keyboard.press("Space");
         assert.equal(await button.getAttribute("aria-expanded"), "true", "Espace ouvre");
-        const n = await p.locator('[data-testid="category-menu"] a').count();
+        const n = await menuFocusables(p);
         for (let i = 0; i < n + 1; i++) await p.keyboard.press("Tab");
         assert.equal(await button.getAttribute("aria-expanded"), "false", "le focus quitte le menu : il se ferme");
         await shot(p, "l3-clavier");
@@ -121,7 +132,7 @@ describe("3 niveaux", () => {
         await p.keyboard.press("Shift+Tab");
         await p.goto(BASE + "/");
         await openMenu(p);
-        const panel = await p.locator('[data-testid="category-menu"] ul[data-level="1"]').first().evaluateHandle((ul) => ul.parentElement);
+        const panel = await p.locator('[data-testid="category-menu"] ul[data-level="1"]').first().evaluateHandle((ul) => ul.closest(".mega-panel"));
         const box = await panel.asElement().boundingBox();
         for (const [dx, dy] of [[6, box.height / 2], [box.width / 2, 6], [box.width - 6, box.height / 2], [box.width / 2, box.height - 6]]) {
           await p.mouse.click(box.x + dx, box.y + dy);
@@ -135,23 +146,24 @@ describe("3 niveaux", () => {
         try {
           const tp = await touch.newPage();
           await tp.goto(BASE + "/");
-          const tbutton = tp.locator('button[aria-controls]:has-text("Catégories")');
+          const tbutton = tp.locator(TRIGGER);
           await tbutton.tap();
           await tp.waitForSelector('[data-testid="category-menu"] ul[data-level="1"]', { state: "visible" });
-          const tpanel = await tp.locator('[data-testid="category-menu"] ul[data-level="1"]').first().evaluateHandle((ul) => ul.parentElement);
+          const tpanel = await tp.locator('[data-testid="category-menu"] ul[data-level="1"]').first().evaluateHandle((ul) => ul.closest(".mega-panel"));
           const tbox = await tpanel.asElement().boundingBox();
-          // Les cibles font 44 px et le panneau peut défiler : une « marge » n'est testée que si, AU MOMENT du tap, le point visé est bien la marge du panneau (et non un lien qui la déborde).
-          const candidates = [[6, tbox.height / 2], [tbox.width - 6, tbox.height / 2], [tbox.width / 2, tbox.height - 6]];
+          // Les cibles font 44 px et le panneau peut défiler : une « marge » n'est testée que si, AU MOMENT du tap, le point visé est une zone non interactive
+          // du panneau (bandeau de recherche, pied du menu), et non un lien ou un bouton (V5 : le panneau est couvert par ses zones, spec 01 UX-C02 §2.2).
+          const candidates = [[6, 4], [tbox.width - 6, 4], [6, tbox.height / 2], [tbox.width - 6, tbox.height / 2], [tbox.width / 2, tbox.height - 6]];
           let tapped = 0;
           for (const [dx, dy] of candidates) {
-            const isMargin = await tpanel.evaluate((panel, [x, y]) => document.elementFromPoint(x, y) === panel, [tbox.x + dx, tbox.y + dy]);
+            const isMargin = await tpanel.evaluate((panel, [x, y]) => { const hit = document.elementFromPoint(x, y); return !!hit && panel.contains(hit) && !hit.closest("a,button,input"); }, [tbox.x + dx, tbox.y + dy]);
             if (!isMargin) continue;
             tapped += 1;
             await tp.touchscreen.tap(tbox.x + dx, tbox.y + dy);
             await tp.waitForTimeout(150);
             assert.equal(await tbutton.getAttribute("aria-expanded"), "true", `tap sur la marge (${Math.round(dx)},${Math.round(dy)}) : le menu reste ouvert`);
           }
-          assert.ok(tapped >= 2, "au moins les marges gauche et droite du panneau ont été touchées");
+          assert.ok(tapped >= 2, "au moins deux zones non interactives du panneau ont été touchées");
           await tp.touchscreen.tap(20, 700);
           await tp.waitForTimeout(150);
           assert.equal(await tbutton.getAttribute("aria-expanded"), "false", "un tap hors du menu le ferme");
