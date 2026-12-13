@@ -23,6 +23,8 @@ export type CatalogCardData = {
   category: string | null;
   ownRange: boolean;
   spec: string;
+  /** Les axes du produit (sans « Type » ni « Accessoire ») : colonne « Configuration » de l'index G. */
+  configuration: string;
   models: number;
   badge: "promo" | "new" | null;
   from: FamilyPrice;
@@ -40,7 +42,8 @@ export function catalogCardData(family: Family, ctx: { catalog: Catalog; nav: Na
   const product = productOf(family);
   const anchor = ctx.nav.anchor(family.primary_category_key);
   // La matière de la maquette est une caractéristique : réservée à la recherche (C0 v2 §3.2, réserve « caractéristiques » du dossier V5), elle n'est pas écrite ici.
-  const spec = [...product.axes.map((a) => a.label), product.accessories > 0 ? `${count(product.accessories)} accessoire${product.accessories > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+  const configuration = product.axes.map((a) => a.label).join(" · ");
+  const spec = [configuration, product.accessories > 0 ? `${count(product.accessories)} accessoire${product.accessories > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
   return {
     slug: family.slug,
     name: family.name,
@@ -48,6 +51,7 @@ export function catalogCardData(family: Family, ctx: { catalog: Catalog; nav: Na
     category: anchor === null ? null : (ctx.nav.node(anchor)?.name ?? null),
     ownRange: family.own_range === true,
     spec,
+    configuration,
     models: product.items.length,
     badge: isPromoNow(family, ctx.now) ? "promo" : ctx.novelties.has(family.slug) ? "new" : null,
     from: ctx.price,

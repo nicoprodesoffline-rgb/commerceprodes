@@ -42,3 +42,27 @@ export function FilterLayout({ filters, toolbar, children }: { filters: ReactNod
     </div>
   );
 }
+
+/** L'adresse de la même liste dans l'autre vue : tous les paramètres sont gardés (recherche, filtres, tri, page), seul `vue` change. */
+export function viewHref(action: string, sp: Record<string, string | string[] | undefined>, view: "galerie" | "liste"): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) {
+    if (k === "vue" || v === undefined) continue;
+    for (const one of Array.isArray(v) ? v : [v]) p.append(k, one);
+  }
+  if (view === "liste") p.set("vue", "liste");
+  const s = p.toString();
+  return s ? `${action}?${s}` : action;
+}
+
+/** Galerie / Liste (spec 01 §5.3) : deux liens, l'état est dit par `aria-current` et visible par le trait ; la vue ne change ni les filtres ni le contenu. */
+export function ViewToggle({ action, sp, view }: { action: string; sp: Record<string, string | string[] | undefined>; view: "galerie" | "liste" }) {
+  const grid = <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg>;
+  const list = <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 6h16M4 12h16M4 18h16" /></svg>;
+  return (
+    <span className="inline-flex gap-2" data-testid="view-toggle">
+      <Link href={viewHref(action, sp, "galerie")} className={`cx-action icon${view === "galerie" ? " on" : ""}`} aria-label="Galerie" {...(view === "galerie" ? { "aria-current": "true" as const } : {})}>{grid}</Link>
+      <Link href={viewHref(action, sp, "liste")} className={`cx-action icon${view === "liste" ? " on" : ""}`} aria-label="Vue liste" {...(view === "liste" ? { "aria-current": "true" as const } : {})}>{list}</Link>
+    </span>
+  );
+}

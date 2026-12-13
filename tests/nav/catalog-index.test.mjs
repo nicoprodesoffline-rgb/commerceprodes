@@ -1,0 +1,81 @@
+// Index G et barre d'outils du catalogue V5 (spec 01 UX-C05 §5.3 et §5.6) : vue dans l'adresse, tris « Nom (Z → A) » et « Dernières publications »,
+// une ligne par famille. Fonctions pures et rendu serveur, sans base ni navigateur.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+import { listFamilies, parseListingQuery, SORTS } from "../../lib/site-catalog/listing.ts";
+
+const root = path.resolve(import.meta.dirname, "../..");
+const require = createRequire(import.meta.url);
+const stubs = {
+  "next/link": ({ href, children, ...rest }) => React.createElement("a", { href, ...rest }, children),
+  "@/components/site/media-image": { MediaImage: () => React.createElement("img") },
+  "@/components/site/list-buttons": { WishlistButton: () => React.createElement("button", null, "sel"), CompareButton: () => React.createElement("button", null, "cmp") },
+};
+function load(file) {
+  const cache = new Map();
+  function read(filename) {
+    if (cache.has(filename)) return cache.get(filename).exports;
+    const module = { exports: {} };
+    cache.set(filename, module);
+    const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const localRequire = (name) => {
+      if (name in stubs) return stubs[name];
+      if (name.startsWith("@/") || name.startsWith(".")) {
+        const base = name.startsWith("@/") ? path.join(root, name.slice(2)) : path.resolve(path.dirname(filename), name);
+        return read([base, `${base}.ts`, `${base}.tsx`].find((f) => fs.existsSync(f)));
+      }
+      return require(name);
+    };
+    new Function("require", "module", "exports", code)(localRequire, module, module.exports);
+    return module.exports;
+  }
+  return read(path.join(root, file));
+}
+const { CatalogIndex } = load("components/catalog/catalog-index.tsx");
+const { viewHref } = load("components/catalog/listing-layout.tsx");
+
+const fam = (slug, name, date) => ({ slug, name, items: [], ...(date ? { first_published_at_utc: date } : {}) });
+const FAMILIES = [fam("a", "Banc", "2026-10-01T00:00:00Z"), fam("b", "Armoire"), fam("c", "Table", "2026-12-01T00:00:00Z"), fam("d", "Chaise", "2026-11-01T00:00:00Z")];
+const order = (sp) => listFamilies(FAMILIES, parseListingQuery(sp), () => null).rows.map((r) => r.family.slug);
+
+test("vue : galerie par défaut, liste seulement pour vue=liste ; une autre valeur retombe sur la galerie", () => {
+  assert.equal(parseListingQuery({}).view, "galerie");
+  assert.equal(parseListingQuery({ vue: "liste" }).view, "liste");
+  assert.equal(parseListingQuery({ vue: "tableau" }).view, "galerie");
+  // La vue ne change ni le contenu ni l'ordre.
+  assert.deepEqual(order({ vue: "liste" }), order({}));
+});
+
+test("tris de la V5 : Nom (Z → A) ; Dernières publications sur first_published_at_utc, les familles sans date à la fin dans l'ordre reçu", () => {
+  assert.deepEqual(SORTS.map(([k]) => k), ["pertinence", "prix-croissant", "prix-decroissant", "nom", "nom-inverse", "recent"]);
+  assert.deepEqual(order({ tri: "nom-inverse" }), ["c", "d", "a", "b"]);
+  assert.deepEqual(order({ tri: "recent" }), ["c", "d", "a", "b"]);
+  assert.deepEqual(listFamilies([fam("x", "X"), fam("y", "Y")], parseListingQuery({ tri: "recent" }), () => null).rows.map((r) => r.family.slug), ["x", "y"], "aucune date : ordre reçu");
+});
+
+test("bascule de vue : tous les paramètres sont gardés (recherche, filtres répétés, tri, page), seul vue change", () => {
+  const sp = { q: "banc", coloris: ["Noir", "Rouge/Blanc"], tri: "nom", page: "2", vue: "liste" };
+  assert.equal(viewHref("/recherche", sp, "galerie"), "/recherche?q=banc&coloris=Noir&coloris=Rouge%2FBlanc&tri=nom&page=2");
+  assert.equal(viewHref("/recherche", { q: "banc" }, "liste"), "/recherche?q=banc&vue=liste");
+  assert.equal(viewHref("/categorie/bancs", {}, "galerie"), "/categorie/bancs");
+});
+
+test("index G : une ligne par famille, configuration et prix du produit, « Choisir le modèle » vers la fiche, aucune colonne Matière", () => {
+  const card = { slug: "banc", name: "Banc Rivage", imageSha: null, category: "Bancs", ownRange: false, spec: "Coloris · 1 accessoire", configuration: "Coloris", models: 3, badge: "promo", from: { amount: "10.00", basis: "HT", threshold: 20 }, unpriced: null };
+  const out = renderToStaticMarkup(React.createElement(CatalogIndex, { cards: [card, { ...card, slug: "table", name: "Table", configuration: "", badge: null, from: null, unpriced: "QUOTE_ONLY" }], label: "Familles" }));
+  assert.equal((out.match(/data-testid="family-card"/g) ?? []).length, 2);
+  assert.match(out, /Bancs · 3 modèles/);
+  assert.match(out, /10,00\s€/);
+  assert.match(out, /Dès 20 unités/);
+  assert.match(out, /Offre sur certains modèles/);
+  assert.match(out, /href="\/famille\/banc"[^>]*>Choisir le modèle/);
+  assert.match(out, /Sur devis/);
+  assert.match(out, />—</, "configuration absente : un tiret, jamais une case vide");
+  assert.doesNotMatch(out, /Matière/);
+});

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import "@/components/catalog/catalog.css";
 import { CatalogCards, catalogCardData } from "@/components/catalog/catalog-card";
-import { CatStrip, CategoryChildren, FilterLayout } from "@/components/catalog/listing-layout";
+import { CatStrip, CategoryChildren, FilterLayout, ViewToggle } from "@/components/catalog/listing-layout";
+import { CatalogIndex } from "@/components/catalog/catalog-index";
 import { ListingControls } from "@/components/catalog/listing-controls";
 import { ListingSort } from "@/components/catalog/listing-sort";
 import { Pager } from "@/components/catalog/pager";
@@ -73,6 +74,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   if (query.minRaw.trim() !== "") pageParams["prix_min"] = query.minRaw;
   if (query.maxRaw.trim() !== "") pageParams["prix_max"] = query.maxRaw;
   if (query.sort !== "pertinence") pageParams["tri"] = query.sort;
+  if (query.view === "liste") pageParams["vue"] = "liste";
   const pageFilters: Record<string, string[]> = {};
   for (const g of groups) {
     const chosen = (choice[g.param] ?? []).filter((v) => g.options.some((o) => o.value === v));
@@ -99,12 +101,12 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       <CatStrip roots={nav.menu.map((n) => ({ key: n.key, name: n.name }))} current={rootKey} />
       <FilterLayout
         filters={<>
-          {allFamilies.length > 0 && <ListingControls formId="category-filters" action={`/categorie/${key}`} query={query} filters={groups} choice={choice} />}
+          {allFamilies.length > 0 && <ListingControls formId="category-filters" action={`/categorie/${key}`} query={query} filters={groups} choice={choice} {...(query.view === "liste" ? { hidden: { vue: "liste" } } : {})} />}
           <div className="mt-4 hidden lg:block"><QuickOrder /></div>
         </>}
         toolbar={<>
           <div className="cx-left"><p role="status" className="cx-total" data-testid="category-count">{count(listing.total)} famille{listing.total > 1 ? "s" : ""} dans cette catégorie.</p></div>
-          {allFamilies.length > 0 && <div className="cx-right"><ListingSort formId="category-filters" sort={query.sort} /></div>}
+          {allFamilies.length > 0 && <div className="cx-right"><ListingSort formId="category-filters" sort={query.sort} /><ViewToggle action={`/categorie/${key}`} sp={sp} view={query.view} /></div>}
         </>}
       >
         {allFamilies.length === 0 ? (
@@ -112,7 +114,9 @@ export default async function CategoryPage({ params, searchParams }: { params: P
         ) : listing.rows.length === 0 ? (
           <p role="status" className="cx-empty-state">Aucune famille ne correspond à ces filtres.</p>
         ) : (
-          <CatalogCards cards={cards} label={`Familles de la catégorie ${cat.name}`} />
+          query.view === "liste"
+            ? <CatalogIndex cards={cards} label={`Familles de la catégorie ${cat.name}`} />
+            : <CatalogCards cards={cards} label={`Familles de la catégorie ${cat.name}`} />
         )}
         <div className="mt-6"><Pager action={`/categorie/${key}`} params={{ ...pageParams, ...pageFilters }} page={listing.page} pages={listing.pages} /></div>
         {/* Sur mobile, la commande rapide passe après les produits (elle gardait trois blocs avant la liste) */}

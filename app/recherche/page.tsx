@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import "@/components/catalog/catalog.css";
 import { CatalogCards, catalogCardData } from "@/components/catalog/catalog-card";
-import { CatStrip, FilterLayout } from "@/components/catalog/listing-layout";
+import { CatStrip, FilterLayout, ViewToggle } from "@/components/catalog/listing-layout";
+import { CatalogIndex } from "@/components/catalog/catalog-index";
 import { ListingControls } from "@/components/catalog/listing-controls";
 import { ListingSort } from "@/components/catalog/listing-sort";
 import { Pager } from "@/components/catalog/pager";
@@ -24,7 +25,8 @@ export const metadata: Metadata = { title: "Catalogue" };
  * La requête est rendue échappée par React ; le prix de chaque carte est celui que le serveur retient à l'instant du rendu.
  */
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const query = parseListingQuery(await searchParams, SEARCH_MAX);
+  const sp = await searchParams;
+  const query = parseListingQuery(sp, SEARCH_MAX);
   const q = query.q;
   const catalog = await catalogForPage();
   const nav = navigationOf(catalog);
@@ -38,6 +40,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   if (query.minRaw.trim() !== "") params["prix_min"] = query.minRaw;
   if (query.maxRaw.trim() !== "") params["prix_max"] = query.maxRaw;
   if (query.sort !== "pertinence") params["tri"] = query.sort;
+  if (query.view === "liste") params["vue"] = "liste";
   const cards = listing.rows.map((r) => catalogCardData(r.family, { catalog, nav, now, novelties, price: r.price }));
   const all = q.trim() === "";
   return (
@@ -46,7 +49,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <div className="cx-title"><div><h1>{all ? "Tous les produits" : <>Résultats pour « <span data-testid="search-term">{q}</span> »</>}</h1></div></div>
       <CatStrip roots={nav.menu.map((n) => ({ key: n.key, name: n.name }))} current={null} />
       <FilterLayout
-        filters={<ListingControls formId="search-filters" action="/recherche" query={query} hidden={all ? undefined : { q }} />}
+        filters={<ListingControls formId="search-filters" action="/recherche" query={query} hidden={{ ...(all ? {} : { q }), ...(query.view === "liste" ? { vue: "liste" } : {}) }} />}
         toolbar={<>
           <div className="cx-left">
             <p role="status" className="cx-total" data-testid="search-count">
@@ -59,11 +62,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   : <>{count(listing.total)} famille{listing.total > 1 ? "s" : ""} pour « <span className="font-medium text-ink">{q}</span> ».</>}
             </p>
           </div>
-          <div className="cx-right"><ListingSort formId="search-filters" sort={query.sort} /></div>
+          <div className="cx-right"><ListingSort formId="search-filters" sort={query.sort} /><ViewToggle action="/recherche" sp={sp} view={query.view} /></div>
         </>}
       >
         {listing.rows.length > 0
-          ? <CatalogCards cards={cards} label="Familles du catalogue" />
+          ? query.view === "liste" ? <CatalogIndex cards={cards} label="Familles du catalogue" /> : <CatalogCards cards={cards} label="Familles du catalogue" />
           : base.length === 0 && !all
             ? <p className="cx-empty-state">Aucun résultat. Vérifiez l&apos;orthographe, essayez un mot plus court, ou <Link href="/recherche" className="underline">parcourez tout le catalogue</Link>.</p>
             : <p className="cx-empty-state">Aucune famille ne correspond à ces filtres. <Link href={all ? "/recherche" : `/recherche?${new URLSearchParams({ q })}`} className="underline">Réinitialiser les filtres</Link></p>}

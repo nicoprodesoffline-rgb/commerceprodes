@@ -4,7 +4,8 @@
  * Aucun prix n'est calculé ici : le prix d'une Famille est le plus bas des prix unitaires que `selectPrice` C0 retient (à l'instant serveur)
  * pour ses variantes et leurs paliers (`priceRows`) ; les montants restent des chaînes Money. Les comparaisons (filtre, tri) se font sur des
  * centimes entiers lus dans ces chaînes, jamais sur des flottants ni sur une valeur recalculée. Sans prix retenu, la Famille est « Sur devis ».
- * Le tri « populaires » et « nouveautés » de l'ancien site n'existent pas : C0 ne publie ni ventes ni date de mise en ligne.
+ * Le tri « populaires » de l'ancien site n'existe pas : C0 ne publie pas de ventes. « Dernières publications » (V5, spec 01 §5.3) suit `first_published_at_utc`
+ * (C0 v2), la plus récente d'abord ; une famille sans cette date (catalogue v1) vient après, dans l'ordre reçu. Aucune date n'est inventée.
  */
 import type { Family } from "./catalog";
 
@@ -28,11 +29,15 @@ export const SORTS = [
   ["prix-croissant", "Prix croissant"],
   ["prix-decroissant", "Prix décroissant"],
   ["nom", "Nom (A → Z)"],
+  ["nom-inverse", "Nom (Z → A)"],
+  ["recent", "Dernières publications"],
 ] as const;
 export type SortKey = (typeof SORTS)[number][0];
 export const PAGE_SIZE = 24;
 
-export type ListingQuery = { q: string; minRaw: string; maxRaw: string; min: bigint | null; max: bigint | null; sort: SortKey; page: number; ignored: string[] };
+/** Vue de la liste (spec 01 §5.3 et §5.6) : galerie (défaut) ou index ; dans l'adresse (`vue=liste`), pour le retour, le partage et le rechargement. */
+export type ListingView = "galerie" | "liste";
+export type ListingQuery = { q: string; minRaw: string; maxRaw: string; min: bigint | null; max: bigint | null; sort: SortKey; page: number; ignored: string[]; view: ListingView };
 type Params = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 
@@ -47,7 +52,8 @@ export function parseListingQuery(sp: Params, searchMax = 100): ListingQuery {
   const sortRaw = one(sp["tri"]);
   const sort = (SORTS.find(([k]) => k === sortRaw)?.[0] ?? "pertinence") as SortKey;
   const page = Math.max(1, Math.min(9999, Number.parseInt(one(sp["page"]), 10) || 1));
-  return { q: one(sp["q"]).slice(0, searchMax), minRaw, maxRaw, min, max, sort, page, ignored };
+  const view: ListingView = one(sp["vue"]) === "liste" ? "liste" : "galerie";
+  return { q: one(sp["q"]).slice(0, searchMax), minRaw, maxRaw, min, max, sort, page, ignored, view };
 }
 
 export type Listed = { family: Family; price: FamilyPrice };
@@ -74,6 +80,15 @@ export function listFamilies(families: Family[], query: ListingQuery, priceOf: (
   if (query.sort === "prix-croissant") rows = [...rows].sort(byPrice(1));
   else if (query.sort === "prix-decroissant") rows = [...rows].sort(byPrice(-1));
   else if (query.sort === "nom") rows = [...rows].sort((a, b) => a.family.name.localeCompare(b.family.name, "fr", { sensitivity: "base" }));
+  else if (query.sort === "nom-inverse") rows = [...rows].sort((a, b) => b.family.name.localeCompare(a.family.name, "fr", { sensitivity: "base" }));
+  else if (query.sort === "recent") {
+    const date = (r: Listed) => r.family.first_published_at_utc ?? null;
+    rows = [...rows].sort((a, b) => {
+      const da = date(a), db = date(b);
+      if (da === null || db === null) return da === db ? 0 : da === null ? 1 : -1;
+      return da === db ? 0 : da < db ? 1 : -1;
+    });
+  }
   const total = rows.length;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(query.page, pages);
