@@ -10,9 +10,9 @@ import { DEFAULT_SHOP, type ShopSettings } from "@/lib/site-shop/settings";
 /**
  * Pied de page V5 (spec 01 UX-C02 §2.4) : fond #f5f5f5 pleine largeur, quatre colonnes (marque, Le catalogue, Nos services, Informations).
  * Coordonnées, horaires et avis de livraison viennent des réglages de la boutique (3.23) ; gamme PRO-INTENS® et Promotions seulement s'il y a quelque chose à y voir ;
- * pages éditoriales publiées dans « Informations ». Aucun lien vers une page qui n'existe pas.
+ * « Livraison » seulement si sa page est publiée (elle n'existe que publiée) ; pages éditoriales publiées dans « Informations ». Aucun lien mort.
  */
-export function SiteFooter({ meta, shop = DEFAULT_SHOP, universe = [], shopEntries = [], quoteHref = "/devis" }: { meta: CatalogMeta | null; basis: CatalogBasis; shop?: ShopSettings; universe?: PublishedPage[]; shopEntries?: ShopEntry[]; quoteHref?: "/devis" | "/contact" }) {
+export function SiteFooter({ meta, shop = DEFAULT_SHOP, universe = [], shopEntries = [], quoteHref = "/devis", delivery = false }: { meta: CatalogMeta | null; basis: CatalogBasis; shop?: ShopSettings; universe?: PublishedPage[]; shopEntries?: ShopEntry[]; quoteHref?: "/devis" | "/contact"; delivery?: boolean }) {
   const range = shopEntries.find((e) => e.href === "/gamme-pro-intens");
   const promotions = shopEntries.find((e) => e.href === "/promotions");
   return (
@@ -36,6 +36,7 @@ export function SiteFooter({ meta, shop = DEFAULT_SHOP, universe = [], shopEntri
           <h3>Le catalogue</h3>
           <ul>
             <li><Link href="/recherche">Tous les produits</Link></li>
+            <li><Link href="/catalogue">Tous les univers</Link></li>
             {range && <li><Link href={range.href}>Gamme {range.label}</Link></li>}
             {promotions && <li><Link href={promotions.href}>{promotions.label}</Link></li>}
             <li><Link href="/favoris">Ma sélection</Link></li>
@@ -46,7 +47,7 @@ export function SiteFooter({ meta, shop = DEFAULT_SHOP, universe = [], shopEntri
           <h3>Nos services</h3>
           <ul>
             <li><Link href={quoteHref}>{quoteHref === "/devis" ? "Devis express" : "Demande par contact"}</Link></li>
-            <li><Link href="/livraison">Livraison</Link></li>
+            {delivery && <li><Link href="/livraison">Livraison</Link></li>}
             <li><Link href="/contact">Nous contacter</Link></li>
             <li><Link href="/panier">Panier</Link></li>
           </ul>

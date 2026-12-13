@@ -83,9 +83,21 @@ export function CategoryMenu({ categories }: { categories: MenuCategory[] }) {
   useEffect(() => () => clearTimeout(hover.current), []);
 
   if (categories.length === 0) return null;
+  // Mobile (≤ 700 px) : changer de vue masque le contrôle focalisé ; sans relais, le navigateur perd le focus et le menu se fermerait (onBlur).
+  // Le focus passe donc au bouton « Tous les univers » du groupe ouvert, puis revient à l'univers au retour ; ailleurs, il reste où il est.
+  const keepFocus = (target: () => HTMLElement | null | undefined) => requestAnimationFrame(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body && active.getClientRects().length > 0) return;
+    target()?.focus({ preventScroll: true });
+  });
   const pick = (key: string) => {
     setCurrent(key);
     setView("group");
+    keepFocus(() => panel.current?.querySelector<HTMLElement>(`[id="${id}-${key}"] .mega-back`));
+  };
+  const back = () => {
+    setView("roots");
+    keepFocus(() => panel.current?.querySelector<HTMLElement>(`[aria-controls="${id}-${current}"]`));
   };
   const preview = (key: string) => {
     clearTimeout(hover.current);
@@ -99,7 +111,10 @@ export function CategoryMenu({ categories }: { categories: MenuCategory[] }) {
       className="site-catalogue"
       data-testid="category-menu"
       onBlur={(e) => {
-        if (open && !e.currentTarget.contains(e.relatedTarget as Node | null)) close(false);
+        if (!open || e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        // Focus perdu sans destinataire parce que le contrôle vient d'être masqué (changement de vue mobile) : ce n'est pas une sortie du menu.
+        if (e.relatedTarget === null && e.target instanceof HTMLElement && e.target.isConnected && e.target.getClientRects().length === 0 && panel.current?.contains(e.target)) return;
+        close(false);
       }}
     >
       <button
@@ -192,7 +207,7 @@ export function CategoryMenu({ categories }: { categories: MenuCategory[] }) {
             <div className="mega-main" ref={main}>
               {categories.map((c) => (
                 <section key={c.key} id={`${id}-${c.key}`} className="mega-group" hidden={c.key !== current} aria-label={c.name}>
-                  <button type="button" className="mega-back" onClick={() => setView("roots")}>← Tous les univers</button>
+                  <button type="button" className="mega-back" onClick={back}>← Tous les univers</button>
                   <div className="mega-group-head">
                     <div>
                       <p>Catalogue / {c.name}</p>
@@ -225,7 +240,7 @@ export function CategoryMenu({ categories }: { categories: MenuCategory[] }) {
         )}
         <div className="mega-footer">
           <span>Accédez directement aux familles de produits.</span>
-          <Link href="/recherche" onClick={navigate} className="mega-all">Tout le catalogue <Icon name="arrow" size={16} /></Link>
+          <Link href="/catalogue" onClick={navigate} className="mega-all">Tout le catalogue <Icon name="arrow" size={16} /></Link>
         </div>
       </div>
     </div>

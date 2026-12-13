@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/layout/footer";
 import { CompareBar } from "@/components/site/compare-bar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { onlineRequestClosed } from "@/components/checkout/closed-notice";
+import { publishedAt } from "@/components/content/published-page";
 import { MaintenanceBanner } from "@/components/layout/maintenance-banner";
 import { SiteHeader } from "@/components/layout/site-header";
 import { navigationOf } from "@/components/site/catalog-views";
@@ -54,6 +55,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const roots = catalog ? toMenu(navigationOf(catalog).menu) : [];
   // Devis express mène au contact quand la demande en ligne est fermée (spec 01 §2.1 et §2.2).
   const quoteHref = onlineRequestClosed() ? "/contact" : "/devis";
+  // « Livraison » n'existe que publiée (3.24) : pas de lien vers elle sinon (spec 01 §2.4, aucun lien mort).
+  const delivery = (await publishedAt("/livraison")) !== null;
   return (
     <html lang="fr">
       <body className="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
@@ -69,7 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <main id="contenu" tabIndex={-1} className="site-frame site-main flex-1">
               {children}
             </main>
-            <SiteFooter meta={catalog?.meta ?? null} basis={catalog ? catalogBasis(catalog.families, catalog.meta.payload_sha256) : "NOT_DECLARED"} shop={shop} universe={universe} shopEntries={shopEntries} quoteHref={quoteHref} />
+            <SiteFooter meta={catalog?.meta ?? null} basis={catalog ? catalogBasis(catalog.families, catalog.meta.payload_sha256) : "NOT_DECLARED"} shop={shop} universe={universe} shopEntries={shopEntries} quoteHref={quoteHref} delivery={delivery} />
             <CompareBar />
             <MobileBottomNav quoteHref={quoteHref} />
           </CartProvider>

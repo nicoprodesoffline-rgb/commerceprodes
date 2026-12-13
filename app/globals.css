@@ -211,7 +211,9 @@ h1, h2, h3 { font-weight: 650; }
   .mega-panel { width: 100%; max-height: calc(100dvh - 198px); z-index: 100; }
   body.site-reduit .site-utility { display: none; }
   body.site-reduit .site-header-row { padding: 6px 0; }
-  body.site-reduit .site-brand, body.site-reduit .site-head-actions { display: none; }
+  /* Le tiroir du panier vit dans ce bloc : on masque les gestes, pas leur conteneur, pour qu'il puisse toujours s'ouvrir (barre basse). */
+  body.site-reduit .site-brand, body.site-reduit .site-head-action, body.site-reduit .site-head-cart [data-testid="cart-button"] { display: none; }
+  body.site-reduit .site-head-actions { position: absolute; }
   body.site-reduit .site-search { grid-row: 1; }
   .site-footer-grid { grid-template-columns: 1fr 1fr; gap: 18px; }
   .site-footer-brand { grid-column: 1 / -1; }

@@ -39,7 +39,7 @@ const shot = async (p, name) => {
   if (OUT) await p.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: false });
 };
 const crumbs = (p) => p.$$eval('nav[aria-label="Fil d\'Ariane"] li', (lis) => lis.map((li) => li.textContent.replace(/^\//, "").trim()));
-// V5 (spec 01 UX-C02 §2.2) : bouton « Catalogue » ; univers en boutons, chacun avec son lien « Voir tout l'univers » ; lien « Tout le catalogue » vers /recherche.
+// V5 (spec 01 UX-C02 §2.2) : bouton « Catalogue » ; univers en boutons, chacun avec son lien « Voir tout l'univers » ; lien « Tout le catalogue » vers l’atlas /catalogue.
 const TRIGGER = 'button[aria-controls]:has-text("Catalogue")';
 const openMenu = async (p) => {
   await p.click(TRIGGER);

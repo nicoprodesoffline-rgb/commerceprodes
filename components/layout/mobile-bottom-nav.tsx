@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CartCount } from "@/components/cart/cart-provider";
+import { CART_ADDED_EVENT, CartCount } from "@/components/cart/cart-provider";
 import { OPEN_CATALOGUE_EVENT } from "@/components/layout/category-menu";
 import { SelectionCount } from "@/components/layout/header-actions";
 
 /**
  * Barre de navigation basse du mobile (T-T04, V5 spec 01 UX-C02 §2.2) : Accueil, Catalogue, Sélection, Devis (Contact quand la demande en ligne
  * est fermée), Panier. « Catalogue » ouvre le méga-menu, focus dans sa recherche ; sans menu (catalogue indisponible), le lien mène au catalogue.
+ * « Panier » ouvre le tiroir du panier, comme l'en-tête (spec 01 §2.2, 03 UX-C14) ; sans script, c'est un lien vers /panier.
  * Le panier garde son compteur (lignes du panier de ce navigateur). Masquée dès 768 px et à l'impression.
  */
 export function MobileBottomNav({ quoteHref = "/devis" }: { quoteHref?: "/devis" | "/contact" }) {
@@ -34,6 +35,11 @@ export function MobileBottomNav({ quoteHref = "/devis" }: { quoteHref?: "/devis"
                   if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                   const opening = new Event(OPEN_CATALOGUE_EVENT, { cancelable: true });
                   if (!window.dispatchEvent(opening)) e.preventDefault();
+                } : t.href === "/panier" ? (e) => {
+                  // Comme « Panier » de l'en-tête : ouvre le tiroir (focus rendu à cet onglet à la fermeture) ; sans script ou sans <dialog>, lien vers /panier.
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || typeof HTMLDialogElement === "undefined" || pathname === "/panier") return;
+                  e.preventDefault();
+                  window.dispatchEvent(new CustomEvent(CART_ADDED_EVENT, { detail: { opener: e.currentTarget, recall: null } }));
                 } : undefined}
                 className={`flex min-h-[56px] items-center justify-center gap-1 px-1 text-xs font-medium text-ink ${current ? "border-t-2 border-signal bg-signal-subtle" : "border-t-2 border-transparent"}`}
               >
