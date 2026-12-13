@@ -6,12 +6,13 @@ import { Icon } from "@/components/layout/icons";
 import { MediaImage } from "@/components/site/media-image";
 import { count } from "@/components/site/format";
 import { useEffect, useId, useRef, useState } from "react";
-import type { Suggestion } from "@/lib/site-catalog/suggest";
+import type { CategorySuggestion, Suggestion } from "@/lib/site-catalog/suggest";
 
-type Answer = { results: Suggestion[]; total: number };
+type Answer = { results: Suggestion[]; total: number; categories?: CategorySuggestion[]; categoriesTotal?: number };
 
 /**
- * Recherche instantanée de l'en-tête (T-T05) : dès 2 caractères et 0,2 s de pause, jusqu'à 8 familles (image, nom, catégorie, prix tel que le serveur le retient).
+ * Recherche instantanée de l'en-tête (T-T05) : dès 2 caractères et 0,2 s de pause, jusqu'à 5 rubriques (chemin et nom, avec leur nombre total) puis jusqu'à 8 familles
+ * (image, nom, catégorie, prix tel que le serveur le retient) ; chaque lien est celui que donne le serveur (`href` : l'article exact pour une référence, V5 01 §2.3).
  * Entrée envoie le formulaire vers la page de résultats (sans script, c'est tout ce qui existe) ; Échap ou un clic à côté ferme ; la croix efface. Flèches : liste d'options
  * (combobox WAI-ARIA, `aria-activedescendant`). Le navigateur n'affiche que ce que le serveur renvoie ; il ne calcule aucun prix.
  */
@@ -62,15 +63,19 @@ export function LiveSearch() {
   }, [open]);
 
   const results = answer?.results ?? [];
+  const categories = answer?.categories ?? [];
+  const categoriesTotal = answer?.categoriesTotal ?? categories.length;
+  // Une seule liste d'options pour le clavier : les rubriques d'abord, puis les familles, dans l'ordre affiché.
+  const options = [...categories.map((c) => c.href), ...results.map((s) => s.href)];
   const optionId = (i: number) => `${listId}-o${i}`;
   const moreHref = `/recherche?q=${encodeURIComponent(value.trim())}`;
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Escape") { if (open) e.preventDefault(); /* le champ de recherche vide son contenu à Échap : ici Échap ferme seulement la liste */ setOpen(false); input.current?.focus(); return; }
-    if (!open || results.length === 0) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => (a + 1) % results.length); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (a <= 0 ? results.length - 1 : a - 1)); }
-    else if (e.key === "Enter" && active >= 0) { e.preventDefault(); window.location.assign(`/famille/${results[active]!.slug}`); }
+    if (!open || options.length === 0) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => (a + 1) % options.length); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (a <= 0 ? options.length - 1 : a - 1)); }
+    else if (e.key === "Enter" && active >= 0 && options[active]) { e.preventDefault(); window.location.assign(options[active]!); }
   }
 
   return (
@@ -100,12 +105,29 @@ export function LiveSearch() {
         )}
         <div id={listId} hidden={!open} className="site-suggestions" data-testid="live-search-panel">
           <p role="status" className="px-2 py-1 text-xs text-ink-3">
-            {busy ? "Recherche…" : failed ? "Suggestions indisponibles : lancez la recherche avec Entrée." : answer && answer.total === 0 ? `Aucun résultat pour « ${value.trim()} ».` : answer ? `${count(answer.total)} famille${answer.total > 1 ? "s" : ""}` : ""}
+            {busy ? "Recherche…" : failed ? "Suggestions indisponibles : lancez la recherche avec Entrée." : answer && answer.total === 0 && categories.length === 0 ? `Aucun résultat pour « ${value.trim()} ».` : answer && answer.total === 0 ? "Aucune famille ne correspond." : answer ? `${count(answer.total)} famille${answer.total > 1 ? "s" : ""}` : ""}
           </p>
           <ul role="listbox" aria-label="Suggestions">
-            {results.map((s, i) => (
+            {categories.length > 0 && (
+              <li role="presentation" className="site-suggestion-heading">
+                Catégories <span className="tabular">{categoriesTotal > categories.length ? `${categories.length} sur ${count(categoriesTotal)}` : count(categoriesTotal)}</span>
+              </li>
+            )}
+            {categories.map((c, i) => (
+              <li key={c.key} id={optionId(i)} role="option" aria-selected={i === active}>
+                <Link href={c.href} onClick={() => setOpen(false)} className={`site-suggestion-category ${i === active ? "bg-surface" : ""}`}>
+                  <span className="min-w-0">
+                    <small>{c.path.length ? c.path.join(" / ") : "Univers"}</small>
+                    <strong>{c.name}</strong>
+                  </span>
+                  <Icon name="arrow" size={16} />
+                </Link>
+              </li>
+            ))}
+            {categories.length > 0 && results.length > 0 && <li role="presentation" className="site-suggestion-heading">Produits</li>}
+            {results.map((s, j) => { const i = categories.length + j; return (
               <li key={s.slug} id={optionId(i)} role="option" aria-selected={i === active}>
-                <Link href={`/famille/${s.slug}`} onClick={() => setOpen(false)} className={`flex items-center gap-3 px-2 py-2 hover:bg-surface ${i === active ? "bg-surface" : ""}`}>
+                <Link href={s.href} onClick={() => setOpen(false)} className={`flex items-center gap-3 px-2 py-2 hover:bg-surface ${i === active ? "bg-surface" : ""}`}>
                   <MediaImage sha256={s.imageSha ?? null} alt="" width={320} className="h-16 w-16 shrink-0 text-[10px]!" />
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{s.name}</span>
@@ -114,7 +136,7 @@ export function LiveSearch() {
                   </span>
                 </Link>
               </li>
-            ))}
+            ); })}
           </ul>
           {answer && answer.total > 0 && <Link href={moreHref} className="mt-1 flex min-h-[44px] items-center justify-center border-t border-line px-2 text-sm font-medium hover:bg-surface">Voir tous les résultats →</Link>}
         </div>
