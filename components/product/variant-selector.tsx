@@ -50,7 +50,8 @@ export function VariantSelector({
   }
 
   return (
-    <div className="space-y-4" data-testid="variant-selector">
+    // V5, 02 UX-C08 : une rangée par axe, légende à gauche (« Longueur : 120 cm », valeur en gras), options compactes à droite, filets légers.
+    <div className="variant-grid grid min-w-0 gap-2.5 border-y border-[#dedfe1] py-3" data-testid="variant-selector">
       {ordered.map((option) => {
         const current = selected[option.axis];
         const values = option.values.filter(isShown);
@@ -71,10 +72,10 @@ export function VariantSelector({
         const greyed = values.filter((v) => !compatible(items, pinned, option.axis, v));
         const hintId = `${base}-${option.axis}-hint`;
         return (
-          <fieldset key={option.axis} aria-describedby={greyed.length > 0 ? hintId : undefined} data-axis={option.axis}>
-            <legend className="mb-2 text-sm font-medium">
+          <fieldset key={option.axis} aria-describedby={greyed.length > 0 ? hintId : undefined} data-axis={option.axis} className="grid min-w-0 grid-cols-[minmax(90px,130px)_minmax(0,1fr)] items-center gap-2.5 md:grid-cols-[minmax(120px,168px)_minmax(0,1fr)]">
+            <legend className="float-left w-full p-0 text-[13px] leading-[1.35] text-ink-2">
               {option.label}
-              {isShown(current) && <span className="font-normal text-ink-2"> : {axisValue(current)}</span>}
+              {isShown(current) && <span className="font-[650] text-ink"> : {axisValue(current)}</span>}
             </legend>
             <div className="flex flex-wrap gap-2">
               {values.map((value) => {
@@ -89,10 +90,10 @@ export function VariantSelector({
                     htmlFor={id}
                     title={swatchOnly ? (ok ? axisValue(value) : `${axisValue(value)} : ${greyedTitle}`) : ok ? undefined : greyedTitle}
                     className={[
-                      "relative inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[9px] border px-3 text-sm",
+                      "relative inline-flex min-h-[34px] min-w-[44px] cursor-pointer items-center justify-center rounded-[2px] border px-2.5 py-[5px] text-[13px] pointer-coarse:min-h-[44px]",
                       "has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink",
                       current === value
-                        ? "border-ink bg-ink font-medium text-white"
+                        ? "border-ink bg-[#eaeae8] font-medium text-ink"
                         : ok
                           ? "border-line-strong bg-white hover:border-ink-3"
                           : "border-dashed border-line-strong bg-surface text-ink-3 hover:border-ink-3",
@@ -112,7 +113,7 @@ export function VariantSelector({
                       className="sr-only"
                     />
                     {tint && (
-                      <span aria-hidden="true" className={`${swatchOnly ? "h-6 w-6" : "mr-2 h-4 w-4"} shrink-0 rounded-full border border-line-strong${swatchOnly && current === value ? " ring-2 ring-white" : ""}`} style={tint} />
+                      <span aria-hidden="true" className={`${swatchOnly ? "h-6 w-6" : "mr-2 h-4 w-4"} shrink-0 rounded-full border border-line-strong${swatchOnly && current === value ? " ring-1 ring-ink ring-offset-1" : ""}`} style={tint} />
                     )}
                     {swatchOnly ? <span className="sr-only">{axisValue(value)}</span> : axisValue(value)}
                     {!ok && <span className="sr-only"> (aucune variante avec vos choix : un clic ajuste les autres choix)</span>}
@@ -121,7 +122,7 @@ export function VariantSelector({
               })}
             </div>
             {greyed.length > 0 && (
-              <p id={hintId} className="mt-1.5 text-xs text-ink-2">
+              <p id={hintId} className="col-span-full text-xs text-ink-2">
                 Grisé : aucune variante publiée{others.length > 0 ? <> avec {others.map((o) => `${o.label} « ${axisValue(pinned[o.axis]!)} »`).join(" et ")}</> : null} :{" "}
                 {greyed.map(axisValue).join(", ")}. Un clic ajuste les autres choix.
               </p>
@@ -129,7 +130,7 @@ export function VariantSelector({
           </fieldset>
         );
       })}
-      <p role="status" aria-live="polite" className="text-xs text-ink-2" data-testid="variant-adjusted">
+      <p role="status" aria-live="polite" className="text-xs text-ink-2 empty:hidden" data-testid="variant-adjusted">
         {adjusted.length > 0 && <>Autres choix ajustés pour garder une variante publiée : {adjusted.map((a) => (isShown(a.from) ? `${labelOf(a.axis)} « ${axisValue(a.from)} » → « ${axisValue(a.to)} »` : `${labelOf(a.axis)} « ${axisValue(a.to)} »`)).join(", ")}.</>}
       </p>
     </div>

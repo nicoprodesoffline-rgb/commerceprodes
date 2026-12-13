@@ -2,7 +2,7 @@
  * Paliers SELL de la variante choisie : CHAQUE ligne est la sélection C0 `selectPrice` d'un palier publié à
  * l'instant serveur (`priceRows`, lib/site-catalog/view.ts, revue A2 F-04), ou le code C0 qui l'empêche.
  * Aucun calcul, aucun test local de date ou de quantité. `selectedRateId` = fenêtre retenue par le SERVEUR pour la
- * quantité saisie (aperçu), jamais déduite localement. Attributs `data-rate-id` / `data-tier` / `data-unavailable`
+ * quantité saisie (aperçu), jamais déduite localement ; sa ligne est gris neutre avec un trait encre, jamais rouge (V5, 02 §9.1). Attributs `data-rate-id` / `data-tier` / `data-unavailable`
  * conservés (tests A2).
  */
 import { basisLabel, money, quantityRange } from "@/components/site/format";
@@ -55,14 +55,14 @@ export function PriceGrid({ rows, selectedRateId, caption = "Prix selon la quant
                 data-rate-id={r.rate_id ?? undefined}
                 data-tier={r.tier_quantity}
                 aria-current={current ? "true" : undefined}
-                className={`border-b border-line ${current ? "bg-signal-subtle" : ""}`}
+                className={`border-b border-line ${current ? "bg-[#eaeae8] shadow-[inset_2px_0_#404144]" : ""}`}
               >
-                <td className="py-3 pr-3">
+                <td className="py-3 pr-3 pl-1">
                   {quantityRange(r.quantity_min, r.quantity_max)}
-                  {current && <span className="mt-1 block text-xs font-medium text-signal">Quantité choisie</span>}
+                  {current && <span className="mt-1 block text-xs font-medium text-[#454648]">Quantité choisie</span>}
                   {r.economy && <span className="mt-1 block text-xs font-medium text-signal" data-testid="economy">Vous économisez {money(r.economy)}{pack ? " par lot" : ""}</span>}
                 </td>
-                <td className="py-3 text-right font-semibold">
+                <td className="py-3 pr-1 text-right font-semibold">
                   {r.reference_amount && <s className="mr-2 font-normal text-ink-3" data-testid="reference-price">{money(r.reference_amount)}</s>}
                   {money(r.unit_amount ?? "")}{showBasis && <> <span className="font-normal">{basisLabel(r.tax_basis_or_status)}</span></>}
                 </td>

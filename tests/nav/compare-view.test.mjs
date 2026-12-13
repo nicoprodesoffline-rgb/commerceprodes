@@ -212,3 +212,14 @@ test("AA (SOURCES, 02 UX-C09) : un prix en échec propose « Réessayer » dans 
   assert.equal(text(byTestId(v.col("banc-rivage~1"), "compare-price")[0]), "Vérification…", "la colonne repart en vérification");
   assert.equal(text(byTestId(v.col("banc-rivage"), "compare-price")[0]).replace(/\s/g, " "), "198,00 € HT", "l'autre colonne garde son prix");
 });
+
+test("B16 (décision de l'Owner du 13/12) : caractéristiques publiques alignées par libellé entre colonnes, tiret si absente", () => {
+  const withSpecs = FAMILIES.map((f) => ({ ...f, items: f.items.map((i) => ({ ...i, characteristics: i.public_item_key === "PI-900101" ? [{ label: "Matière", value: "Pin" }, { label: "Assise", value: "Lattes" }] : i.public_item_key === "PI-900300" ? [{ label: "Matière", value: "Chêne" }] : [] })) }));
+  FAMILIES.splice(0, FAMILIES.length, ...withSpecs);
+  const v = view({ slots: THREE, configs: ORACLE });
+  const rows = (id) => byTestId(v.col(id), "compare-spec").map((n) => text(n));
+  assert.deepEqual(rows("banc-rivage"), ["MatièrePin", "AssiseLattes"]);
+  assert.deepEqual(rows("table-concorde"), ["MatièreChêne", "Assise—"], "même lignes, tiret si absente");
+  assert.deepEqual(rows("banc-rivage~1"), ["Matière—", "Assise—"]);
+  assert.equal(v.col("banc-rivage").props.style.gridRow, "span 11", "8 lignes fixes + 2 caractéristiques + délai : sous-grille alignée");
+});

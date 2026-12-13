@@ -88,8 +88,8 @@ function dateless<Row>(row: Row): DatelessRow<Row> {
 }
 
 /**
- * Un article de la lecture E7 : la forme de la fiche, son lot X+Y s'il en a un (texte informatif, le prix reste celui du lot) et, seulement si la projection reçoit la
- * règle des libellés réservés, ses caractéristiques publiques (B16, en attente d'une décision de l'Owner : la route ne les publie pas).
+ * Un article de la lecture E7 : la forme de la fiche, son lot X+Y s'il en a un (texte informatif, le prix reste celui du lot) et, quand la projection reçoit la
+ * règle des libellés réservés, ses caractéristiques publiques (B16 : « champs publics seulement », décision de l'Owner du 13/12).
  */
 export type FamilyItem<Row> = FamilyItemView<Row> & { characteristics?: Shown[]; pack?: { paid_units: number; free_units: number } };
 

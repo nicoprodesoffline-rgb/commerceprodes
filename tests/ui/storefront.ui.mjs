@@ -342,9 +342,11 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await scene("F_SIMPLE_READY.activate_first");
     const page = await newPage(VIEWPORTS.mobile);
     await page.goto(BASE + "/famille/chaise-demo");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    // V5, 02 §9.1 (accord EC du 13/12) : le prix unitaire est le grand prix ; à 1, pas de total redondant ; à 2, le sous-total du serveur.
+    await page.locator('[data-testid="qty-price"][data-quote-state="line"][data-quote-quantity="1"]').waitFor();
     await page.getByRole("button", { name: "Augmenter la quantité" }).click();
-    await page.getByTestId("qty-price").getByText(/Pour 2 : 38,50 € HT l’unité|Pour 2 : 38,50\s€ HT/).waitFor();
+    await page.getByTestId("qty-price").getByText(/Pour 2 : 77,00\s€ HT/).waitFor();
+    assert.match((await page.getByTestId("product-price").innerText()).replace(/\s+/g, " ").trim(), /^38,50 ?€ ?HT$/);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/commande");
@@ -745,7 +747,8 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     for (const [vp, size] of [["desktop", VIEWPORTS.desktop], ["mobile", VIEWPORTS.mobile]]) {
       const page = await newPage(size);
       await page.goto(BASE + "/famille/panneau-paliers");
-      for (const [heading, id] of [["Qui vont avec, ou peuvent aller avec", "related-h"], ["Similaires mais autres fournisseurs ou autre gamme de prix", "upsell-h"], ["Produits similaires", "similar-h"]]) {
+      // Titres V5, 02 UX-C11 §11.2 (accord EC du 13/12) : les titres seulement, la règle et l'état « test faux connu » restent.
+      for (const [heading, id] of [["Produits complémentaires", "related-h"], ["Autres gammes à découvrir", "upsell-h"], ["Produits similaires", "similar-h"]]) {
         const sectionOf = page.locator(`section[aria-labelledby="${id}"]`);
         await sectionOf.waitFor();
         assert.equal(await sectionOf.getByRole("heading", { name: heading }).count(), 1, `${heading} (${vp})`);
@@ -803,7 +806,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     assert.match(await row.innerText(), /Accessoire · Rouge/);
     await page.waitForURL((u) => u.searchParams.get("article") !== accessory, { timeout: 5000 }); // l'adresse porte le produit affiché
     await shot(page, "U17-accessoire-coche");
-    await page.getByRole("button", { name: "Ajouter au panier · 2 articles" }).click();
+    await page.getByRole("button", { name: "Ajouter au panier (2)" }).click(); // V5, 02 §9.1 : le nombre de lignes entre parenthèses (accord EC du 13/12)
     await page.getByTestId("drawer-line").nth(1).waitFor();
     const lines = await page.getByTestId("drawer-line").allInnerTexts();
     assert.equal(lines.length, 2, "un seul clic : deux lignes dans le panier");
@@ -824,13 +827,11 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       assert.equal(axes.includes("type") || axes.includes("accessoire"), false, `ni « Type », ni « Choix de l'accessoire » : ${axes}`);
       assert.equal(await page.getByTestId("accessory-locked").count(), 0, "plus de sélecteur grisé (110e série remplacée)");
       assert.equal(keys.some((k) => page.url().includes(k)), false, "ouverture sur le produit");
-      assert.equal(await page.locator("#accessoires-h").innerText(), "Des accessoires sont également disponibles pour ce produit");
+      // V5, 02 UX-C10 (correctif Owner du 13/12, accord EC) : tableau « Accessoires compatibles », TOUS les accessoires, sans « Voir les N ».
+      assert.equal(await page.locator("#accessoires-h").innerText(), "Accessoires compatibles");
       const rows = page.getByTestId("accessory-row");
-      assert.equal(await rows.count(), Math.min(4, names.length), "quatre accessoires au plus");
-      if (names.length > 4) {
-        await page.getByTestId("accessory-all").getByText(`Voir les ${names.length} accessoires`).click();
-        assert.equal(await rows.count(), names.length);
-      } else assert.equal(await page.getByTestId("accessory-all").count(), 0);
+      assert.equal(await rows.count(), names.length, "tous les accessoires, sans plafond");
+      assert.equal(await page.getByTestId("accessory-all").count(), 0);
       assert.deepEqual(await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-key"))), keys);
       const texts = await rows.allInnerTexts();
       names.forEach((n, i) => { assert.match(texts[i], new RegExp(n)); assert.match(texts[i], /Réf\. /); });
@@ -860,7 +861,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       await qty.fill(q);
       assert.equal(await rows.first().getByTestId("accessory-minimum").count(), 0);
       await page.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
-      await page.getByRole("button", { name: "Ajouter au panier · 2 articles" }).click();
+      await page.getByRole("button", { name: "Ajouter au panier (2)" }).click();
       await page.getByTestId("drawer-line").nth(1).waitFor();
       assert.equal(await page.getByTestId("drawer-line").count(), 2, "un seul clic : deux lignes dans le panier");
       assert.match((await page.getByTestId("drawer-line").allInnerTexts()).join(" | "), new RegExp(`${names[0]}\\s+Accessoire de `), "la ligne d'accessoire porte son nom, puis « Accessoire de <famille> »");
@@ -868,34 +869,34 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       await page.keyboard.press("Escape");
       await page.getByTestId("cart-drawer").waitFor({ state: "hidden" }).catch(() => {});
       // DA7 : le produit passe à 0, le bouton ne compte plus que l'accessoire, le lien s'inverse.
-      await page.getByTestId("accessories-only").getByText("Commander seulement les accessoires").click();
+      await page.getByTestId("accessories-only").getByText("Commander uniquement les accessoires").click(); // V5 : « uniquement »
       assert.equal(await page.locator("#qty-gmce-demo").inputValue(), "0");
       assert.equal(await summary.count(), 1, "produit à 0 : sa ligne est masquée (UX Forge, 08/12)");
       assert.match(await summary.nth(0).innerText(), new RegExp(`^${q} × ${names[0]}`));
-      await page.getByRole("button", { name: "Ajouter au panier · 1 article" }).waitFor();
+      await page.getByRole("button", { name: "Ajouter au panier (1)" }).waitFor();
       assert.equal(await page.getByTestId("accessories-only").innerText(), "Commander aussi ce produit");
       await page.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
       await shot(page, `U17b-${names.length}-accessoires-seuls-1440`);
       await page.getByTestId("accessories-only").click();
       assert.notEqual(await page.locator("#qty-gmce-demo").inputValue(), "0", "« Commander aussi ce produit » rend la quantité du produit");
-      await page.getByRole("button", { name: "Ajouter au panier · 2 articles" }).waitFor();
-      // Décocher : la quantité se grise, le bouton ne compte plus que le produit ; jamais « — » dans le total.
+      await page.getByRole("button", { name: "Ajouter au panier (2)" }).waitFor();
+      // Décocher : la quantité se grise, le bouton ne compte plus que le produit ; sans accessoire coché, pas de récapitulatif (V5, 02 §9.1).
       await box.uncheck();
-      assert.equal((await page.getByTestId("order-summary").innerText()).includes("—"), false);
+      assert.equal(await page.getByTestId("order-summary").count(), 0);
       assert.equal(await qty.isDisabled(), true);
-      await page.getByRole("button", { name: "Ajouter au panier · 1 article" }).waitFor();
+      await page.getByRole("button", { name: "Ajouter au panier (1)" }).waitFor();
       await page.context().close();
     });
   }
 
-  test("U17c — DA6 : le produit ajouté seul ouvre « Ajouté au panier », « Souvent pris avec ce produit », « Ajouter aussi » ; téléphone 390 : barre du bas avec le total et un seul bouton", async () => {
+  test("U17c — DA6 : le produit ajouté seul ouvre « Ajouté au panier », « Souvent pris avec ce produit », « Ajouter aussi » ; téléphone 390 : un seul bouton, dans l'encadré d'achat, non fixe", async () => {
     await scene("F_GMCE_VARIANTS.activate");
     const names = ["Housse inventée", "Coussin inventé"];
     const keys = await makeGmceAccessories(DB, names);
     const page = await newPage();
     await page.goto(BASE + "/famille/gmce-demo");
     await page.getByTestId("accessory-picker").waitFor();
-    await page.getByRole("button", { name: "Ajouter au panier · 1 article" }).click();
+    await page.getByRole("button", { name: "Ajouter au panier (1)" }).click(); // V5, 02 §9.1 : le nombre de lignes entre parenthèses
     const recall = page.getByTestId("drawer-recall");
     await recall.waitFor();
     assert.equal(await page.locator("#tiroir-titre").innerText(), "Ajouté au panier");
@@ -920,16 +921,18 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     assert.equal(await page.locator("#tiroir-titre").innerText(), "Mon panier", "le bouton Panier ouvre le panier ordinaire");
     assert.equal(await page.getByTestId("drawer-line").count(), 2, "le produit et l'accessoire ajouté aussi");
     await page.context().close();
-    // Téléphone : les blocs s'empilent ; la barre du bas garde le total et le seul bouton « Ajouter au panier (2) ».
+    // Téléphone (V5, 01 UX-C01 « pas de bouton fixe recouvrant », accord EC du 13/12) : les blocs s'empilent ; le seul bouton « Ajouter au panier (2) »
+    // est dans l'encadré d'achat, sans position fixe ; le total reste dans le récapitulatif de l'encadré.
     const phone = await newPage(VIEWPORTS.mobile);
     await phone.goto(BASE + `/famille/gmce-demo?article=${keys[0]}`);
     await phone.getByTestId("accessory-picker").waitFor();
-    await phone.getByRole("button", { name: "Ajouter au panier (2)" }).waitFor();
+    const add = phone.getByRole("button", { name: "Ajouter au panier (2)" });
+    await add.waitFor();
     assert.equal(await phone.getByRole("button", { name: /Ajouter au panier/ }).count(), 1, "un seul bouton d'ajout");
-    const bar = phone.getByTestId("add-bar");
-    assert.equal(await bar.evaluate((e) => getComputedStyle(e).position), "fixed");
-    await phone.waitForFunction(() => !document.querySelector("[data-testid=add-bar]")?.textContent?.includes("…"));
-    assert.match(await bar.innerText(), /Total[\s\S]*\d/);
+    assert.equal(await add.evaluate((e) => !!e.closest("[data-testid=purchase-box]")), true, "dans l'encadré d'achat");
+    assert.equal(await add.evaluate((e) => { for (let n = e; n; n = n.parentElement) if (["fixed", "sticky"].includes(getComputedStyle(n).position)) return true; return false; }), false, "ni fixe ni collant");
+    await phone.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
+    assert.match(await phone.getByTestId("summary-total").innerText(), /Total[\s\S]*\d/);
     await assertNoHScroll(phone, "fiche à accessoires, 390");
     await shot(phone, "U17c-fiche-390");
     await phone.context().close();
@@ -954,7 +957,9 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     assert.equal(flat(await page.getByTestId("product-price").innerText()).includes("Lot de 11"), true, "le prix est dit pour le « Lot de 11 »");
     await page.locator("input[id^=qty-]").fill("2");
     await page.getByTestId("qty-price").getByText(/Pour 2 × Lot de 11/).waitFor();
-    assert.match(flat(await page.getByTestId("qty-price").innerText()), /Pour 2 × Lot de 11 : 110,00 €.* chacun, soit 220,00 €.* pour la ligne/);
+    // V5, 02 §9.1 (accord EC du 13/12, cette assertion seulement) : sous la quantité, le sous-total du serveur ; le prix du lot reste le grand prix, avec « Lot de 11 ».
+    assert.match(flat(await page.getByTestId("qty-price").innerText()), /Pour 2 × Lot de 11 : 220,00 € HT/);
+    assert.match(flat(await page.getByTestId("product-price").innerText()), /110,00.*Lot de 11/);
     assert.equal(flat(await page.locator("main").innerText()).includes("Prix unitaire"), false, "la grille ne dit pas « Prix unitaire »");
     await shot(page, "U19-lot-de-10-quantite-2");
     await page.getByRole("button", { name: "Ajouter au panier" }).click();

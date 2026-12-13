@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { KEYS, LIMITS, toggleInList, useLocalList } from "@/components/site/local-list";
+import { KEYS, LIMITS, toggleInList, useCompareSlots, useLocalList } from "@/components/site/local-list";
 
 /** `icon` : le cercle de 34 px des cartes (V5 .cx-fav), dans une cible de 44 px ; le nom reste écrit pour les lecteurs d'écran, l'état est dit par `aria-pressed`. */
 export type ListButtonVariant = "default" | "icon";
@@ -41,17 +41,35 @@ export function WishlistButton({ slug, name, compact = false, variant = "default
   );
 }
 
-/** « Comparer » (au plus 4 familles). Quand la liste est pleine, le refus est dit à côté du bouton (V5, 02 UX-C13), sans retirer un autre produit. */
+/**
+ * « Comparer » (au plus 4 configurations, familles et copies comprises). Plein : le refus est dit à côté du bouton (V5, 02 UX-C13), sans retirer une autre
+ * configuration. Décocher une famille qui a d'autres configurations dans le comparateur : le premier clic prévient, le second retire tout (relecture PARCOURS P3).
+ */
 export function CompareButton({ slug, name, variant = "default" }: { slug: string; name: string; variant?: ListButtonVariant }) {
   const list = useLocalList(KEYS.compare);
+  const slots = useCompareSlots();
   const [full, setFull] = useState(false);
+  const [warned, setWarned] = useState(false);
   const on = list.includes(slug);
-  const toggle = () => setFull(toggleInList(KEYS.compare, slug) === "max");
-  const refusal = full && !on && (
-    <span role="alert" className={`mt-1 text-xs text-caution${variant === "icon" ? " absolute right-0 top-full z-10 w-max max-w-[16rem] rounded-[3px] border border-line bg-white p-2 shadow-lg" : ""}`}>
-      Maximum atteint : {LIMITS[KEYS.compare]} produits à comparer. Retirez-en un pour en ajouter un autre.
+  const copies = slots.filter((s) => s.slug === slug).length - 1;
+  const toggle = () => {
+    if (on && copies > 0 && !warned) {
+      setWarned(true);
+      return;
+    }
+    setWarned(false);
+    setFull(toggleInList(KEYS.compare, slug) === "max");
+  };
+  const bubble = variant === "icon" ? " absolute right-0 top-full z-10 w-max max-w-[16rem] rounded-[3px] border border-line bg-white p-2 shadow-lg" : "";
+  const refusal = full && !on ? (
+    <span role="alert" className={`mt-1 text-xs text-caution${bubble}`}>
+      Maximum atteint : {LIMITS[KEYS.compare]} configurations à comparer. Retirez-en une pour en ajouter une autre.
     </span>
-  );
+  ) : warned && on && copies > 0 ? (
+    <span role="alert" className={`mt-1 text-xs text-caution${bubble}`} data-testid="compare-copies-warning">
+      Ce produit a {copies + 1} configurations dans le comparateur : cliquez de nouveau pour toutes les retirer.
+    </span>
+  ) : null;
   if (variant === "icon") {
     return (
       <span className="relative inline-flex">

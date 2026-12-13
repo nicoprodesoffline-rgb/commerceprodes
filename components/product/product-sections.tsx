@@ -32,9 +32,20 @@ export function ProductCharacteristics({ items }: SectionItems<ProductCharacteri
   );
 }
 
-export function ProductDocuments({ items }: SectionItems<ProductDocument>) {
+/** `bare` : la liste seule, dans l'onglet « Documents » de la fiche (V5, 02 UX-C11) : l'onglet porte déjà le titre. */
+export function ProductDocuments({ items, bare = false }: SectionItems<ProductDocument> & { bare?: boolean }) {
   const visible = visibleSectionItems(items);
   if (!visible) return null;
+  const list = (
+    <ul className="space-y-2">
+      {visible.map((item, index) => (
+        <li key={`${item.href}-${index}`}>
+          <Link href={item.href} className="inline-flex min-h-[44px] items-center gap-2 text-signal underline underline-offset-4 [overflow-wrap:anywhere]"><span aria-hidden="true" className="rounded-[2px] border border-line px-1 text-[10px] font-semibold text-ink-2">PDF</span>{item.label}</Link>
+        </li>
+      ))}
+    </ul>
+  );
+  if (bare) return list;
   return (
     <section aria-labelledby="documents-h" className={sectionClass}>
       <h2 id="documents-h" className={headingClass}>Documents</h2>
@@ -63,11 +74,11 @@ function ProductRow({ items, title, id }: { items: readonly ProductFamilyCard[];
 export function RelatedProducts({ items }: SectionItems<ProductFamilyCard>) {
   const visible = visibleSectionItems(items);
   if (!visible) return null;
-  return <ProductRow items={visible} title="Qui vont avec, ou peuvent aller avec" id="related-h" />;
+  return <ProductRow items={visible} title="Produits complémentaires" id="related-h" />; // V5, 02 UX-C11 §11.2
 }
 
 export function UpsellProducts({ items }: SectionItems<ProductFamilyCard>) {
   const visible = visibleSectionItems(items);
   if (!visible) return null;
-  return <ProductRow items={visible} title="Similaires mais autres fournisseurs ou autre gamme de prix" id="upsell-h" />;
+  return <ProductRow items={visible} title="Autres gammes à découvrir" id="upsell-h" />; // V5, 02 UX-C11 §11.2
 }

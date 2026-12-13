@@ -220,7 +220,7 @@ test("P0-2 produit sur devis : « Commander seulement les accessoires » laisse 
   tree = b.set("qty", "0");
   assert.ok(b.addButton(), "accessoires seuls : le bouton d'ajout revient");
   assert.equal(b.addButton().props.disabled, false);
-  assert.match(text(b.addButton()), /1 article/);
+  assert.equal(text(b.addButton()), "Ajouter au panier (1)");
   assert.match(b.quoteButton().props.className, /bg-white/, "le devis redevient l'action secondaire");
   assert.equal(byTestId(tree, "accessories-only-hint").length, 0);
   tree = b.set("picked", {});
@@ -282,6 +282,7 @@ function listButtons(lists, toggled = []) {
     "@/components/site/local-list": {
       KEYS: { wishlist: "w", compare: "c" }, LIMITS: { w: 50, c: 4 },
       useLocalList: (key) => lists[key] ?? [],
+      useCompareSlots: () => (lists.c ?? []).map((slug) => ({ id: slug, slug })).concat(lists.copies ?? []),
       toggleInList: (key, slug) => { toggled.push([key, slug]); return lists.result ?? "added"; },
     },
   });
@@ -324,7 +325,7 @@ test("list-buttons « icon » : cercle de 34 dans une cible de 44, texte gardé 
   assert.deepEqual(toggled.pop(), ["c", "banc-invente"]);
 });
 
-test("Comparer plein (V5, 02 UX-C13) : « Maximum atteint… Retirez-en un », sans retrait automatique, pour les deux variantes", () => {
+test("Comparer plein (V5, 02 UX-C13) : « Maximum atteint… configurations… Retirez-en une », sans retrait automatique, pour les deux variantes", () => {
   for (const variant of [undefined, "icon"]) {
     const b = listButtons({ w: [], c: ["a", "b", "c", "d"], result: "max" });
     b.h.reset();
@@ -333,7 +334,7 @@ test("Comparer plein (V5, 02 UX-C13) : « Maximum atteint… Retirez-en un », s
     b.h.reset();
     tree = expand(b.CompareButton({ slug: "e", name: "E", variant }));
     const alert = nodes(tree, (n) => n.props?.role === "alert")[0];
-    assert.equal(text(alert), "Maximum atteint : 4 produits à comparer. Retirez-en un pour en ajouter un autre.");
+    assert.equal(text(alert), "Maximum atteint : 4 configurations à comparer. Retirez-en une pour en ajouter une autre.", "relecture PARCOURS P3 : ce sont des configurations");
   }
 });
 
@@ -475,4 +476,121 @@ test("Rappel DA6 du tiroir (TRANSACTION d2b676c7) : un accessoire sur devis port
   assert.equal(calls.length, 1, "le produit seul");
   const suggestions = calls[0][2].recall.suggestions;
   assert.deepEqual(suggestions.map((s) => [s.draft.public_item_key, s.quoteOnly === true, s.price === null]), [["PI-A0", false, false], ["PI-A1", true, true]]);
+});
+
+test("relecture PARCOURS P3 : décocher « Comparer » d'une famille qui a d'autres configurations prévient d'abord ; le second clic retire tout", () => {
+  for (const variant of [undefined, "icon"]) {
+    const toggled = [];
+    const b = listButtons({ w: [], c: ["banc-rivage", "table"], copies: [{ id: "banc-rivage~1", slug: "banc-rivage" }] }, toggled);
+    b.h.reset();
+    let tree = expand(b.CompareButton({ slug: "banc-rivage", name: "Banc", variant }));
+    nodes(tree, (n) => n.type === "button")[0].props.onClick();
+    assert.deepEqual(toggled, [], "premier clic : rien n'est retiré");
+    b.h.reset();
+    tree = expand(b.CompareButton({ slug: "banc-rivage", name: "Banc", variant }));
+    assert.equal(text(byTestId(tree, "compare-copies-warning")[0]), "Ce produit a 2 configurations dans le comparateur : cliquez de nouveau pour toutes les retirer.");
+    nodes(tree, (n) => n.type === "button")[0].props.onClick();
+    assert.deepEqual(toggled, [["c", "banc-rivage"]], "second clic : retiré");
+  }
+  // Sans copie : un seul clic retire, sans avertissement.
+  const toggled = [];
+  const b = listButtons({ w: [], c: ["table"] }, toggled);
+  b.h.reset();
+  const tree = expand(b.CompareButton({ slug: "table", name: "Table" }));
+  nodes(tree, (n) => n.type === "button")[0].props.onClick();
+  assert.deepEqual(toggled, [["c", "table"]]);
+});
+
+test("B16 (décision de l'Owner du 13/12) et 02 UX-C11 : onglet Caractéristiques de la variante choisie, après Description et avant Documents ; absent sans caractéristique", () => {
+  const b = buyBox({ secondProduct: true });
+  const props = (tree) => nodes(tree, (n) => typeof n.type === "function" && n.type.name === "ProductTabs")[0].props;
+  // Sans caractéristique publiée : seuls les axes utiles de la variante (Coloris), jamais « Type ».
+  let tabs = props(b.tree()).tabs;
+  assert.deepEqual(tabs.map((t) => t.id), ["caracteristiques"]);
+  const specs = (tab) => nodes(tab.content, (n) => n.type === "div" && n.key).map((d) => text(d));
+  assert.deepEqual(specs(tabs[0]), ["ColorisRouge"]);
+  const h = hooks();
+  const { FamilyBuyBox } = load("components/product/family-buy-box.tsx", {
+    ...common(h.react),
+    "@/components/product/price-grid": { PriceGrid: () => null },
+    "@/components/product/variant-selector": { VariantSelector: function VariantSelector() { return null; } },
+    "@/components/product/accessory-picker": { AccessoryPicker: function AccessoryPicker() { return null; }, firstTierPrice: () => null },
+  });
+  const tree = FamilyBuyBox({
+    familyName: "Banc inventé", familySlug: "banc-invente", schema: [{ axis: "longueur", label: "Longueur", values: ["150"] }],
+    items: [{ public_item_key: "PI-1", variant_axes: { longueur: "150" }, axes: [{ label: "Longueur", value: "150" }], image_sha256: null, rows: [tier(1, "10.00")],
+      characteristics: [{ label: "Matière", value: "Acier" }, { label: "Longueur", value: "150 cm" }] }],
+    tabs: [{ id: "documents", label: "Documents", content: null }, { id: "description", label: "Description", content: null }],
+  });
+  tabs = props(tree).tabs;
+  assert.deepEqual(tabs.map((t) => t.id), ["description", "caracteristiques", "documents"], "ordre V5");
+  assert.deepEqual(specs(tabs[1]), ["MatièreAcier", "Longueur150 cm"], "la caractéristique publiée l'emporte sur l'axe de même libellé, sans doublon");
+  const none = FamilyBuyBox({ familyName: "X", familySlug: "x", schema: [], items: [{ public_item_key: "PI-2", variant_axes: {}, axes: [], image_sha256: null, rows: [tier(1, "1.00")] }] });
+  assert.deepEqual(props(none).tabs, [], "ni caractéristique ni axe : aucun onglet, aucun bloc vide");
+});
+
+test("R05 (01 C06, studio du catalogue) : « ?quantite= » donne la quantité de départ ; sous le minimum, remontée avec le message ; invalide, ignorée ; aucun ajout au panier", () => {
+  const added = [];
+  const render = (initialQuantity, minimum = 5) => {
+    const h = hooks();
+    const { FamilyBuyBox, startQuantity } = load("components/product/family-buy-box.tsx", {
+      ...common(h.react),
+      "@/components/cart/cart-provider": { MAX_QUANTITY: 1000000, useCart: () => ({ add(...a) { added.push(a); }, lines: [] }) },
+      "@/components/product/price-grid": { PriceGrid: () => null },
+      "@/components/product/variant-selector": { VariantSelector: function VariantSelector() { return null; } },
+      "@/components/product/accessory-picker": { AccessoryPicker: function AccessoryPicker() { return null; }, firstTierPrice: () => null },
+    });
+    const tree = FamilyBuyBox({
+      familyName: "Banc inventé", familySlug: "banc-invente", schema: [], initialQuantity,
+      items: [{ public_item_key: "PI-1", variant_axes: {}, axes: [], image_sha256: null, rows: [tier(minimum, "10.00"), tier(20, "8.00")] }],
+    });
+    const input = nodes(tree, (n) => n.type === "input" && n.props.id === "qty-banc-invente")[0];
+    return { value: input.props.value, note: byTestId(tree, "qty-note").map((n) => text(n))[0] ?? null, startQuantity };
+  };
+  assert.deepEqual([render("20").value, render("20").note], ["20", null], "au palier 20 : la fiche part de 20");
+  assert.deepEqual([render("3").value, render("3").note], ["5", "Quantité remise au minimum de commande : 5."], "plus bas que le minimum : remontée, message habituel");
+  for (const bad of ["abc", "1,5", "-2", "", "99999999"]) assert.deepEqual([render(bad).value, render(bad).note], ["5", null], `« ${bad} » ignorée`);
+  assert.deepEqual([render(undefined).value, render(undefined).note], ["5", null], "sans paramètre : le minimum");
+  const { startQuantity } = render(undefined);
+  assert.deepEqual(startQuantity("0", 1), { raw: "1", note: null }, "jamais « 0 » (ce serait « accessoires seuls »)");
+  assert.deepEqual(added, [], "aucun ajout implicite au panier");
+  const page = readFileSync(new URL("../../app/famille/[slug]/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /initialQuantity=\{typeof quantite === "string" \? quantite : undefined\}/, "la fiche lit « quantite » de l'adresse");
+  // Le lien du studio (CATALOGUE, 01 C06) porte le même paramètre que la fiche lit.
+  const studio = readFileSync(new URL("../../components/catalog/studio.tsx", import.meta.url), "utf8");
+  assert.match(studio, /\/famille\/\$\{family\.slug\}\?article=\$\{encodeURIComponent\(item\.public_item_key\)\}\$\{quantity !== null \? `&quantite=\$\{quantity\}` : ""\}/);
+});
+
+test("R05 (EC, 13/12) : « ?quantite= » est lu une fois puis retiré de l'adresse, sans rechargement ; « ?article= » et les autres paramètres restent", () => {
+  const effects = [];
+  const h = hooks();
+  const react = { ...h.react, useEffect(fn) { effects.push(fn); } };
+  const { FamilyBuyBox } = load("components/product/family-buy-box.tsx", {
+    ...common(react),
+    "@/components/product/price-grid": { PriceGrid: () => null },
+    "@/components/product/variant-selector": { VariantSelector: function VariantSelector() { return null; } },
+    "@/components/product/accessory-picker": { AccessoryPicker: function AccessoryPicker() { return null; }, firstTierPrice: () => null },
+  });
+  const replaced = [];
+  const saved = globalThis.window;
+  const urlEffect = (href) => {
+    globalThis.window = { location: { href }, history: { state: null, replaceState: (_s, _t, url) => replaced.push(url) } };
+    effects.length = 0;
+    h.reset();
+    const tree = FamilyBuyBox({
+      familyName: "Banc inventé", familySlug: "banc-invente", schema: [], initialQuantity: "20",
+      items: [{ public_item_key: "PI-1", variant_axes: {}, axes: [], image_sha256: null, rows: [tier(5, "10.00"), tier(20, "8.00")] }],
+    });
+    effects.filter((fn) => String(fn).includes("replaceState")).forEach((fn) => fn());
+    return nodes(tree, (n) => n.type === "input" && n.props.id === "qty-banc-invente")[0].props.value;
+  };
+  try {
+    assert.equal(urlEffect("https://site.test/famille/banc-invente?article=PI-1&quantite=20&tri=a"), "20", "la quantité transférée est lue");
+    assert.deepEqual(replaced, ["/famille/banc-invente?article=PI-1&tri=a"], "retirée de l'adresse, « article » et le reste gardés");
+    replaced.length = 0;
+    urlEffect("https://site.test/famille/banc-invente?article=PI-1");
+    assert.deepEqual(replaced, [], "adresse déjà propre : aucune réécriture");
+  } finally {
+    globalThis.window = saved;
+  }
 });

@@ -128,8 +128,9 @@ test("E7 route : 200 dans l'ordre demandé, 4 au plus, inconnus à part ; 503 sa
   assert.deepEqual(body.missing, ["zzz", "a", "b"], "4 slugs lus au plus : « c » est ignoré");
   assert.equal(body.families.length, 1);
   assert.equal(body.families[0].opening_key, "PI-B120", "ouverture sur le produit principal, jamais l'accessoire");
-  assert.equal(body.families[0].items.some((i) => "characteristics" in i), false, "B16 en attente de l'Owner : la route ne publie aucune caractéristique");
-  assert.equal(JSON.stringify(body).includes("Acier"), false);
+  // B16 (décision de l'Owner du 13/12, « champs publics seulement ») : caractéristiques publiques, même filtre que la recherche, rien d'interne.
+  assert.deepEqual(body.families[0].items.map((i) => i.characteristics.map((c) => c.label)), [["Matière", "Poids", "Assise"], ["Matière", "Poids"], ["Matière", "Poids"]]);
+  for (const reserved of ["Pastille", "Teinte", "Filtre : Longueur", "Garantie"]) assert.equal(JSON.stringify(body).includes(`"${reserved}"`), false, `${reserved} n'est jamais publié`);
   assert.equal(JSON.stringify(body).includes("validity_label"), false, "contrôle G : aucune date de fenêtre de prix");
   assert.equal(body.families[0].items[0].pastille, "Rouge", "la « Pastille » de la famille dessine la pastille de l'article (drawnOf), sans être une caractéristique");
   assert.ok(asked.every(([sameGeneration, , now]) => sameGeneration && now === "2026-12-13T18:00:00Z"), "paliers de la génération servie, à l'instant serveur");

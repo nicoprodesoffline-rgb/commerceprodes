@@ -43,23 +43,30 @@ export function Gallery({ familyName, images, focusSha }: {
     buttons.current[next]?.focus();
   }
 
+  const stage = "aspect-[1.35] w-full bg-[#f2f2f3] object-contain p-4 md:aspect-[1.5]";
+  const go = (next: number) => setIndex((next + visible.length) % visible.length);
   return (
     <div className="min-w-0" onKeyDown={navigate} role="group" aria-label={`Photos de ${familyName}`}>
-      <figure tabIndex={visible.length > 1 ? 0 : undefined} className="focus-visible:outline-offset-4">
+      {/* V5, 02 §7.2 : scène 1.5 (1.35 sur mobile), fond gris, visuel entier ; flèches et compteur seulement s'il y a plusieurs photos. */}
+      <figure tabIndex={visible.length > 1 ? 0 : undefined} className="relative focus-visible:outline-offset-4" data-testid="gallery-stage">
         {openHref && current ? (
           <a href={openHref} target="_blank" rel="noopener" aria-label={`Ouvrir la photo de ${familyName} en grand`} data-testid="family-image-open">
-            <MediaImage
-              sha256={current.sha256} alt={familyName} view={current.view} eager sizes="(min-width: 1024px) 50vw, 100vw"
-              className="aspect-[4/3] max-h-[50vh] w-full bg-white object-contain lg:aspect-square lg:max-h-none" testId="family-image"
-            />
+            <MediaImage sha256={current.sha256} alt={familyName} view={current.view} eager sizes="(min-width: 1051px) 50vw, 100vw" className={stage} testId="family-image" />
           </a>
         ) : (
-          <MediaImage sha256={null} alt={familyName} className="aspect-[4/3] max-h-[50vh] w-full bg-white object-contain lg:aspect-square lg:max-h-none" testId="family-image" />
+          <MediaImage sha256={null} alt={familyName} className={stage} testId="family-image" />
         )}
-        {visible.length > 1 && <figcaption className="sr-only" aria-live="polite">Photo {active + 1} sur {visible.length} : {current?.caption}</figcaption>}
+        {visible.length > 1 && (
+          <>
+            <button type="button" onClick={() => go(active - 1)} aria-label="Image précédente" className="absolute left-2.5 top-1/2 grid h-[34px] w-[34px] -translate-y-1/2 place-items-center rounded-full border border-line bg-white text-ink shadow-sm hover:bg-surface" data-testid="gallery-prev">←</button>
+            <button type="button" onClick={() => go(active + 1)} aria-label="Image suivante" className="absolute right-2.5 top-1/2 grid h-[34px] w-[34px] -translate-y-1/2 place-items-center rounded-full border border-line bg-white text-ink shadow-sm hover:bg-surface" data-testid="gallery-next">→</button>
+            <span aria-hidden="true" className="tabular absolute bottom-2.5 left-2.5 rounded-[2px] bg-white/90 px-1.5 py-0.5 text-xs text-ink-2" data-testid="gallery-count">{active + 1} / {visible.length}</span>
+            <figcaption className="sr-only" aria-live="polite">Photo {active + 1} sur {visible.length} : {current?.caption}</figcaption>
+          </>
+        )}
       </figure>
       {visible.length > 1 && (
-        <ul className="mt-4 flex flex-wrap gap-3" aria-label="Photos du produit">
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Photos du produit">
           {visible.map((img, i) => (
             <li key={img.sha256}>
               <button
@@ -68,7 +75,7 @@ export function Gallery({ familyName, images, focusSha }: {
                 aria-pressed={i === active}
                 aria-label={`Afficher la photo ${i + 1} de ${familyName}`}
                 onClick={() => setIndex(i)}
-                className={`block h-[72px] w-[72px] overflow-hidden border-2 bg-white p-1 ${i === active ? "border-[color:var(--color-brand,#a71c19)]" : "border-line hover:border-line-strong"}`}
+                className={`block h-16 w-16 overflow-hidden bg-[#f4f4f5] p-1 ${i === active ? "border-[1.5px] border-ink" : "border border-line hover:border-line-strong"}`}
               >
                 <MediaImage sha256={img.sha256} alt={familyName} width={320} className="h-full w-full object-contain" />
               </button>

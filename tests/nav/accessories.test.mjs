@@ -116,14 +116,14 @@ function buyBox() {
   };
 }
 
-test("fiche : un accessoire coché sous son minimum grise le bouton ; au minimum, le bouton compte deux articles", () => {
+test("fiche : un accessoire coché sous son minimum grise le bouton ; au minimum, le bouton compte deux lignes « (2) » (V5, 02 §9.1)", () => {
   const b = buyBox();
   let tree = b.set("picked", { "PI-A0": "3" });
   assert.equal(b.addButton().props.disabled, true, "sous le minimum : rien ne part, pas même « sans prix »");
   assert.equal(text(byTestId(tree, "summary-total")[0]).includes("Sur devis"), false);
   tree = b.set("picked", { "PI-A0": "5" });
   assert.equal(b.addButton().props.disabled, false);
-  assert.match(text(b.addButton()), /2 articles/);
+  assert.equal(text(b.addButton()), "Ajouter au panier (2)", "V5 : le nombre de lignes entre parenthèses");
   assert.equal(byTestId(tree, "summary-line").length, 2);
   assert.equal(/Type|Produit/.test(text(byTestId(tree, "summary-line")[0])), false, "« Type : Produit » n'est plus écrit");
 });
@@ -136,7 +136,7 @@ test("DA7 : produit à 0, sa ligne est masquée dans le total ; rien de choisi :
   assert.equal(lines.length, 1, lines.join(" | "));
   assert.match(lines[0], /^5 × Housse inventée/);
   assert.equal(text(byTestId(tree, "accessories-only")[0]), "Commander aussi ce produit");
-  assert.match(text(b.addButton()), /1 article/);
+  assert.equal(text(b.addButton()), "Ajouter au panier (1)");
   tree = b.set("picked", {});
   assert.equal(byTestId(tree, "summary-line").length, 0);
   assert.equal(text(byTestId(tree, "summary-total")[0]), "Total");

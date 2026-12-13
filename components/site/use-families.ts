@@ -13,7 +13,7 @@ type SlugsRead<T> =
 
 export type FamiliesState = SlugsRead<LookedUp>;
 
-/** Une famille lue par E7 (GET /api/site/families/items) : la forme de la fiche (`BuyBoxItem`, `SelectorAxis`), plus le lot X+Y (caractéristiques : décision B16 en attente). */
+/** Une famille lue par E7 (GET /api/site/families/items) : la forme de la fiche (`BuyBoxItem`, `SelectorAxis`), plus caractéristiques publiques et lot X+Y. */
 export type FamilyItemsJson = FamilyItems<PriceGridRow, SelectorAxis>;
 export type FamilyItemsState = SlugsRead<FamilyItemsJson>;
 

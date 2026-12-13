@@ -208,7 +208,8 @@ test("fiche : toute valeur qui a une pastille est en pastille seule, même quand
 test("fiche : « Non précisé » est lui aussi en pastille seule ; la légende écrit la valeur choisie", () => {
   const out = labelHtml(render([["Standard", NON_PRECISE], ["Noir", "Noir"]]));
   assert.ok(inkOf(out, 0));
-  assert.match(renderToStaticMarkup(render([["Standard", NON_PRECISE], ["Noir", "Noir"]])), /<legend[^>]*>Coloris<span class="font-normal text-ink-2"> : Standard<\/span><\/legend>/);
+  // 02 UX-C08 (accord EC du 13/12) : la règle, pas les classes — la légende dit « Coloris : Standard », la valeur dans un span distinct (même « Non précisé »).
+  assert.match(renderToStaticMarkup(render([["Standard", NON_PRECISE], ["Noir", "Noir"]])), /<legend[^>]*>Coloris<span[^>]*> : Standard<\/span><\/legend>/);
 });
 
 test("fiche : seule une valeur sans « Pastille » publiée (ancien catalogue) reste en texte", () => {

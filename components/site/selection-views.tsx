@@ -152,11 +152,13 @@ function slotPrice(quote: SlotQuote | null): string {
 
 type ColumnProps = {
   slot: CompareSlot; family: FamilyItemsJson; config: CompareConfig; quote: SlotQuote | null; best: boolean; showDelay: boolean; canCopy: boolean;
+  /** Libellés des caractéristiques publiques de toutes les colonnes, dans l'ordre d'apparition : une ligne chacun, alignée, tiret si absente (B16). */
+  specLabels: readonly string[];
   onConfig: (config: CompareConfig) => void; onCopy: () => void; onRemove: () => void; onRetry: () => void;
 };
 
 /** Une configuration comparée (V5 cxCompare) : photo, nom, référence exacte, modèle, quantité, prix du serveur, paliers, total, délai, actions. Lignes alignées par sous-grille. */
-export function CompareColumn({ slot, family, config, quote, best, showDelay, canCopy, onConfig, onCopy, onRemove, onRetry }: ColumnProps) {
+export function CompareColumn({ slot, family, config, quote, best, showDelay, canCopy, specLabels, onConfig, onCopy, onRemove, onRetry }: ColumnProps) {
   const split = splitAccessories(family.schema, family.items);
   const typeLabel = split.schema.some((a) => a.axis === TYPE_AXIS) ? undefined : family.schema.find((a) => a.axis === TYPE_AXIS)?.label;
   const axesOf = (i: (typeof split.items)[number]) => (typeLabel === undefined ? i.axes : i.axes.filter((a) => a.label !== typeLabel));
@@ -174,7 +176,7 @@ export function CompareColumn({ slot, family, config, quote, best, showDelay, ca
   const setQty = (raw: string) => onConfig({ key: item.public_item_key, qty: raw });
   const cell = "min-w-0 border-x border-line bg-white px-4";
   return (
-    <div className={`grid grid-rows-subgrid ${showDelay ? "row-span-9" : "row-span-8"} [overflow-wrap:anywhere]`} data-testid="compare-col" data-slot={slot.id}>
+    <div className="grid grid-rows-subgrid [overflow-wrap:anywhere]" style={{ gridRow: `span ${8 + specLabels.length + (showDelay ? 1 : 0)}` }} data-testid="compare-col" data-slot={slot.id}>
       <div className={`${cell} border-t pt-4`}><MediaImage sha256={item.own_image_sha256 ?? family.image_sha256} alt="" width={320} className="aspect-[1.35] w-full bg-surface object-contain" /></div>
       <div className={cell}>
         <h2 className="text-base font-semibold"><Link href={`/famille/${family.slug}?article=${item.public_item_key}`} className="hover:underline">{family.name}</Link></h2>
@@ -252,6 +254,15 @@ export function CompareColumn({ slot, family, config, quote, best, showDelay, ca
         <span className="text-ink-2">Total ligne</span>
         <b className="tabular" data-testid="compare-total">{line?.accepted && line.selection && line.line_total ? price(line.line_total, line.selection.tax_basis_or_status) : "—"}</b>
       </div>
+      {specLabels.map((label) => {
+        const value = item.characteristics?.find((c) => c.label === label)?.value;
+        return (
+          <dl key={label} className={`${cell} flex justify-between gap-2 text-xs`} data-testid="compare-spec">
+            <dt className="text-ink-2">{label}</dt>
+            <dd className="text-right">{value ?? "—"}</dd>
+          </dl>
+        );
+      })}
       {showDelay && (
         <dl className={`${cell} flex justify-between gap-2 text-xs`}>
           <dt className="text-ink-2">Délai</dt>
@@ -335,6 +346,8 @@ export function CompareView() {
   };
   const { best, mixed } = bestSlots(shown.map(({ slot, family, config }) => ({ id: slot.id, pack: packValue(family.items.find((i) => i.public_item_key === config.key)?.variant_axes), line: lineOf(slot.id, config, family) })));
   const showDelay = shown.some(({ family }) => family.delivery_delay !== null);
+  // B16 (décision de l'Owner du 13/12) : les caractéristiques publiques de l'article de chaque colonne, alignées par libellé.
+  const specLabels = [...new Set(shown.flatMap(({ family, config }) => (family.items.find((i) => i.public_item_key === config.key)?.characteristics ?? []).map((c) => c.label)))];
   const canCopy = slots.length < LIMITS[KEYS.compare];
   return (
     <div className="space-y-4" data-testid="compare-view">
@@ -358,6 +371,7 @@ export function CompareView() {
                     best={best.has(slot.id)}
                     showDelay={showDelay}
                     canCopy={canCopy}
+                    specLabels={specLabels}
                     onConfig={(next) => setCompareConfig(slot.id, next)}
                     onCopy={() => copyCompareSlot(slot.slug, config)}
                     onRemove={() => removeCompareSlot(slot.id)}
