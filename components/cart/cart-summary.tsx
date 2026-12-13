@@ -26,14 +26,14 @@ export function totalWithBasis(preview: PreviewJson): string {
 }
 
 /**
- * Total du panier et du tiroir (décision (b) d'EC, recette visuelle du 13/12) : le MÊME total que la ligne « Total hors taxes (lignes) » du récapitulatif
- * (`pricedTotal`, appelée aussi par `TaxTotals`), avec sa base. Bases différentes entre lignes chiffrées, ou total absent : `null`, l'écran écrit « — ».
+ * Total du panier et du tiroir (décision (b) d'EC, recette visuelle du 13/12) : le MÊME montant que le récapitulatif (`pricedTotal`, appelée aussi par
+ * `TaxTotals`). Base : « HT » seulement si toutes les lignes chiffrées sont HT ; bases mêlées ou non déclarées, aucune base affirmée (P2-1 PARCOURS, basis.ui).
+ * `null`, l'écran écrit « — », seulement si aucune ligne n'est chiffrée ou si un `line_total` manque.
  */
 export function pricedTotalWithBasis(preview: PreviewJson): string | null {
   const total = pricedTotal(preview);
   if (total === null) return null;
   const lineBases = preview.lines.filter((l) => l.accepted && l.selection).map((l) => l.selection!.tax_basis_or_status);
-  if (new Set(lineBases).size > 1) return null;
   return `${money(total)} ${totalBasisLabel(lineBases)}`.trimEnd();
 }
 

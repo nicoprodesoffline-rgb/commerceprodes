@@ -71,12 +71,15 @@ test("(c) récapitulatif du panier : « incluse (sur rendez-vous : + 45,00 € H
   assert.doesNotMatch(chosen, /\(sur rendez-vous/);
 });
 
-test("(d) /devis : les deux liens de phrase vers le contact portent la classe de cible 24 px, définie dans la feuille du lot", () => {
+test("(d) /devis : les trois liens de phrase vers le contact portent la classe de cible 24 px, définie dans la feuille du lot", () => {
   const css = readFileSync(path.join(root, "components/checkout/transaction.css"), "utf8");
   assert.match(css, /\.tx \.inline-target\s*\{[^}]*display:\s*inline-block[^}]*min-height:\s*24px[^}]*line-height:\s*24px/);
-  for (const [file, label] of [["components/checkout/quote-flow.tsx", "écrivez-nous depuis la page contact"], ["app/devis/page.tsx", "Écrivez-nous"]]) {
+  // P2-2 PARCOURS : les trois liens de phrase de /devis (intro, conseiller, besoin sans article), et aucun autre lien vers /contact sans la classe.
+  for (const [file, labels] of [["components/checkout/quote-flow.tsx", ["écrivez-nous depuis la page contact"]], ["app/devis/page.tsx", ["écrivez-nous depuis la page contact", "Écrivez-nous"]]]) {
     const src = readFileSync(path.join(root, file), "utf8");
-    assert.match(src, new RegExp(`<Link href="/contact" className="[^"]*\\binline-target\\b[^"]*">${label}</Link>`), file);
+    for (const label of labels) assert.match(src, new RegExp(`<Link href="/contact" className="[^"]*\\binline-target\\b[^"]*">${label}</Link>`), `${file} : ${label}`);
+    // Lien de phrase = souligné dans le texte (les liens-boutons comme « Nous contacter → », .v4-text-link à 44 px, n'en sont pas).
+    assert.doesNotMatch(src, /<Link href="\/contact" className="(?![^"]*\binline-target\b)[^"]*\bunderline\b[^"]*">/, `${file} : lien de phrase vers le contact sans .inline-target`);
   }
 });
 
@@ -104,7 +107,15 @@ test("(b) défense : une ligne acceptée SANS line_total (le serveur en pose tou
   assert.equal(textContent(cart.match(/data-testid="cart-total"[^>]*>([^<]*)</)[1]), "—");
   const recap = renderToStaticMarkup(React.createElement(TaxTotals, { preview: broken, commerce }));
   assert.equal(textContent(recap.match(/data-testid="total-ht-lines"[^>]*>([^<]*)</)[1]), "—");
-  // Bases différentes entre lignes chiffrées : le panier et le tiroir écrivent « — ».
-  const mixed = { ...partial, lines: [partial.lines[0], { ...partial.lines[1], selection: { ...partial.lines[1].selection, tax_basis_or_status: "UNQUALIFIED" } }] };
-  assert.equal(pricedTotalWithBasis(mixed), null);
+});
+
+test("P2-1 PARCOURS : bases mêlées → le montant du récapitulatif, sans aucune base affirmée (ni HT, ni « non précisée ») ; « — » seulement si un line_total manque", () => {
+  const mixed = { ...partial, lines: [partial.lines[0], { ...partial.lines[1], selection: { ...partial.lines[1].selection, tax_basis_or_status: "UNQUALIFIED" } }, ...partial.lines.slice(2)] };
+  assert.equal(pricedTotalWithBasis(mixed).replace(/\u00a0/g, " "), "876,15 €");
+  const cart = renderToStaticMarkup(React.createElement(CartLines, { lines, preview: mixed, loading: false, editable: false }));
+  const shown = textContent(cart.match(/data-testid="cart-total"[^>]*>([^<]*)</)[1]);
+  assert.equal(shown, "876,15 €");
+  assert.doesNotMatch(shown, /\bHT\b|TTC|non précisée|inconnue/);
+  const recap = textContent(renderToStaticMarkup(React.createElement(TaxTotals, { preview: mixed, commerce })));
+  assert.match(recap, /876,15 € \(base non précisée\)/, "même montant au récapitulatif");
 });

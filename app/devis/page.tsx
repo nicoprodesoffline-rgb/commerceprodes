@@ -25,7 +25,7 @@ export default async function QuotePage() {
           <span className="overline">Devis express</span>
           <h1>Parlez-nous de votre projet.</h1>
           {/* Règle DD (EC, 13/12) : tant que le devis libre est bloqué, l'intro ne promet pas de chercher sans référence ; le reste passe par le contact. */}
-          <p>Demandez un devis pour des articles du catalogue ou de votre panier, et précisez votre besoin. Un conseiller PRODES vous répond, gratuitement et sans engagement. Pour une autre demande, <Link href="/contact" className="underline">écrivez-nous depuis la page contact</Link>.</p>
+          <p>Demandez un devis pour des articles du catalogue ou de votre panier, et précisez votre besoin. Un conseiller PRODES vous répond, gratuitement et sans engagement. Pour une autre demande, <Link href="/contact" className="inline-target underline">écrivez-nous depuis la page contact</Link>.</p>
         </div>
         <div className="quote-v4-layout">
           {maintenance.active ? <div className="v4-form"><MaintenanceClosed message={maintenance.message} /></div> : onlineRequestClosed() ? <div className="v4-form"><ClosedNotice /></div> : <QuoteFlow book={accountBookEnabled()} />}
