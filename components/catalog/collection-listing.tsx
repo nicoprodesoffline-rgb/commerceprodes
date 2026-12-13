@@ -5,6 +5,8 @@ import { ListingControls } from "@/components/catalog/listing-controls";
 import { CatStrip, FilterLayout, ViewToggle } from "@/components/catalog/listing-layout";
 import { ListingSort } from "@/components/catalog/listing-sort";
 import { Pager } from "@/components/catalog/pager";
+import { StudioArea } from "@/components/catalog/studio";
+import { onlineRequestClosed } from "@/components/checkout/closed-notice";
 import { count } from "@/components/site/format";
 import { navigationOf } from "@/components/site/catalog-views";
 import { catalogBasis } from "@/lib/site-catalog/basis";
@@ -47,12 +49,14 @@ export function CollectionListing({ catalog, base, action, sp, now, novelties, f
           {base.length > 0 && <div className="cx-right"><ListingSort formId={formId} sort={query.sort} /><ViewToggle action={action} sp={sp} view={query.view} /></div>}
         </>}
       >
+        <StudioArea quoteClosed={onlineRequestClosed()}>
         {base.length === 0
           ? empty
           : listing.rows.length === 0
             ? <p role="status" className="cx-empty-state">Aucune famille ne correspond à ces filtres.</p>
             : query.view === "liste" ? <CatalogIndex cards={cards} label={label} /> : <CatalogCards cards={cards} label={label} />}
         <div className="mt-6"><Pager action={action} params={params} page={listing.page} pages={listing.pages} /></div>
+        </StudioArea>
       </FilterLayout>
     </>
   );

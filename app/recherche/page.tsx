@@ -7,6 +7,8 @@ import { CatalogIndex } from "@/components/catalog/catalog-index";
 import { ListingControls } from "@/components/catalog/listing-controls";
 import { ListingSort } from "@/components/catalog/listing-sort";
 import { Pager } from "@/components/catalog/pager";
+import { StudioArea } from "@/components/catalog/studio";
+import { onlineRequestClosed } from "@/components/checkout/closed-notice";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { SEARCH_MAX, navigationOf, searchFamilies } from "@/components/site/catalog-views";
 import { novelFamilies } from "@/lib/site-catalog/merchandising";
@@ -66,12 +68,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <div className="cx-right"><ListingSort formId="search-filters" sort={query.sort} /><ViewToggle action="/recherche" sp={sp} view={query.view} /></div>
         </>}
       >
+        <StudioArea quoteClosed={onlineRequestClosed()}>
         {listing.rows.length > 0
           ? query.view === "liste" ? <CatalogIndex cards={cards} label="Familles du catalogue" /> : <CatalogCards cards={cards} label="Familles du catalogue" />
           : base.length === 0 && !all
             ? <p className="cx-empty-state">Aucun résultat. Vérifiez l&apos;orthographe, essayez un mot plus court, ou <Link href="/recherche" className="underline">parcourez tout le catalogue</Link>.</p>
             : <p className="cx-empty-state">Aucune famille ne correspond à ces filtres. <Link href={all ? "/recherche" : `/recherche?${new URLSearchParams({ q })}`} className="underline">Réinitialiser les filtres</Link></p>}
         <div className="mt-6"><Pager action="/recherche" params={params} page={listing.page} pages={listing.pages} /></div>
+        </StudioArea>
       </FilterLayout>
     </div>
   );

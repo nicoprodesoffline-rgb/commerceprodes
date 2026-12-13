@@ -17,6 +17,9 @@ const stubs = {
   "@/components/site/media-image": { MediaImage: () => React.createElement("img") },
   "@/components/site/list-buttons": { WishlistButton: () => React.createElement("button", null, "sel"), CompareButton: () => React.createElement("button", null, "cmp") },
   "@/lib/site-catalog/color-swatch": swatch,
+  // Le studio (client : panier, réseau) est testé à part ; ici, sa zone laisse passer les résultats rendus au serveur.
+  "@/components/catalog/studio": { StudioArea: ({ children }) => React.createElement(React.Fragment, null, children) },
+  "@/components/checkout/closed-notice": { onlineRequestClosed: () => false },
 };
 function load(file) {
   const cache = new Map();

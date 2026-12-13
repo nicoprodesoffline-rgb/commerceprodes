@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowIcon } from "@/components/catalog/listing-layout";
+import { StudioOpen } from "@/components/catalog/studio-open";
 import { MediaImage } from "@/components/site/media-image";
 import { basisLabel, count, money } from "@/components/site/format";
 import { CompareButton, WishlistButton } from "@/components/site/list-buttons";
@@ -119,7 +120,8 @@ export function CatalogCard({ card, eager = false }: { card: CatalogCardData; ea
         <div className="cx-spec">{card.spec}{card.note && <>{card.spec ? " · " : ""}<span data-testid="card-note">{card.note}</span></>}</div>
         <div className="cx-card-price">
           <CardPrice from={card.from} unpriced={card.unpriced} />
-          <Link href={href} className="cx-action icon" aria-label={`Voir le produit : ${card.name}`}><ArrowIcon size={18} /></Link>
+          {/* 01 §5.4 : la flèche ronde ouvre le studio (dans une liste qui en a un), sinon la fiche. */}
+          <StudioOpen target={{ slug: card.slug, name: card.name, category: card.category }} className="cx-action icon" label={`Aperçu d'achat : ${card.name}`}><ArrowIcon size={18} /></StudioOpen>
         </div>
       </div>
     </li>

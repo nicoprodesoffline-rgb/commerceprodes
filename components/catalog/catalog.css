@@ -126,8 +126,11 @@
 .cx-card-price .cx-action { border: 0; background: #f1f1f1; border-radius: 50%; min-height: 37px; width: 37px; height: 37px; min-width: 37px; padding: 0; flex: none; position: relative; }
 .cx-card-price .cx-action svg { width: 18px; height: 18px; }
 .cx-card-price .cx-action:hover { background: var(--cx-ink); color: #fff; }
-.cx-card.selected .cx-img { box-shadow: inset 0 0 0 2px var(--cx-ink); }
-.cx-card.selected .cx-card-price .cx-action { background: var(--cx-ink); color: #fff; }
+/* Carte ouverte dans le studio (01 §5.4 : bordure intérieure noire 2 px et flèche noire) : son bouton porte aria-expanded="true". */
+.cx-card:has([data-studio-open][aria-expanded="true"]) .cx-img { box-shadow: inset 0 0 0 2px var(--cx-ink); }
+.cx-card:has([data-studio-open][aria-expanded="true"]) .cx-card-price .cx-action { background: var(--cx-ink); color: #fff; }
+.cx-indexrow:has([data-studio-open][aria-expanded="true"]) { box-shadow: inset 3px 0 0 var(--cx-ink); }
+.cx-indexrow:has([data-studio-open][aria-expanded="true"]) .cx-action { background: var(--cx-ink); color: #fff; border-color: var(--cx-ink); }
 
 /* Index G (vue liste) : grille de .cx-filter-layout de la maquette ; « Matière » (décision a-f055f9) est la colonne secondaire repliée en premier, la configuration reste (contrôle K) */
 .cx-index { width: 100%; display: grid; border-top: 1px solid var(--cx-line); }
@@ -316,4 +319,85 @@
 /* En dernier : sur écran tactile étroit, la cible de 44 px l'emporte sur les cercles réduits de la maquette. */
 @media (max-width: 760px) and (pointer: coarse) {
   .cx-card-price .cx-action { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
+}
+
+/* Studio F (01 UX-C06 ; catalogue.css .cx-studio, .cx-panel*, .cx-filter-studio, design-v5.css #ecran .cx-panel). Le studio est toujours à côté des
+   filtres : les valeurs de .cx-filter-studio s'appliquent. Panneau non modal, collant sous l'en-tête réel (--cx-panel-top, lu par le composant). */
+.cx-studio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 395px); gap: 16px; align-items: start; }
+.cx-studio .cx-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cx-panel { border: 1px solid #d5d5d3; background: #fff; min-width: 0; position: sticky; top: var(--cx-panel-top, 16px); max-height: calc(100vh - var(--cx-panel-top, 16px) - 12px); overflow-y: auto; overscroll-behavior: contain; }
+.cx-panel:focus { outline: none; }
+.cx-panel:focus-visible { outline: 2px solid var(--cx-ink); outline-offset: 2px; }
+.cx-panel-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 15px; border-bottom: 1px solid var(--cx-line); }
+.cx-panel-top > span { display: flex; align-items: center; gap: 9px; font-size: 11px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; }
+.cx-panel-top .cx-close { color: var(--cx-muted); border: 0; min-width: 44px; min-height: 44px; padding: 4px; margin: -8px -10px -8px 0; }
+.cx-panel-note { padding: 18px 15px; font-size: 13px; color: var(--cx-muted); display: grid; gap: 10px; justify-items: start; }
+.cx-panel-head { display: grid; grid-template-columns: 98px minmax(0, 1fr); align-items: center; gap: 13px; padding: 11px 15px; }
+.cx-panel-head .cx-img { aspect-ratio: 1.25; }
+.cx-panel-head .cx-img > img { inset: 7%; width: 86%; height: 86%; }
+.cx-panel-head h2 { font-size: 23px; line-height: 1.08; font-weight: 650; letter-spacing: -.02em; overflow-wrap: anywhere; margin: 0; }
+.cx-panel-head .cx-kicker { display: block; font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .105em; color: #62646a; line-height: 1.5; }
+.cx-panel .cx-small { color: var(--cx-muted); font-size: 12px; line-height: 1.45; }
+.cx-panel-head .cx-small { margin-top: 5px; }
+.cx-panel-head .cx-link { margin-top: 9px; }
+.cx-link { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 650; line-height: 1.3; min-height: 32px; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
+.cx-link svg { color: var(--cx-red); }
+.cx-panel-body { padding: 0 15px 13px; }
+.cx-panel-body .cx-sectionhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-top: 1px solid var(--cx-line); padding-top: 10px; margin-bottom: 8px; }
+.cx-panel-body .cx-sectionhead h3 { font-size: 14px; letter-spacing: 0; font-weight: 650; margin: 0; }
+.cx-panel .variant-grid fieldset { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr); align-items: center; gap: 6px; margin: 0 0 8px; border: 0; padding: 0; }
+.cx-panel .variant-grid fieldset legend { float: left; width: 100%; margin: 0; font-size: 12px; }
+.cx-panel .variant-grid fieldset p { grid-column: 1 / -1; }
+.cx-panel .variant-grid [data-testid="variant-selector"] > * + * { margin-top: 0; }
+.cx-panel-buy { margin-top: 9px; padding-top: 10px; border-top: 1px solid var(--cx-line); }
+.cx-buy-row { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
+.cx-buy-row .cx-price strong { font-size: 27px; white-space: normal; overflow-wrap: anywhere; }
+.cx-buy-row .cx-price strong.cx-text { font-size: 17px; }
+.cx-buy-row .cx-price .cx-pre { font-size: 12px; }
+.cx-qty-lab { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--cx-muted); }
+.cx-q { display: flex; height: 35px; border: 1px solid #c4c5c6; align-items: center; border-radius: 2px; white-space: nowrap; font-size: 13px; color: var(--cx-ink); }
+.cx-q button, .cx-q input { min-height: 34px; border: 0; border-radius: 0; padding: 0; width: 32px; min-width: 32px; text-align: center; background: #fff; font: inherit; }
+.cx-q input { width: 44px; min-width: 44px; border-inline: 1px solid #dedfe1; font-variant-numeric: tabular-nums; }
+.cx-q input[aria-invalid="true"] { box-shadow: inset 0 -2px 0 var(--cx-red); }
+.cx-q button:disabled, .cx-panel .cx-action:disabled { opacity: .5; cursor: not-allowed; }
+.cx-tiers { display: grid; border: 1px solid var(--cx-line); margin-top: 9px; list-style: none; padding: 0; }
+.cx-tiers > div { padding: 6px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px; line-height: 1.3; min-width: 0; white-space: nowrap; }
+.cx-tiers > div + div { border-left: 1px solid var(--cx-line); }
+.cx-tiers > div.on { background: #e8e8e6; box-shadow: inset 0 -2px 0 #404144; }
+.cx-tiers small { font-size: 11px; color: var(--cx-muted); }
+.cx-tiers b { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cx-total-line { display: flex; align-items: center; justify-content: space-between; margin: 8px 0; gap: 10px; }
+.cx-total-line span { font-size: 12px; color: var(--cx-muted); }
+.cx-total-line strong { font-size: 20px; letter-spacing: -.02em; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cx-acc { display: flex; align-items: center; gap: 10px; padding: 9px; background: #f4f3f0; margin-top: 8px; }
+.cx-acc > div { flex: 1; min-width: 0; }
+.cx-acc strong { font-size: 12px; display: block; font-weight: 650; }
+.cx-acc small { font-size: 11px; color: var(--cx-muted); line-height: 1.3; display: block; }
+.cx-panel-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.cx-panel-actions > :only-child { grid-column: 1 / -1; }
+.cx-panel-actions .cx-action { min-height: 44px; padding: 7px 8px; font-size: 12px; justify-content: center; }
+.cx-panel-bottom { padding: 8px 15px; border-top: 1px solid var(--cx-line); display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--cx-muted); font-size: 11px; }
+@media (min-width: 1650px) {
+  .cx-studio { grid-template-columns: minmax(0, 1fr) 440px; }
+  .cx-studio .cx-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1250px) {
+  .cx-studio { grid-template-columns: minmax(0, 1fr) 335px; gap: 12px; }
+  .cx-panel-head { grid-template-columns: 100px minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 1000px) {
+  /* Panneau dans le flux, au-dessus des résultats ; le composant y fait défiler la vue. Aucun fond modal. */
+  .cx-studio { display: flex; flex-direction: column; }
+  .cx-panel { position: static; width: 100%; order: -1; max-height: none; overflow: visible; }
+}
+@media (max-width: 760px) {
+  .cx-studio .cx-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx-panel-head { grid-template-columns: 90px minmax(0, 1fr); }
+  .cx-panel .variant-grid fieldset { grid-template-columns: 96px minmax(0, 1fr); }
+}
+@media (max-width: 365px) {
+  .cx-panel .variant-grid fieldset { grid-template-columns: 86px minmax(0, 1fr); }
+}
+@media (max-width: 400px) {
+  .cx-buy-row .cx-price strong { font-size: 22px; }
 }

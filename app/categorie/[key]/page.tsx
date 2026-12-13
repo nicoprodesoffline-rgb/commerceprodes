@@ -10,6 +10,8 @@ import { ListingControls } from "@/components/catalog/listing-controls";
 import { ListingSort } from "@/components/catalog/listing-sort";
 import { Pager } from "@/components/catalog/pager";
 import { QuickOrder } from "@/components/catalog/quick-order";
+import { StudioArea } from "@/components/catalog/studio";
+import { onlineRequestClosed } from "@/components/checkout/closed-notice";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { categoryCrumbs, navigationOf } from "@/components/site/catalog-views";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
@@ -115,6 +117,8 @@ export default async function CategoryPage({ params, searchParams }: { params: P
           {allFamilies.length > 0 && <div className="cx-right"><ListingSort formId="category-filters" sort={query.sort} /><ViewToggle action={`/categorie/${key}`} sp={sp} view={query.view} /></div>}
         </>}
       >
+        {/* Studio F (01 UX-C06) : aperçu d'achat à droite des résultats, ouvert par la flèche d'une carte ou « Choisir le modèle » */}
+        <StudioArea quoteClosed={onlineRequestClosed()}>
         {allFamilies.length === 0 ? (
           <p className="cx-empty-state">Aucune famille dans cette catégorie pour le moment. <Link href="/recherche" className="underline">Voir tout le catalogue</Link></p>
         ) : listing.rows.length === 0 ? (
@@ -125,6 +129,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
             : <CatalogCards cards={cards} label={`Familles de la catégorie ${cat.name}`} />
         )}
         <div className="mt-6"><Pager action={`/categorie/${key}`} params={{ ...pageParams, ...pageFilters }} page={listing.page} pages={listing.pages} /></div>
+        </StudioArea>
         {/* Sur mobile, la commande rapide passe après les produits (elle gardait trois blocs avant la liste) */}
         <div className="mt-6 lg:hidden"><QuickOrder /></div>
       </FilterLayout>

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { CardPrice, type CatalogCardData } from "@/components/catalog/catalog-card";
 import { ArrowIcon } from "@/components/catalog/listing-layout";
+import { StudioOpen } from "@/components/catalog/studio-open";
 import { count } from "@/components/site/format";
 import { CompareButton, WishlistButton } from "@/components/site/list-buttons";
 import { MediaImage } from "@/components/site/media-image";
 
 /**
  * Vue G, index d'achat (spec 01 UX-C05 §5.6) : mêmes familles, même ordre, mêmes filtres que la galerie, en lignes alignées. Une ligne par famille, jamais
- * une ligne par variante. Nom et image mènent à la fiche ; « Choisir le modèle » aussi tant que le studio n'est pas livré.
+ * une ligne par variante. Nom et image mènent à la fiche ; « Choisir le modèle » ouvre le studio (01 §5.6), ou la fiche hors d'une liste qui en a un.
  * « Matière » : la caractéristique publique du produit (décision de Nico a-f055f9) ; colonne secondaire, repliée la première quand la place manque.
  */
 export function CatalogIndex({ cards, label }: { cards: CatalogCardData[]; label: string }) {
@@ -31,7 +32,7 @@ export function CatalogIndex({ cards, label }: { cards: CatalogCardData[]; label
             <div className="cx-material" data-testid="index-material">{c.material}</div>
             <div className="cx-axismeta">{c.configuration || "—"}</div>
             <CardPrice from={c.from} unpriced={c.unpriced} />
-            <Link href={href} className="cx-action">Choisir le modèle <ArrowIcon /></Link>
+            <StudioOpen target={{ slug: c.slug, name: c.name, category: c.category }} className="cx-action">Choisir le modèle <ArrowIcon /><span className="sr-only"> : {c.name}</span></StudioOpen>
             <div className="cx-mini-actions" data-testid="card-actions">
               <WishlistButton slug={c.slug} name={c.name} variant="icon" />
               <CompareButton slug={c.slug} name={c.name} variant="icon" />
