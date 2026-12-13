@@ -58,7 +58,7 @@ test("fiche → brouillon : rien n'est écrit si la liste est vide, mal formée 
 test("« Reprendre mon panier » : brouillon vide → copie ; sinon seules les identités absentes s'ajoutent, sans addition ni écrasement", () => {
   const empty = Q.parseQuoteDraft(null);
   const first = Q.withCartCopied(empty, [A, B], 7);
-  assert.deepEqual(first, { draft: { ack_sequence: 7, lines: [A, B], refs: [] }, added: 2, skipped: 0 });
+  assert.deepEqual(first, { draft: { ack_sequence: 7, lines: [A, B], refs: [] }, added: 2, skipped: 0, tooMany: false });
   const edited = { ...first.draft, lines: [{ ...A, quantity: 9 }], refs: [{ family_slug: "abri-invente", family_name: "Abri inventé" }] };
   const again = Q.withCartCopied(edited, [A, A_BLEU, B], 8);
   assert.equal(again.added, 2);
@@ -75,35 +75,133 @@ test("lecture du stockage : illisible → vide ; doublons et entrées invalides 
   assert.deepEqual(Q.parseQuoteDraft(raw), { ack_sequence: 3, lines: [A], refs: [{ family_slug: "abri", family_name: "Abri" }] });
 });
 
-test("le module du brouillon n'importe ni l'aperçu de prix ni l'API du panier", () => {
+test("le module du brouillon n'importe ni l'aperçu de prix ni l'API du panier, et n'écrit jamais dans le stockage du panier", () => {
   const src = fs.readFileSync(path.join(root, "components/checkout/quote-draft.ts"), "utf8");
-  assert.doesNotMatch(src, /useCart\(|previewCart|localStorage/);
+  assert.doesNotMatch(src, /useCart\(|previewCart|localStorage\.(setItem|removeItem|clear)/);
+  assert.deepEqual([...src.matchAll(/localStorage\.getItem\(([^)]*)\)/g)].map((m) => m[1]), ["HINT_KEY"], "seule lecture : l'indice de connexion");
 });
 
-test("startQuote : refuse sans rien écrire (vide, forme non exacte, doublon) ; sinon remplace le brouillon ; le panier n'est jamais lu ni écrit", () => {
-  const session = new Map();
-  const events = [];
-  const cartKey = "prodes_cart";
-  const before = globalThis.window;
-  globalThis.window = {
-    sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: (k) => session.delete(k) },
-    get localStorage() { throw new Error("le brouillon de devis ne touche pas au panier (localStorage)"); },
-    dispatchEvent: (e) => events.push(e.type),
-    addEventListener() {}, removeEventListener() {},
-  };
-  try {
-    assert.equal(Q.startQuote([], 5), false);
-    assert.equal(Q.startQuote([{ ...A, public_item_key: "pas-une-cle" }], 5), false);
-    assert.equal(Q.startQuote([A, { ...A, quantity: 4 }], 5), false);
-    assert.equal(session.size, 0, "aucun refus n'écrit");
-    assert.equal(events.length, 0);
+const { HINT_KEY, SESSION_EVENT } = load("lib/site-accounts/cart-sync.ts", {});
 
-    session.set(Q.QUOTE_DRAFT_KEY, JSON.stringify({ ack_sequence: 1, lines: [B], refs: [{ family_slug: "abri", family_name: "Abri" }] }));
-    assert.equal(Q.startQuote([A, A_BLEU], 6), true);
-    assert.deepEqual(JSON.parse(session.get(Q.QUOTE_DRAFT_KEY)), { ack_sequence: 6, lines: [A, A_BLEU], refs: [] }, "remplace lignes et références (V5 ajouter(true))");
-    assert.deepEqual(events, ["prodes:quote-draft"]);
-    assert.equal(session.has(cartKey), false);
-  } finally {
-    globalThis.window = before;
-  }
+/** Fenêtre de test : un sessionStorage (refusable), un localStorage où seul l'indice de connexion se lit, des événements. Module rechargé = page rechargée. */
+function browser({ quota = false } = {}) {
+  const session = new Map();
+  const local = new Map();
+  const listeners = new Map();
+  const events = [];
+  const win = {
+    sessionStorage: {
+      getItem: (k) => session.get(k) ?? null,
+      setItem: (k, v) => { if (win.quota) { const e = new Error("quota"); e.name = "QuotaExceededError"; throw e; } session.set(k, String(v)); },
+      removeItem: (k) => session.delete(k),
+    },
+    localStorage: {
+      getItem: (k) => { assert.equal(k, HINT_KEY, "le brouillon ne lit que l'indice de connexion"); return local.get(k) ?? null; },
+      setItem: () => assert.fail("le brouillon n'écrit jamais dans localStorage"),
+      removeItem: () => assert.fail("le brouillon n'efface jamais localStorage"),
+    },
+    quota,
+    dispatchEvent: (e) => { events.push(e.type); for (const f of listeners.get(e.type) ?? []) f(e); },
+    addEventListener: (t, f) => listeners.set(t, [...(listeners.get(t) ?? []), f]),
+    removeEventListener: (t, f) => listeners.set(t, (listeners.get(t) ?? []).filter((g) => g !== f)),
+  };
+  return { win, session, local, events, page: () => load("components/checkout/quote-draft.ts", {}) };
+}
+function within(b, run) {
+  const before = globalThis.window;
+  globalThis.window = b.win;
+  try { return run(); } finally { globalThis.window = before; }
+}
+
+test("startQuote : refuse sans rien écrire (vide, forme non exacte, doublon, plus de 200 lignes) ; sinon remplace le brouillon ; le panier n'est jamais lu ni écrit", () => {
+  const b = browser();
+  within(b, () => {
+    const P = b.page();
+    assert.equal(P.startQuote([], 5), false);
+    assert.equal(P.startQuote([{ ...A, public_item_key: "pas-une-cle" }], 5), false);
+    assert.equal(P.startQuote([A, { ...A, quantity: 4 }], 5), false);
+    const many = Array.from({ length: 201 }, (_, i) => line(`PI-${String(i).padStart(9, "0")}`, "rouge"));
+    assert.equal(P.startQuote(many, 5), false, "201 lignes : refus (C0 : 200 au plus)");
+    assert.equal(P.startQuote(many.slice(0, 200), 5), true, "200 lignes : accepté");
+    b.session.clear(); b.events.length = 0;
+
+    b.session.set(P.QUOTE_DRAFT_KEY, JSON.stringify({ hint: null, ack_sequence: 1, lines: [B], refs: [{ family_slug: "abri", family_name: "Abri" }] }));
+    assert.equal(P.startQuote([A, A_BLEU], 6), true);
+    assert.deepEqual(P.readQuoteDraft(), { ack_sequence: 6, lines: [A, A_BLEU], refs: [] }, "remplace lignes et références (V5 ajouter(true))");
+    assert.deepEqual(b.events, ["prodes:quote-draft"]);
+  });
+});
+
+test("B : recopie champ par champ, aucun champ apporté par l'appelant n'est stocké (unit_amount, total, email)", () => {
+  const b = browser();
+  within(b, () => {
+    const P = b.page();
+    const priced = { ...A, unit_amount: "12.00", line_total: "24.00", email: "x@example.invalid", axes: [{ label: "Coloris", value: "rouge", prix: "12" }], variant_axes: { coloris: "rouge" } };
+    assert.equal(P.startQuote([priced], 3), true);
+    const raw = b.session.get(P.QUOTE_DRAFT_KEY);
+    assert.doesNotMatch(raw, /unit_amount|line_total|email|prix|12\.00/);
+    assert.deepEqual(JSON.parse(raw).lines[0], A);
+    b.session.set(P.QUOTE_DRAFT_KEY, JSON.stringify({ hint: null, ack_sequence: 3, lines: [priced], refs: [{ family_slug: "abri", family_name: "Abri", prix: "9" }] }));
+    assert.deepEqual(P.readQuoteDraft(), { ack_sequence: 3, lines: [A], refs: [{ family_slug: "abri", family_name: "Abri" }] }, "même à la relecture d'un stockage altéré");
+  });
+});
+
+test("A : connexion, déconnexion ou session finie (indice changé) → brouillon vide, ici comme dans un autre onglet", () => {
+  const b = browser();
+  within(b, () => {
+    b.local.set(HINT_KEY, "session-1");
+    const P = b.page();
+    assert.equal(P.startQuote([A], 3), true);
+    assert.equal(P.readQuoteDraft().lines.length, 1);
+    b.local.delete(HINT_KEY); // déconnexion ou session finie
+    assert.deepEqual(P.readQuoteDraft(), P.EMPTY_QUOTE_DRAFT, "plus de session : brouillon vide");
+    b.local.set(HINT_KEY, "session-2"); // autre connexion
+    assert.deepEqual(P.readQuoteDraft(), P.EMPTY_QUOTE_DRAFT, "autre session : jamais le brouillon de la précédente");
+    // Onglet ouvert sur /devis : l'événement de session de cet onglet, ou « storage » venu d'un autre, efface aussi le stockage.
+    b.local.set(HINT_KEY, "session-2");
+    assert.equal(P.startQuote([A], 3), true);
+    const stop = P.subscribeQuoteDraft(() => {});
+    b.win.dispatchEvent({ type: SESSION_EVENT });
+    assert.equal(b.session.has(P.QUOTE_DRAFT_KEY), false, "effacé à l'événement de session");
+    assert.equal(P.startQuote([A], 3), true);
+    b.win.dispatchEvent({ type: "storage", key: "autre-cle" });
+    assert.equal(b.session.has(P.QUOTE_DRAFT_KEY), true, "une autre clé ne touche pas au brouillon");
+    b.win.dispatchEvent({ type: "storage", key: HINT_KEY });
+    assert.equal(b.session.has(P.QUOTE_DRAFT_KEY), false, "effacé quand un autre onglet change la session");
+    stop();
+  });
+});
+
+test("P2-1 : écriture refusée (quota) → la mémoire fait foi, jamais l'ancien brouillon, ni maintenant ni après rechargement", () => {
+  const b = browser();
+  within(b, () => {
+    const P = b.page();
+    assert.equal(P.startQuote([B], 1), true);
+    b.win.quota = true;
+    assert.equal(P.startQuote([A], 2), true);
+    assert.deepEqual(P.readQuoteDraft().lines, [A], "le nouveau brouillon, pas l'ancien B");
+    assert.equal(b.session.has(P.QUOTE_DRAFT_KEY), false, "l'ancien brouillon stocké est retiré");
+    const reloaded = b.page();
+    assert.deepEqual(reloaded.readQuoteDraft(), reloaded.EMPTY_QUOTE_DRAFT, "après rechargement : vide, jamais B");
+  });
+});
+
+test("P2-2 : quantité du brouillon au-delà de 1 000 000, nulle ou non entière → refusée, rien ne change", () => {
+  const d = Q.replacedWith([A], 1);
+  assert.equal(Q.withQuantity(d, 0, 1000001), null);
+  assert.equal(Q.withQuantity(d, 0, 0), null);
+  assert.equal(Q.withQuantity(d, 0, 2.5), null);
+  assert.equal(Q.withQuantity(d, 3, 2), null, "ligne absente");
+  assert.equal(Q.withQuantity(d, 0, 1000000).lines[0].quantity, 1000000);
+});
+
+test("P2-3 et C : la copie du panier garde la génération la plus ancienne ; au-delà de 200 lignes rien n'est copié", () => {
+  const d = Q.replacedWith([A], 9);
+  assert.equal(Q.withCartCopied(d, [B], 7).draft.ack_sequence, 7, "panier vu plus tôt : sa génération, pour forcer la reconfirmation");
+  assert.equal(Q.withCartCopied(d, [B], 12).draft.ack_sequence, 9, "brouillon vu plus tôt : la sienne");
+  const many = Array.from({ length: 200 }, (_, i) => line(`PI-${String(i).padStart(9, "0")}`, "rouge"));
+  const r = Q.withCartCopied(d, many, 9);
+  assert.equal(r.tooMany, true);
+  assert.equal(r.added, 0);
+  assert.equal(r.draft, d, "brouillon inchangé");
 });
