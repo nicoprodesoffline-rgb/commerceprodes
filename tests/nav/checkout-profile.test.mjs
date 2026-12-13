@@ -1,0 +1,133 @@
+// Profils de commande V5 (03 UX-C18) et décision de Nico du 13/12 : Particulier → « Nom ou organisation », visible, obligatoire, envoyé dans organisation_name ;
+// rien rempli à sa place ; profil jamais envoyé ; références d'organisation masquées et non envoyées pour un particulier. NON LANCÉ pendant la pause machine.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import React from "react";
+import ts from "typescript";
+
+const root = path.resolve(import.meta.dirname, "../..");
+const require = createRequire(import.meta.url);
+function load(file, stubs) {
+  const cache = new Map();
+  function read(filename) {
+    if (cache.has(filename)) return cache.get(filename).exports;
+    const module = { exports: {} };
+    cache.set(filename, module);
+    const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+    const localRequire = (name) => {
+      if (name in stubs) return stubs[name];
+      if (name.startsWith("@/") || name.startsWith(".")) {
+        const base = name.startsWith("@/") ? path.join(root, name.slice(2)) : path.resolve(path.dirname(filename), name);
+        const found = [`${base}.ts`, `${base}.tsx`, base].find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
+        if (found && found.endsWith(".json")) return JSON.parse(fs.readFileSync(found, "utf8"));
+        if (!found) throw new Error(`module introuvable : ${name}`);
+        return read(found);
+      }
+      return require(name);
+    };
+    new Function("require", "module", "exports", code)(localRequire, module, module.exports);
+    return module.exports;
+  }
+  return read(path.join(root, file));
+}
+function nodes(tree, predicate) {
+  const found = [];
+  (function visit(node) {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (predicate(node)) found.push(node);
+    React.Children.forEach(node.props?.children, visit);
+  })(tree);
+  return found;
+}
+const byTestId = (tree, id) => nodes(tree, (n) => n.props?.["data-testid"] === id);
+const text = (node) => {
+  if (node === null || node === undefined || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(text).join("");
+  return React.Children.toArray(node.props?.children).map(text).join("");
+};
+function hooks() {
+  const values = [];
+  let cursor = 0;
+  const react = { ...React, useEffect() {}, useMemo: (f) => f(), useCallback: (f) => f, useRef: (current) => { const i = cursor++; if (!(i in values)) values[i] = { current }; return values[i]; }, useState(initial) {
+    const i = cursor++;
+    if (!(i in values)) values[i] = typeof initial === "function" ? initial() : initial;
+    return [values[i], (next) => { values[i] = typeof next === "function" ? next(values[i]) : next; }];
+  } };
+  return { react, reset: () => { cursor = 0; } };
+}
+const LINE = { public_item_key: "PI-00000000A", variant_axes: { coloris: "rouge" }, quantity: 1, family_name: "Banc inventé", family_slug: "banc-invente", axes: [] };
+const SHOP = { ready: true, sequence: 3, tax_rate: "20.00", privacy: { version: "p1", text: "Avis inventé." }, cgv_version: "c1", delivery: { label: "Livraison sur rendez-vous", amount_ht: "45.00" },
+  payment: { cheque: { label: "Chèque", instructions: "x" }, virement: { label: "Virement", instructions: "x" }, mandat_administratif: { label: "Mandat", instructions: "x" } } };
+
+function order() {
+  const h = hooks();
+  const seen = { contactProps: null, address: null, sent: [] };
+  const real = load("components/cart/use-cart-preview.ts", { "@/components/cart/cart-provider": { useCart() {} }, "@/components/site/api": { previewCart() {} } });
+  const realContact = load("components/checkout/contact-fields.tsx", {});
+  const mod = load("components/checkout/checkout-flow.tsx", {
+    react: h.react, "next/link": "a",
+    "@/components/cart/cart-provider": { useCart: () => ({ ready: true, lines: [LINE], ackSequence: 9, acknowledge() {}, clear() {} }) },
+    "@/components/cart/use-cart-preview": { quoteAllowed: real.quoteAllowed, usePreview: (lines) => ({ state: { kind: "ready", preview: { persistence: "NONE", catalogue_sequence: 9, instant_utc: "x", accepted: true, outcome: "SELECTED", error_codes: [], currency: "EUR", total_amount: "100.00",
+      lines: lines.map((l) => ({ public_item_key: l.public_item_key, variant_axes: l.variant_axes, quantity: l.quantity, accepted: true, error_codes: [], superseded_by: {}, selection: { rate_id: "r1", unit_amount: "100.00", currency: "EUR", tax_basis_or_status: "HT", valid_until_utc: null }, line_total: "100.00" })) } }, lines, stale: false, refresh() {} }) },
+    "@/components/cart/cart-summary": { CartLines: () => null, PreviewProblem: () => null, StaleBanner: () => null },
+    "@/components/checkout/contact-fields": { ...realContact, ContactFields: (p) => { seen.contactProps = p; return null; }, ErrorSummary: () => null },
+    "@/components/checkout/address-fields": { EMPTY_ADDRESS: { name: "", line1: "", line2: "", postal_code: "", city: "" }, AddressFields: (p) => { if (p.prefix === "delivery") seen.address = p; return null; } },
+    "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "ready", commerce: SHOP }, needsReconfirm: false, acknowledge() {}, refresh() {} }) },
+    "@/components/checkout/account-book-prefill": { BookPicker: () => null, useAccountBook: () => null },
+    "@/components/checkout/result-panel": { ResultPanel: () => null },
+    "@/components/checkout/submit": { RECONFIRM: new Set(), Submitter: class { send(p, r, e) { seen.sent.push({ p, r, e }); return Promise.resolve({ kind: "network" }); } } },
+  });
+  const render = () => { h.reset(); const t = mod.CheckoutFlow({ mode: "order" }); nodes(t, (n) => typeof n.type === "function").forEach((n) => n.type(n.props)); return t; };
+  return { render, seen };
+}
+const profileButton = (t, label) => nodes(t, (n) => n.type === "button" && n.props["aria-pressed"] !== undefined && text(n) === label)[0];
+
+test("trois profils exclusifs, Entreprise par défaut ; Particulier → « Nom ou organisation » vide (rien rempli à sa place) ; références d'organisation masquées", () => {
+  const o = order();
+  let t = o.render();
+  assert.equal(profileButton(t, "Entreprise").props["aria-pressed"], true);
+  assert.equal(profileButton(t, "Particulier").props["aria-pressed"], false);
+  assert.equal(o.seen.contactProps.organisation.label, "Organisation");
+  assert.match(text(t), /Références de votre organisation/);
+  o.seen.contactProps.onChange({ ...o.seen.contactProps.value, contact_name: "Marie Durand" });
+  profileButton(o.render(), "Particulier").props.onClick();
+  t = o.render();
+  assert.equal(profileButton(t, "Particulier").props["aria-pressed"], true);
+  assert.equal(o.seen.contactProps.organisation.label, "Nom ou organisation");
+  assert.equal(o.seen.contactProps.value.organisation_name, "", "aucune recopie du nom");
+  assert.equal(o.seen.contactProps.value.contact_name, "Marie Durand", "le changement de profil garde les champs communs");
+  assert.doesNotMatch(text(t), /Références de votre organisation/);
+});
+
+test("Particulier sans « Nom ou organisation » : refus près du champ ; avec : envoi conforme, organisation_name tel que saisi, références non envoyées, profil non envoyé", async () => {
+  const o = order();
+  o.render();
+  profileButton(o.render(), "Particulier").props.onClick();
+  let t = o.render();
+  const set = (patch) => { o.seen.contactProps.onChange({ ...o.seen.contactProps.value, ...patch }); t = o.render(); };
+  set({ contact_name: "Marie Durand", email: "m@example.invalid" });
+  o.seen.address.onChange({ name: "Marie Durand", line1: "1 rue Inventée", line2: "", postal_code: "00000", city: "Ville-Inventée" });
+  t = o.render();
+  nodes(t, (n) => n.type === "input" && n.props.name === "payment_method" && n.props.value === "cheque")[0].props.onChange();
+  t = o.render();
+  nodes(t, (n) => n.type === "input" && n.props.id === "f-terms")[0].props.onChange({ target: { checked: true } });
+  t = o.render();
+  assert.equal(o.seen.contactProps.errors.organisation_name, "Nom ou organisation : champ obligatoire.");
+  await nodes(t, (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(o.seen.sent.length, 0, "refusé avant l'envoi");
+  set({ organisation_name: "Marie Durand" });
+  nodes(t, (n) => n.props?.["data-testid"] === "order-confirm")[0].props.onChange({ target: { checked: true } });
+  t = o.render();
+  assert.equal(o.seen.contactProps.errors.organisation_name, undefined);
+  await nodes(t, (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(o.seen.sent.length, 1);
+  const { r, e } = o.seen.sent[0];
+  assert.equal(r.contact.organisation_name, "Marie Durand");
+  assert.deepEqual(e.customer_refs, { siret: "", order_number: "", service_code: "" });
+  assert.doesNotMatch(JSON.stringify({ r, e }), /Particulier|Entreprise|Collectivit/, "le profil n'est jamais envoyé");
+});

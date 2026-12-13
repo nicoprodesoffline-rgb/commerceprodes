@@ -25,6 +25,9 @@ import { ResultPanel } from "@/components/checkout/result-panel";
 import { RECONFIRM, Submitter, type Outcome } from "@/components/checkout/submit";
 import { BookPicker, useAccountBook } from "@/components/checkout/account-book-prefill";
 
+type Profile = "Particulier" | "Entreprise" | "Collectivité";
+const PROFILES: readonly Profile[] = ["Particulier", "Entreprise", "Collectivité"];
+
 export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; book?: boolean }) {
   const cart = useCart();
   const { ready: cartReady, clear, ackSequence, acknowledge } = cart;
@@ -43,17 +46,21 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   const [billing, setBilling] = useState<AddressDraft>(EMPTY_ADDRESS);
   const [refs, setRefs] = useState({ siret: "", order_number: "", service_code: "" });
   const [option, setOption] = useState<DeliveryOption>(DELIVERY_INCLUDED);
+  // Profils V5 (03 UX-C18) : présentation seulement, jamais envoyés (aucun champ au contrat), aucun tarif différent. Entreprise par défaut, comme la V5.
+  const [profile, setProfile] = useState<Profile>("Entreprise");
+  const particulier = profile === "Particulier";
+  const organisation = particulier ? { label: "Nom ou organisation", hint: "Votre nom, ou celui de votre organisation." } : { label: "Organisation", hint: "Mairie, école, association…" };
   const [method, setMethod] = useState<PaymentMethod | "">("");
   const [terms, setTerms] = useState(false);
   const book = useAccountBook(bookEnabled, "order", { contact, delivery, billing, billingOther }, { setContact, setDelivery, setBilling, setBillingOther });
   const [trap, setTrap] = useState("");   // champ piège : invisible, une personne ne le remplit jamais
   const submitter = useRef(new Submitter()).current;
   const ready = commerce.state.kind === "ready" ? commerce.state.commerce : null;
-  const errors: Partial<Record<string, string>> = { ...validateContact(contact, null) };
+  const errors: Partial<Record<string, string>> = { ...validateContact(contact, null, { organisation: organisation.label }) };
   {
     if (!checkAddress({ ...delivery }).ok) errors["delivery-name"] = "Adresse de livraison : nom, adresse, code postal et ville sont obligatoires.";
     if (billingOther && !checkAddress({ ...billing }).ok) errors["billing-name"] = "Adresse de facturation : nom, adresse, code postal et ville sont obligatoires.";
-    if (!checkCustomerRefs({ ...refs }).ok) errors["f-siret"] = refs.siret.replace(/[ .]/g, "") !== "" && !/^\d{14}$/.test(refs.siret.replace(/[ .]/g, "")) ? "SIRET : 14 chiffres attendus (laissez vide si vous ne l'avez pas)." : "Références : 60 caractères au maximum.";
+    if (!particulier && !checkCustomerRefs({ ...refs }).ok) errors["f-siret"] = refs.siret.replace(/[ .]/g, "") !== "" && !/^\d{14}$/.test(refs.siret.replace(/[ .]/g, "")) ? "SIRET : 14 chiffres attendus (laissez vide si vous ne l'avez pas)." : "Références : 60 caractères au maximum.";
     if (!checkPaymentMethod(method).ok) errors["f-payment-cheque"] = "Choisissez un mode de règlement.";
     if (!terms) errors["f-terms"] = "Acceptez les conditions générales de vente pour commander.";
   }
@@ -135,7 +142,8 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
                 ...shared,
                 delivery_option: option,
                 addresses: { delivery: { ...delivery }, billing: billingOther ? { ...billing } : null },
-                customer_refs: { ...refs },
+                // Particulier : les références d'organisation sont masquées, donc jamais envoyées (03 C18).
+                customer_refs: particulier ? { siret: "", order_number: "", service_code: "" } : { ...refs },
                 payment_method: method,
                 terms: { accepted: terms, cgv_version: shop.cgv_version },
               },
@@ -183,7 +191,16 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
       </section>
 
       {tried && <ErrorSummary errors={errors} id="error-summary" />}
-      <ContactFields value={contact} onChange={setContact} errors={errors} showErrors={tried} splitName />
+      <div role="group" aria-labelledby="profile-h" data-testid="checkout-profile">
+        <p id="profile-h" className="mb-2 text-sm font-medium">Vous commandez en tant que</p>
+        <div className="flex flex-wrap gap-2">
+          {PROFILES.map((p) => (
+            <button key={p} type="button" aria-pressed={p === profile} onClick={() => setProfile(p)}
+              className={`min-h-[44px] rounded-[2px] border px-4 text-sm font-semibold ${p === profile ? "border-ink shadow-[inset_0_0_0_1px_var(--color-ink)]" : "border-line-strong bg-white"}`}>{p}</button>
+          ))}
+        </div>
+      </div>
+      <ContactFields value={contact} onChange={setContact} errors={errors} showErrors={tried} splitName organisation={organisation} />
 
         <>
           {book && <BookPicker book={book} onDelivery={setDelivery} onBilling={(a) => { setBilling(a); setBillingOther(true); }} />}
@@ -195,7 +212,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
             </label>
           </div>
           {billingOther && <AddressFields prefix="billing" legend="Adresse de facturation" value={billing} onChange={setBilling} error={errors["billing-name"]} showError={tried} />}
-          <fieldset className="grid gap-4 sm:grid-cols-3">
+          {!particulier && <fieldset className="grid gap-4 sm:grid-cols-3">
             <legend className="mb-2 text-lg font-semibold">Références de votre organisation <span className="text-sm font-normal text-ink-3">(facultatif)</span></legend>
             {([["siret", "SIRET (14 chiffres)", 20, "f-siret"], ["order_number", "Numéro de bon de commande ou d'engagement", 60, "f-order_number"], ["service_code", "Code du service", 60, "f-service_code"]] as const).map(([key, label, max, id]) => (
               <div key={key}>
@@ -205,7 +222,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
                 {tried && key === "siret" && errors["siret"] && <p className="mt-1 text-sm text-signal">{errors["siret"]}</p>}
               </div>
             ))}
-          </fieldset>
+          </fieldset>}
           <fieldset className="space-y-2" data-testid="delivery-options">
             <legend className="mb-1 text-lg font-semibold">Livraison</legend>
             {([[DELIVERY_INCLUDED, "Livraison incluse"], [DELIVERY_APPOINTMENT, `${shop.delivery.label} : ${money(shop.delivery.amount_ht)} HT en plus`]] as const).map(([value, label]) => (
