@@ -293,7 +293,7 @@ test("P1 PARCOURS : « J'ai vérifié les nouveaux prix » acquitte aussi le cha
       "@/components/cart/use-cart-preview": { quoteAllowed: real.quoteAllowed, belowMinimum: real.belowMinimum, usePreview: (lines) => ({ state: { kind: "ready", preview: { catalogue_sequence: 9, accepted: true, lines: lines.map((l) => pl(l)), total_amount: "10.00" } }, lines, stale: false, refresh() {} }) },
       "@/components/cart/cart-summary": { CartLines: stub(() => null), PreviewProblem: stub(() => null), StaleBanner: stub((p) => { banner = p; return null; }) },
       "@/components/cart/tax-totals": { TaxTotals: stub(() => null), allPricedHt: () => true, taxAmounts: () => ({ amounts: { total_ttc: "12.00" } }) },
-      "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "ready", commerce: SHOP }, needsReconfirm: true, acknowledge: () => { acks.commerce += 1; }, refresh() {} }) },
+      "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "ready", commerce: { ...SHOP, payment: { cheque: { label: "Chèque", instructions: "x" }, virement: { label: "Virement", instructions: "x" }, mandat_administratif: { label: "Mandat", instructions: "x" } } } }, needsReconfirm: true, acknowledge: () => { acks.commerce += 1; }, refresh() {} }) },
       "@/components/checkout/contact-fields": { EMPTY_CONTACT: {}, ContactFields: stub(() => null), ErrorSummary: stub(() => null), validateContact: () => ({}), contactBody: () => ({}) },
       "@/components/checkout/account-book-prefill": { BookPicker: stub(() => null), useAccountBook: () => null },
       "@/components/site/use-opening-metrics": { useOpeningMetrics() {} },
