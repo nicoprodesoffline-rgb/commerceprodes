@@ -12,5 +12,12 @@
     "c0v2/ts/tsconfig.json",
     "docs/contracts/c0_site_v2.md"
   ],
-  "note": "Copie sans modification (contrat v2), prise sur main de la Factory après la fusion de la PR 246 (retention_days de 0 à 365, 0 = aucune fiche gardée). La v1 (c0/) est intacte."
+  "note": "Copie sans modification (contrat v2), prise sur main de la Factory après la fusion de la PR 246 (retention_days de 0 à 365, 0 = aucune fiche gardée). La v1 (c0/) est intacte.",
+  "contract_text_update": {
+    "path": "docs/contracts/c0_site_v2.md",
+    "from_sha": "f3c83fb861423207457943f1ad86226438e9ddf4",
+    "from_branch": "c/c0v2-caracteristiques-affichees (locale, non fusionnée)",
+    "sha256": "6ca9281a6004b63c320b458d36b59ca719aee60099bf4c7161ff0f8e9fc9b011",
+    "note": "Texte seul (§ 3.2, caractéristiques affichées : décision de l'Owner a-f055f9 du 13/12/2026), relu par QA-BACKEND (Factory). Aucun champ, schéma, fixture ni code ; le reste de l'archive vient toujours de archived_from_sha."
+  }
 }
