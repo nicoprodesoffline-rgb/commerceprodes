@@ -13,7 +13,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/components/cart/cart-provider";
 import { CartLines, PreviewProblem, StaleBanner } from "@/components/cart/cart-summary";
 import { TaxTotals, taxAmounts } from "@/components/cart/tax-totals";
-import { quoteAllowed, useCartPreview } from "@/components/cart/use-cart-preview";
+import { quoteAllowed, usePreview } from "@/components/cart/use-cart-preview";
+import { useQuoteDraft } from "@/components/checkout/quote-draft";
 import { AddressFields, EMPTY_ADDRESS, type AddressDraft } from "@/components/checkout/address-fields";
 import { ContactFields, EMPTY_CONTACT, ErrorSummary, contactBody, validateContact, type Contact } from "@/components/checkout/contact-fields";
 import { useCommerce } from "@/components/checkout/use-commerce";
@@ -26,8 +27,15 @@ import { useOpeningMetrics } from "@/components/site/use-opening-metrics";
 import { BookPicker, useAccountBook } from "@/components/checkout/account-book-prefill";
 
 export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote" | "order"; book?: boolean }) {
-  const { ready: cartReady, ackSequence, acknowledge, clear } = useCart();
-  const { state, lines, refresh, stale } = useCartPreview();
+  const cart = useCart();
+  const { ready: cartReady, clear } = cart;
+  // Devis (03 UX-C16) : les lignes sont celles du BROUILLON de devis, copie contrôlée venue de la fiche ou du panier ; le panier n'est ni lu ni modifié ici.
+  const quote = useQuoteDraft();
+  const source = mode === "quote"
+    ? { lines: quote.draft.lines, ackSequence: quote.draft.ack_sequence, acknowledge: quote.acknowledge }
+    : { lines: cart.lines, ackSequence: cart.ackSequence, acknowledge: cart.acknowledge };
+  const { ackSequence, acknowledge } = source;
+  const { state, lines, refresh, stale } = usePreview(source.lines, cartReady, ackSequence);
   const [contact, setContact] = useState<Contact>(EMPTY_CONTACT);
   const [message, setMessage] = useState("");
   const [confirmedFor, setConfirmedFor] = useState<string | null>(null);
@@ -73,6 +81,9 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
 
   if (outcome?.kind === "received") return <ResultPanel outcome={outcome} cartKept={mode === "quote"} cartOrderable={preview?.accepted === true} />;
   if (!cartReady || state.kind === "loading" || commerce.state.kind === "loading") return <p role="status" className="text-ink-3">Vérification du panier…</p>;
+  if (state.kind === "empty" && mode === "quote") {
+    return <QuoteWithoutLines cartLines={cart.lines.length} onCopyCart={() => quote.copyCart(cart.lines, cart.ackSequence)} />;
+  }
   if (state.kind === "empty") {
     return (
       <div className="rounded-[14px] border border-line bg-white p-6" data-testid="cart-empty">
@@ -152,6 +163,8 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
       setOutcome(result);
       // Une COMMANDE reçue vide le panier ; une demande de DEVIS le conserve (friction 9) : on peut ensuite commander ces mêmes lignes, validées de nouveau par le serveur.
       if (result.kind === "received" && mode === "order") clear();
+      // Devis reçu : le brouillon est consommé ; le panier reste tel quel.
+      else if (result.kind === "received") quote.clear();
       else if (result.kind === "refused" && result.codes.some((c) => RECONFIRM.has(c))) {
         setConfirmedFor(null);
         setRequiresReview(true);
@@ -177,15 +190,20 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
       <section aria-labelledby="recap-h" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="recap-h" className="text-lg font-semibold">Récapitulatif</h2>
-          <Link href="/panier" className="inline-flex min-h-[44px] items-center text-sm underline">Modifier le panier</Link>
+          {mode === "order" ? (
+            <Link href="/panier" className="inline-flex min-h-[44px] items-center text-sm underline">Modifier le panier</Link>
+          ) : (
+            cart.lines.length > 0 && <CopyCartButton onCopy={() => quote.copyCart(cart.lines, cart.ackSequence)} />
+          )}
         </div>
-        <CartLines lines={lines} preview={preview} loading={false} editable={false} />
+        {mode === "quote" && <p className="text-sm text-ink-2" data-testid="quote-draft-note">Ces lignes sont une copie pour votre demande : les modifier ou les retirer ne change pas votre panier.</p>}
+        <CartLines lines={lines} preview={preview} loading={false} editable={mode === "quote"} onQuantity={mode === "quote" ? quote.setQuantity : undefined} onRemove={mode === "quote" ? quote.removeLine : undefined} />
         <div className="overflow-hidden rounded-[14px] border border-line"><TaxTotals preview={preview} commerce={shop} option={mode === "order" ? option : DELIVERY_INCLUDED} /></div>
         {!allowed && (
           <p role="alert" className="rounded-[9px] border-2 border-signal bg-white p-3 text-sm" data-testid="flow-blocked">
             {mode === "order"
               ? "Commande impossible : au moins une ligne n'a pas de prix applicable ou est refusée. Retirez-la du panier ou demandez un devis."
-              : "Demande impossible : au moins une ligne est refusée (voir le récapitulatif). Retirez-la du panier."}
+              : "Demande impossible : au moins une ligne est refusée (voir le récapitulatif). Retirez-la de la demande."}
           </p>
         )}
       </section>
@@ -312,5 +330,48 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
         </p>
       </div>
     </form>
+  );
+}
+
+/** « Reprendre mon panier » (V5 quote-copy-cart) : copie explicite ; une ligne déjà présente n'est ni additionnée ni écrasée, et le compte rendu le dit. */
+function CopyCartButton({ onCopy }: { onCopy: () => { added: number; skipped: number } }) {
+  const [said, setSaid] = useState("");
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          const r = onCopy();
+          setSaid(r.added === 0 ? "Toutes les lignes du panier sont déjà dans la demande." : `${r.added} ligne${r.added > 1 ? "s" : ""} reprise${r.added > 1 ? "s" : ""} du panier${r.skipped > 0 ? ` ; ${r.skipped} déjà présente${r.skipped > 1 ? "s" : ""}, quantité inchangée` : ""}.`);
+        }}
+        className="inline-flex min-h-[44px] items-center rounded-[9px] border border-line-strong bg-white px-3 text-sm font-medium hover:bg-surface"
+        data-testid="quote-copy-cart"
+      >
+        Reprendre mon panier
+      </button>
+      <span role="status" className="text-sm text-ink-2">{said}</span>
+    </div>
+  );
+}
+
+/**
+ * Brouillon sans ligne exacte (03 UX-C16, réserve 04) : la demande libre ou par références indicatives n'a pas de canal au contrat
+ * (quote.requested exige au moins une ligne) : l'envoi en ligne est BLOQUÉ, sans faux succès ; le panier peut être repris explicitement, le contact reste ouvert.
+ */
+function QuoteWithoutLines({ cartLines, onCopyCart }: { cartLines: number; onCopyCart: () => { added: number; skipped: number } }) {
+  return (
+    <div className="space-y-4 rounded-[14px] border border-line bg-white p-6" data-testid="quote-empty">
+      <h2 className="text-lg font-semibold">Références</h2>
+      <p>Votre demande ne contient encore aucun article précis.</p>
+      {cartLines > 0 && <CopyCartButton onCopy={onCopyCart} />}
+      <div role="note" className="rounded-[9px] border border-line-strong bg-surface p-3 text-sm" data-testid="quote-free-blocked">
+        <p className="font-medium">La demande de devis sans article précis n&apos;est pas encore ouverte en ligne.</p>
+        <p className="mt-1 text-ink-2">Choisissez un article dans le catalogue, ou décrivez votre besoin depuis la page contact.</p>
+        <div className="mt-2 flex flex-wrap gap-3">
+          <Link href="/recherche" className="inline-flex min-h-[44px] items-center underline">Parcourir le catalogue</Link>
+          <Link href="/contact" className="inline-flex min-h-[44px] items-center underline">Nous contacter</Link>
+        </div>
+      </div>
+    </div>
   );
 }

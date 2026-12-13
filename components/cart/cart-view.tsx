@@ -13,6 +13,7 @@ import { CartLines, PreviewProblem, StaleBanner } from "@/components/cart/cart-s
 import { TaxTotals } from "@/components/cart/tax-totals";
 import { quoteAllowed, useCartPreview } from "@/components/cart/use-cart-preview";
 import { useCommerce } from "@/components/checkout/use-commerce";
+import { startQuote } from "@/components/checkout/quote-draft";
 
 export function CartView() {
   const { ready, ackSequence, acknowledge, setQuantity, remove, accountSync } = useCart();
@@ -41,6 +42,8 @@ export function CartView() {
   const preview = state.kind === "ready" ? state.preview : null;
   const canOrder = !!preview && !stale && preview.accepted && !commerce.needsReconfirm;
   const canQuote = !!preview && !stale && quoteAllowed(preview);
+  // 03 UX-C15/C16 : « Demander un devis » copie les lignes du panier dans le brouillon de devis (le panier ne change pas), puis ouvre /devis.
+  const toQuote = () => { if (preview) startQuote(lines, ackSequence ?? preview.catalogue_sequence); };
 
   return (
     <div className="space-y-6">
@@ -68,10 +71,10 @@ export function CartView() {
         {canOrder ? (
           <>
             <Link href="/commande" className="inline-flex h-[44px] items-center rounded-[9px] bg-brand hover:bg-brand-dark px-5 font-semibold text-white" data-testid="go-order">Passer commande</Link>
-            <Link href="/devis" className="inline-flex h-[44px] items-center rounded-[9px] border border-line-strong bg-white px-5 font-medium hover:bg-surface" data-testid="go-quote">Demander un devis</Link>
+            <Link href="/devis" onClick={toQuote} className="inline-flex h-[44px] items-center rounded-[9px] border border-line-strong bg-white px-5 font-medium hover:bg-surface" data-testid="go-quote">Demander un devis</Link>
           </>
         ) : canQuote ? (
-          <Link href="/devis" className="inline-flex h-[44px] items-center rounded-[9px] bg-brand hover:bg-brand-dark px-5 font-semibold text-white" data-testid="go-quote">Demander un devis</Link>
+          <Link href="/devis" onClick={toQuote} className="inline-flex h-[44px] items-center rounded-[9px] bg-brand hover:bg-brand-dark px-5 font-semibold text-white" data-testid="go-quote">Demander un devis</Link>
         ) : (
           <span className="inline-flex h-[44px] items-center rounded-[9px] border border-dashed border-line-strong px-5 text-ink-3" aria-disabled="true">Suite indisponible</span>
         )}

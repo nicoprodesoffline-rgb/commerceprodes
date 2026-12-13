@@ -22,6 +22,11 @@ export type PreviewState =
 
 export function useCartPreview(): { state: PreviewState; lines: DraftLine[]; refresh: () => void; stale: boolean } {
   const { lines, ready, ackSequence } = useCart();
+  return usePreview(lines, ready, ackSequence);
+}
+
+/** Même aperçu pour d'autres lignes que le panier (brouillon de devis) : `ackSequence` = génération dont l'utilisateur a vu les prix. */
+export function usePreview<L extends DraftLine>(lines: L[], ready: boolean, ackSequence: number | null): { state: PreviewState; lines: L[]; refresh: () => void; stale: boolean } {
   const [state, setState] = useState<PreviewState>({ kind: "loading" });
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
@@ -51,7 +56,7 @@ export function useCartPreview(): { state: PreviewState; lines: DraftLine[]; ref
     };
   }, [lines, ready, tick]);
 
-  // Entre une modification du panier et l'effet qui relance l'aperçu, l'ancien aperçu ne décrit plus les lignes : il n'est jamais montré comme confirmé.
+  // Entre une modification des lignes et l'effet qui relance l'aperçu, l'ancien aperçu ne les décrit plus : il n'est jamais montré comme confirmé.
   const shown: PreviewState = !ready || (state.kind === "ready" && !previewMatches(state.preview, lines)) ? { kind: "loading" } : state;
   const stale = shown.kind === "ready" && ackSequence !== null && shown.preview.catalogue_sequence !== ackSequence;
   return { state: shown, lines, refresh, stale };

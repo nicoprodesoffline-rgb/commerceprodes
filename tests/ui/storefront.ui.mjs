@@ -489,6 +489,8 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     results.panier = await runAxe(audit, "panier");
     sizes.panier = await targetSizes(audit);
     await audit.goto(BASE + "/devis");
+    // /devis ouvert directement : le brouillon de devis est distinct du panier (03 UX-C16) ; la copie du panier est explicite.
+    await audit.getByTestId("quote-copy-cart").click();
     await audit.getByRole("heading", { name: "Récapitulatif" }).waitFor();
     await audit.getByTestId("submit").click();
     await audit.getByTestId("error-summary").waitFor();
