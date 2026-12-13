@@ -135,7 +135,28 @@ test("N : la campagne sans bloc suit own_range publié ; aucune gamme reconnue p
 test("services : livraison des réglages, devis (ou contact si fermé), faits discrets ; aucune bande de devis à part", async () => {
   const html = await render([]);
   assert.match(html, /data-testid="service-delivery"[^>]*>.*Livraison incluse/s);
-  assert.match(html, /href="\/devis" class="service" data-testid="service-quote"/);
+  // Décision EC W : la demande de devis exige un article (devis libre bloqué) ; le service mène au contact et ne promet pas de recherche.
+  assert.match(html, /href="\/contact" class="service" data-testid="service-quote"><svg[^]*?<h3>Devis sur mesure<\/h3><p>Décrivez votre besoin, nous vous répondons\.<\/p>/);
+  assert.doesNotMatch(html, /href="\/devis"|nous recherchons/);
   assert.match(html, /data-testid="trust-bar"[^>]*>.*5 références au catalogue.*Prix HT/s);
   assert.doesNotMatch(html, /quote-banner|aria-label="Parcourir les catégories"/);
+});
+
+test("X : une sélection sans titre publié n'a ni h2 vide ni surtitre ; le rail garde un nom accessible", async () => {
+  const html = await render([selection(undefined, "novelties", [key(2), key(3)])]);
+  const at = html.indexOf('data-testid="home-dated"');
+  const block = html.slice(html.lastIndexOf("<section", at), html.indexOf("</section>", at));
+  assert.doesNotMatch(block, /<h2/);
+  assert.match(block, /aria-label="Sélection de produits"/);
+});
+
+test("Y : le défilement du hero s'arrête quand le méga-menu ou le tiroir du panier sont ouverts (sélecteur aligné sur leur balisage réel)", () => {
+  const hero = fs.readFileSync(path.join(root, "components/home/hero-carousel.tsx"), "utf8");
+  assert.match(hero, /OVERLAY_OPEN = '\.site-catalogue-trigger\[aria-expanded="true"\], dialog\[data-testid="cart-drawer"\]\[open\]'/);
+  assert.match(hero, /if \(!many \|\| paused \|\| held \|\| overlay\) return;/);
+  assert.match(hero, /attributeFilter: \["aria-expanded", "open"\]/);
+  const menu = fs.readFileSync(path.join(root, "components/layout/category-menu.tsx"), "utf8");
+  assert.match(menu, /aria-expanded=\{open\}[\s\S]{0,200}className="site-catalogue-trigger"/, "le bouton Catalogue porte la classe et l'état");
+  const drawer = fs.readFileSync(path.join(root, "components/cart/cart-drawer.tsx"), "utf8");
+  assert.match(drawer, /<dialog[\s\S]{0,1200}?data-testid="cart-drawer"/, "le tiroir est un <dialog> repérable");
 });

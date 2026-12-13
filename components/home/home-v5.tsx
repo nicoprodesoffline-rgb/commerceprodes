@@ -13,7 +13,11 @@ export type HomeFamily = { slug: string; name: string; imageSha: string | null; 
 
 const Arrow = ({ size = 18 }: { size?: number }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>;
 
-/** Services (§2) : deux colonnes égales, centrées. Livraison seulement si les réglages de la boutique la disent ; devis, ou contact si la demande en ligne est fermée. */
+/**
+ * Services (§2) : deux colonnes égales, centrées. Livraison seulement si les réglages de la boutique la disent. « Devis sur mesure » mène au contact (décision
+ * EC W) : la demande de devis exige au moins un article (devis libre bloqué par le contrat), la phrase ne promet donc pas de recherche ; « Nous contacter »
+ * quand la demande en ligne est fermée.
+ */
 export function Services({ delivery, deliveryHref, quoteClosed, facts }: { delivery: string; deliveryHref: string | null; quoteClosed: boolean; facts: string[] }) {
   const deliveryBody = (
     <>
@@ -26,9 +30,9 @@ export function Services({ delivery, deliveryHref, quoteClosed, facts }: { deliv
     <section className="services-wrap" aria-label="Nos services">
       <div className="services">
         {delivery !== "" && (deliveryHref ? <Link className="service" href={deliveryHref} data-testid="service-delivery">{deliveryBody}</Link> : <div className="service" data-testid="service-delivery">{deliveryBody}</div>)}
-        <Link className="service" href={quoteClosed ? "/contact" : "/devis"} data-testid="service-quote">
+        <Link className="service" href="/contact" data-testid="service-quote">
           <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16v13H10l-6 4zM8 8h8M8 12h5" /></svg>
-          <div><h3>{quoteClosed ? "Nous contacter" : "Devis sur mesure"}</h3><p>Décrivez votre besoin, nous recherchons pour vous.</p></div>
+          <div><h3>{quoteClosed ? "Nous contacter" : "Devis sur mesure"}</h3><p>Décrivez votre besoin, nous vous répondons.</p></div>
           <Arrow />
         </Link>
       </div>
@@ -140,13 +144,15 @@ const TONES = ["blue", "gold", "rose", "green"] as const;
 /** Rail grand format (§6 sélections datées, §7 dernier rail) : cartes-liens vers les familles, sans prix ni produit de remplissage. */
 export function BigRail({ id, title, eyebrow, families, dated = false }: { id: string; title: string; eyebrow?: string; families: HomeFamily[]; dated?: boolean }) {
   if (families.length === 0) return null;
+  // Pas d'en-tête vide (contrôle SOURCES X) : sans titre publié, ni surtitre ni h2 ; le rail garde un nom accessible.
+  const titled = title.trim() !== "";
   return (
-    <section className={dated ? "dated-section" : "large-rail-section"} aria-labelledby={`${id}-h`} data-testid={dated ? "home-dated" : "home-rail"}>
+    <section className={dated ? "dated-section" : "large-rail-section"} {...(titled ? { "aria-labelledby": `${id}-h` } : { "aria-label": "Sélection de produits" })} data-testid={dated ? "home-dated" : "home-rail"}>
       <div className="large-rail-heading">
-        <div>{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h2 id={`${id}-h`}>{title}</h2></div>
+        {titled && <div>{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h2 id={`${id}-h`}>{title}</h2></div>}
         <RailArrows target={id} size={17} />
       </div>
-      <div className="large-rail" id={id} tabIndex={0} role="region" aria-label={title}>
+      <div className="large-rail" id={id} tabIndex={0} role="region" aria-label={titled ? title : "Sélection de produits"}>
         {families.map((f, i) => (
           <Link key={f.slug} className={`big-card ${TONES[i % TONES.length]}`} href={`/famille/${f.slug}`}>
             <div className="big-title">{f.category && <span className="eyebrow">{f.category}</span>}<h3>{f.name}</h3></div>
