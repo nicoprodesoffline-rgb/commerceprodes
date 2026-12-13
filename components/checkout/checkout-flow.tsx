@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart, type DraftLine } from "@/components/cart/cart-provider";
 import { lineIdentity } from "@/lib/site-accounts/cart-sync";
 import { CartLines, PreviewProblem, StaleBanner } from "@/components/cart/cart-summary";
-import { TaxTotals, taxAmounts } from "@/components/cart/tax-totals";
+import { TaxTotals, allPricedHt, taxAmounts } from "@/components/cart/tax-totals";
 import { quoteAllowed, usePreview } from "@/components/cart/use-cart-preview";
 import { useQuoteDraft } from "@/components/checkout/quote-draft";
 import type { PreviewJson } from "@/lib/site-business/client-types";
@@ -119,7 +119,8 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
   const shop = commerce.state.commerce;
   const allowed = !!preview && (mode === "order" ? preview.accepted : quoteAllowed(preview));
   const computed = taxAmounts(shown, shop, mode === "order" ? option : DELIVERY_INCLUDED);
-  const total = preview?.total_amount ? `${money(computed.amounts.total_ttc)} TTC` : null;
+  // Base non déclarée HT : jamais un TTC affiché, le total des lignes avec sa base réelle (décision EC, 13/12).
+  const total = !preview?.total_amount ? null : allPricedHt(preview) ? `${money(computed.amounts.total_ttc)} TTC` : `${money(preview.total_amount)} (base non précisée)`;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
