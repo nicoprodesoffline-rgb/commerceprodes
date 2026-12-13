@@ -8,13 +8,13 @@ import { MediaImage } from "@/components/site/media-image";
 /**
  * Vue G, index d'achat (spec 01 UX-C05 §5.6) : mêmes familles, même ordre, mêmes filtres que la galerie, en lignes alignées. Une ligne par famille, jamais
  * une ligne par variante. Nom et image mènent à la fiche ; « Choisir le modèle » aussi tant que le studio n'est pas livré.
- * La colonne « Matière » de la maquette n'est pas montrée : c'est une caractéristique, réservée à la recherche (C0 v2 §3.2).
+ * « Matière » : la caractéristique publique du produit (décision de Nico a-f055f9) ; colonne secondaire, repliée la première quand la place manque.
  */
 export function CatalogIndex({ cards, label }: { cards: CatalogCardData[]; label: string }) {
   if (cards.length === 0) return null;
   return (
     <div className="cx-index" role="list" aria-label={label} data-testid="catalog-index">
-      <div className="cx-indexhead" aria-hidden="true"><span /><span>Désignation</span><span>Configuration</span><span>Prix</span><span /><span /></div>
+      <div className="cx-indexhead" aria-hidden="true"><span /><span>Désignation</span><span className="cx-material">Matière</span><span>Configuration</span><span>Prix</span><span /><span /></div>
       {cards.map((c) => {
         const href = `/famille/${c.slug}`;
         return (
@@ -28,6 +28,7 @@ export function CatalogIndex({ cards, label }: { cards: CatalogCardData[]; label
               {c.ownRange && <span className="cx-own-inline">PRO-INTENS®</span>}
               {c.note && <span className="cx-small" data-testid="card-note">{c.note}</span>}
             </div>
+            <div className="cx-material" data-testid="index-material">{c.material}</div>
             <div className="cx-axismeta">{c.configuration || "—"}</div>
             <CardPrice from={c.from} unpriced={c.unpriced} />
             <Link href={href} className="cx-action">Choisir le modèle <ArrowIcon /></Link>

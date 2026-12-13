@@ -68,16 +68,17 @@ function card(g, keys, extra = {}) {
 }
 const html = (data) => renderToStaticMarkup(React.createElement(CatalogCard, { card: data }));
 
-test("famille mixte : prix, seuil et modèles du produit ; accessoires comptés à part ; aucune caractéristique écrite", () => {
+test("famille mixte : prix, seuil et modèles du produit ; accessoires comptés à part ; matière publique du produit (décision a-f055f9)", () => {
   const data = card(generation(), [ACCESSORY, PRODUCT]);
   assert.equal(data.models, 1, "l'accessoire n'est pas un modèle du produit");
-  assert.equal(data.spec, "Coloris · 1 accessoire", "axes du produit (ni Type ni Accessoire) puis le nombre réel d'accessoires");
+  assert.equal(data.spec, "Acier galvanisé · Coloris · 1 accessoire", "matière, axes du produit (ni Type ni Accessoire), puis le nombre réel d'accessoires (01 §5.4)");
+  assert.equal(data.material, "Acier galvanisé");
   assert.equal(data.category, "Bancs");
   const out = html(data);
   assert.match(out, /10,00\s€/);
   assert.doesNotMatch(out, /5,25/, "jamais le prix de l'accessoire");
   assert.match(out, /Dès 20 unités/);
-  assert.doesNotMatch(out, /Acier|Matière/, "une caractéristique ne s'affiche pas (C0 v2 §3.2)");
+  assert.match(out, /Acier galvanisé · Coloris/, "décision de Nico a-f055f9 : la matière publique est affichée (01 §5.4)");
   assert.doesNotMatch(out, /PRO-INTENS/, "gamme propre seulement si own_range est publié vrai");
   assert.match(html({ ...data, ownRange: true }), /PRO-INTENS®/);
   assert.match(out, /href="\/famille\/banc"/);
@@ -131,4 +132,19 @@ test("sélection et comparaison : la variante ronde partagée (cible de 44 px), 
   }
   const css = fs.readFileSync(path.join(root, "components/catalog/catalog.css"), "utf8");
   assert.doesNotMatch(css, /\.cx-fav button|\.cx-mini-actions button/, "le dessin des boutons appartient à list-buttons");
+});
+
+test("matière (décision a-f055f9, 01 §5.4/§5.6) : celle du produit et de ses modèles, jamais d'un accessoire ni d'un libellé réservé ou interne", () => {
+  const g = generation();
+  const reserved = [{ label: "Pastille", value: "RAL 9005" }, { label: "Teinte", value: "RAL 7016" }, { label: "Reflet", value: "brillant" }, { label: "Filtre : Matière", value: "Bois" }];
+  const strip = (i) => ({ ...i, characteristics: [] });
+  const none = card(g, [PRODUCT], { characteristics: reserved, items: [strip(itemOf(g, PRODUCT))] });
+  assert.equal(none.material, "", "aucune Matière publiée : rien d'écrit");
+  assert.doesNotMatch(html(none), /RAL|brillant|Bois|Pastille|Teinte|Reflet|Filtre/, "aucun libellé réservé ni valeur interne rendus");
+  const accessoryOnly = card(g, [ACCESSORY, PRODUCT], { characteristics: [], items: [{ ...itemOf(g, ACCESSORY), characteristics: [{ label: "Matière", value: "Inox" }] }, strip(itemOf(g, PRODUCT))] });
+  assert.equal(accessoryOnly.material, "", "la matière d'un accessoire n'est pas celle du produit");
+  const many = card(g, [PRODUCT], { characteristics: [{ label: "Matière", value: "Bois" }, { label: "Matière", value: "Acier" }, { label: "Matière", value: " " }] });
+  assert.equal(many.material, "3 matières", "trois valeurs ou plus (famille et modèles, sans valeur vide) : leur nombre");
+  const two = card(g, [PRODUCT], { characteristics: [{ label: "Matière", value: "Bois" }] });
+  assert.equal(two.material, "Bois / Acier galvanisé", "deux valeurs : écrites, dans l'ordre de lecture de la facette");
 });

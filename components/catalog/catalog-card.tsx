@@ -7,7 +7,9 @@ import type { Catalog, Family } from "@/lib/site-catalog/catalog";
 import type { Navigation } from "@/lib/site-catalog/navigation";
 import type { FamilyPrice } from "@/lib/site-catalog/listing";
 import { familyUnpriced } from "@/lib/site-catalog/listing-price";
+import { valuesOf } from "@/lib/site-catalog/filters";
 import { isPromoNow } from "@/lib/site-catalog/merchandising";
+import { isReservedLabel } from "@/lib/site-catalog/pastille";
 import { selectorAxes } from "@/lib/site-catalog/view";
 import { ACCESSORY_AXIS, TYPE_AXIS, splitAccessories } from "@/lib/site-catalog/variant-choice";
 
@@ -23,6 +25,8 @@ export type CatalogCardData = {
   category: string | null;
   ownRange: boolean;
   spec: string;
+  /** La matière publiée du produit (décision de Nico a-f055f9) : colonne « Matière » de l'index G ; vide si aucune. */
+  material: string;
   /** Les axes du produit (sans « Type » ni « Accessoire ») : colonne « Configuration » de l'index G. */
   configuration: string;
   models: number;
@@ -38,12 +42,23 @@ function productOf(family: Family) {
   return { items: split.items, axes: split.schema.filter((a) => a.axis !== TYPE_AXIS && a.axis !== ACCESSORY_AXIS && a.values.length > 0), accessories: split.accessories.length };
 }
 
+const MATERIAL = "Matière";
+
+function materialOf(family: Family, items: Family["items"]): string {
+  if (isReservedLabel(MATERIAL)) return "";
+  const values = valuesOf({ characteristics: family.characteristics ?? [], items }, MATERIAL).map((v) => v.trim()).filter(Boolean);
+  const unique = [...new Set(values)];
+  return unique.length <= 2 ? unique.join(" / ") : `${count(unique.length)} matières`;
+}
+
 export function catalogCardData(family: Family, ctx: { catalog: Catalog; nav: Navigation; now: string; novelties: ReadonlySet<string>; price: FamilyPrice; note?: string | undefined }): CatalogCardData {
   const product = productOf(family);
   const anchor = ctx.nav.anchor(family.primary_category_key);
-  // La matière de la maquette est une caractéristique : réservée à la recherche (C0 v2 §3.2, réserve « caractéristiques » du dossier V5), elle n'est pas écrite ici.
+  // Matière (décision de Nico a-f055f9, 01 §5.4 et §5.6) : la caractéristique publique « Matière » du produit et de ses modèles (jamais de ses accessoires), lue
+  // comme la facette du même nom ; aucun libellé réservé (Pastille, Teinte, Reflet, « Filtre : … »), aucune valeur vide. Trois valeurs ou plus : leur nombre.
+  const material = materialOf(family, product.items);
   const configuration = product.axes.map((a) => a.label).join(" · ");
-  const spec = [configuration, product.accessories > 0 ? `${count(product.accessories)} accessoire${product.accessories > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+  const spec = [material, configuration, product.accessories > 0 ? `${count(product.accessories)} accessoire${product.accessories > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
   return {
     slug: family.slug,
     name: family.name,
@@ -51,6 +66,7 @@ export function catalogCardData(family: Family, ctx: { catalog: Catalog; nav: Na
     category: anchor === null ? null : (ctx.nav.node(anchor)?.name ?? null),
     ownRange: family.own_range === true,
     spec,
+    material,
     configuration,
     models: product.items.length,
     badge: isPromoNow(family, ctx.now) ? "promo" : ctx.novelties.has(family.slug) ? "new" : null,

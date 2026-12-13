@@ -66,8 +66,8 @@ test("bascule de vue : tous les paramètres sont gardés (recherche, filtres ré
   assert.equal(viewHref("/categorie/bancs", {}, "galerie"), "/categorie/bancs");
 });
 
-test("index G : une ligne par famille, configuration et prix du produit, « Choisir le modèle » vers la fiche, aucune colonne Matière", () => {
-  const card = { slug: "banc", name: "Banc Rivage", imageSha: null, category: "Bancs", ownRange: false, spec: "Coloris · 1 accessoire", configuration: "Coloris", models: 3, badge: "promo", from: { amount: "10.00", basis: "HT", threshold: 20 }, unpriced: null };
+test("index G : une ligne par famille, matière, configuration et prix du produit, « Choisir le modèle » vers la fiche (décision a-f055f9)", () => {
+  const card = { slug: "banc", name: "Banc Rivage", imageSha: null, category: "Bancs", ownRange: false, spec: "Acier galvanisé · Coloris · 1 accessoire", material: "Acier galvanisé", configuration: "Coloris", models: 3, badge: "promo", from: { amount: "10.00", basis: "HT", threshold: 20 }, unpriced: null };
   const out = renderToStaticMarkup(React.createElement(CatalogIndex, { cards: [card, { ...card, slug: "table", name: "Table", configuration: "", badge: null, from: null, unpriced: "QUOTE_ONLY" }], label: "Familles" }));
   assert.equal((out.match(/data-testid="family-card"/g) ?? []).length, 2);
   assert.match(out, /Bancs · 3 modèles/);
@@ -77,7 +77,8 @@ test("index G : une ligne par famille, configuration et prix du produit, « Choi
   assert.match(out, /href="\/famille\/banc"[^>]*>Choisir le modèle/);
   assert.match(out, /Sur devis/);
   assert.match(out, />—</, "configuration absente : un tiret, jamais une case vide");
-  assert.doesNotMatch(out, /Matière/);
+  assert.match(out, /<span class="cx-material">Matière<\/span>/, "01 §5.6 : colonne Matière");
+  assert.match(out, /data-testid="index-material">Acier galvanisé</);
 });
 
 test("barre des univers : une seule rangée ; les sous-catégories de la rubrique suivent l'univers courant (affichées sur mobile seulement)", () => {
