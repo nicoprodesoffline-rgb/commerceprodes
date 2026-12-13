@@ -228,7 +228,7 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
       </section>
 
       {tried && <ErrorSummary errors={errors} id="error-summary" />}
-      <ContactFields value={contact} onChange={setContact} errors={errors} showErrors={tried} />
+      <ContactFields value={contact} onChange={setContact} errors={errors} showErrors={tried} splitName={mode === "order"} />
 
       {mode === "quote" && (
         <div>

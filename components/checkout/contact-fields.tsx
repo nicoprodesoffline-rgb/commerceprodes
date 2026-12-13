@@ -7,7 +7,16 @@
  */
 import { EMAIL, PHONE } from "@/c0/ts/src/formats";
 
-export type Contact = { organisation_name: string; contact_name: string; email: string; phone: string };
+export type Contact = {
+  organisation_name: string;
+  /** Seule valeur envoyée (C0 contact_name, 1–200). En commande, recomposée « Prénom Nom » à chaque frappe (décision EC du 13/12 ; aucune civilité, aucun champ ajouté au contrat). */
+  contact_name: string;
+  email: string;
+  phone: string;
+  /** Commande seulement (V5) : saisies séparées, jamais envoyées telles quelles. Absentes : le nom déjà connu (carnet du compte) s'affiche dans « Nom ». */
+  first_name?: string;
+  last_name?: string;
+};
 export const EMPTY_CONTACT: Contact = { organisation_name: "", contact_name: "", email: "", phone: "" };
 export type FieldErrors = Partial<Record<keyof Contact | "message", string>>;
 
@@ -24,7 +33,7 @@ export function validateContact(c: Contact, message: string | null): FieldErrors
     return undefined;
   };
   e.organisation_name = text(c.organisation_name, 200, "Organisation");
-  e.contact_name = text(c.contact_name, 200, "Nom du contact");
+  e.contact_name = c.first_name !== undefined && BLANK.test(shownLastName(c)) ? "Nom : champ obligatoire." : text(c.contact_name, 200, "Nom du contact");
   if (!EMAIL.test(c.email) || c.email.length > 254) e.email = "E-mail : saisissez une adresse valide avec un nom, le signe @ et un domaine.";
   if (c.phone.trim() !== "" && !PHONE.test(c.phone)) e.phone = "Téléphone : saisissez 6 à 20 chiffres, avec éventuellement des espaces, points ou tirets.";
   if (message !== null && message.trim() !== "") e.message = len(message) > 2000 ? `Message : 2 000 caractères au maximum (actuellement ${len(message)}).` : CONTROL.test(message) ? "Message : caractères non admis." : undefined;
@@ -32,7 +41,24 @@ export function validateContact(c: Contact, message: string | null): FieldErrors
   return e;
 }
 
-/** Corps `contact` C0 : téléphone vide → `null`. */
+/** « Prénom Nom » : chaque partie sans espaces de bord, Prénom facultatif (seul le nom du contact est exigé par le contrat). */
+export function composeName(first: string, last: string): string {
+  return [first.trim(), last.trim()].filter((p) => p !== "").join(" ");
+}
+
+/** Ce que montre « Nom » : la saisie séparée, ou, tant que Nom et Prénom sont vides, le nom du contact déjà connu (carnet du compte) : jamais un nom envoyé sans être visible. */
+export function shownLastName(c: Contact): string {
+  return c.last_name || c.first_name ? c.last_name ?? "" : c.contact_name;
+}
+
+/** Saisie de « Nom » ou « Prénom » en commande : le nom du contact envoyé est recomposé ; un nom déjà connu (carnet) reste dans « Nom », rien n'est perdu. */
+export function withNamePart(c: Contact, part: "first_name" | "last_name", value: string): Contact {
+  const first = part === "first_name" ? value : c.first_name ?? "";
+  const last = part === "last_name" ? value : shownLastName(c);
+  return { ...c, first_name: first, last_name: last, contact_name: composeName(first, last) };
+}
+
+/** Corps `contact` C0 : téléphone vide → `null`. Prénom et nom séparés ne partent jamais (seul contact_name). */
 export function contactBody(c: Contact) {
   return { organisation_name: c.organisation_name, contact_name: c.contact_name, email: c.email.trim(), phone: c.phone.trim() === "" ? null : c.phone.trim() };
 }
@@ -44,12 +70,34 @@ const FIELDS: [keyof Contact, string, string, number, string, string][] = [
   ["phone", "Téléphone (facultatif)", "tel", 20, "tel", ""],
 ];
 
-export function ContactFields({ value, onChange, errors, showErrors }: { value: Contact; onChange: (c: Contact) => void; errors: FieldErrors; showErrors: boolean }) {
+export function ContactFields({ value, onChange, errors, showErrors, splitName = false }: { value: Contact; onChange: (c: Contact) => void; errors: FieldErrors; showErrors: boolean; splitName?: boolean }) {
   return (
     <fieldset className="grid gap-4 sm:grid-cols-2">
       <legend className="mb-2 text-lg font-semibold">Vos coordonnées</legend>
       {FIELDS.map(([f, label, type, max, auto, hint]) => {
         const err = showErrors ? errors[f] : undefined;
+        if (f === "contact_name" && splitName) {
+          // Commande (V5) : « Nom » porte l'identifiant et l'erreur du nom du contact ; « Prénom » est facultatif.
+          const last = shownLastName(value);
+          return (
+            <div key={f} className="contents">
+              <div>
+                <label htmlFor="f-contact_name" className="block text-sm font-medium">Nom<span aria-hidden="true"> *</span></label>
+                <input id="f-contact_name" name="last_name" type="text" autoComplete="family-name" maxLength={200} required value={last}
+                  aria-invalid={err ? true : undefined} aria-describedby={err ? "f-contact_name-err" : undefined}
+                  onChange={(e) => onChange(withNamePart(value, "last_name", e.target.value))}
+                  className={`mt-1 block h-[44px] w-full rounded-[9px] border bg-white px-3 ${err ? "border-signal" : "border-line-strong"}`} />
+                {err && <p id="f-contact_name-err" className="mt-1 text-sm text-signal">{err}</p>}
+              </div>
+              <div>
+                <label htmlFor="f-first_name" className="block text-sm font-medium">Prénom <span className="font-normal text-ink-3">(facultatif)</span></label>
+                <input id="f-first_name" name="first_name" type="text" autoComplete="given-name" maxLength={200} value={value.first_name ?? ""}
+                  onChange={(e) => onChange(withNamePart(value, "first_name", e.target.value))}
+                  className="mt-1 block h-[44px] w-full rounded-[9px] border border-line-strong bg-white px-3" />
+              </div>
+            </div>
+          );
+        }
         return (
           <div key={f}>
             <label htmlFor={`f-${f}`} className="block text-sm font-medium">
