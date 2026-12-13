@@ -136,7 +136,7 @@ test("services : livraison des réglages, devis (ou contact si fermé), faits di
   const html = await render([]);
   assert.match(html, /data-testid="service-delivery"[^>]*>.*Livraison incluse/s);
   // Décision EC W : la demande de devis exige un article (devis libre bloqué) ; le service mène au contact et ne promet pas de recherche.
-  assert.match(html, /href="\/contact" class="service" data-testid="service-quote"><svg[^]*?<h3>Devis sur mesure<\/h3><p>Décrivez votre besoin, nous vous répondons\.<\/p>/);
+  assert.match(html, /href="\/contact" class="service" data-testid="service-quote"><svg[^]*?<h2>Devis sur mesure<\/h2><p>Décrivez votre besoin, nous vous répondons\.<\/p>/);
   assert.doesNotMatch(html, /href="\/devis"|nous recherchons/);
   assert.match(html, /data-testid="trust-bar"[^>]*>.*5 références au catalogue.*Prix HT/s);
   assert.doesNotMatch(html, /quote-banner|aria-label="Parcourir les catégories"/);
@@ -181,4 +181,18 @@ test("P3 : le hero a une hauteur minimale, jamais fixe ; un titre long se replie
   assert.doesNotMatch(css, /\.hero\.full \{ height:/);
   assert.match(css, /\.mag-home \.hero\.full \{ min-height: 360px;/);
   assert.match(css, /\.hero-copy \{ position: relative; min-height: inherit;/);
+});
+
+test("axe (test:ui du PC à 1a0630bf) : numéro des univers au jeton du socle, jamais un gris sous 4,5:1 ; services titrés h2, aucun h3 sans h2 avant", async () => {
+  const css = fs.readFileSync(path.join(root, "components/home/home.css"), "utf8");
+  assert.match(css, /\.universe-cell small \{[^}]*color: var\(--h-muted\)/, "jeton --h-muted (= --color-ink-2 du socle, 5,9:1 sur blanc)");
+  assert.doesNotMatch(css, /#85878b/i, "3,6:1 sur blanc : sous le seuil AA de 4,5:1");
+  const ratio = (a, b) => { const l = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }; const [x, y] = [l(a), l(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const ink2 = /--color-ink-2:\s*(#[0-9a-f]{6})/i.exec(fs.readFileSync(path.join(root, "app/globals.css"), "utf8"))?.[1];
+  assert.ok(ink2 && ratio(ink2, "#ffffff") >= 4.5, `--color-ink-2 ${ink2} : au moins 4,5:1 sur blanc`);
+  assert.doesNotMatch(css, /\.service h3/, "les règles suivent le titre h2");
+  const html = await render([]);
+  const services = html.slice(html.indexOf('aria-label="Nos services"'), html.indexOf("</section>", html.indexOf('aria-label="Nos services"')));
+  assert.match(services, /<h2>Livraison incluse<\/h2>/);
+  assert.doesNotMatch(services, /<h3/, "aucun h3 sans h2 avant lui (heading-order)");
 });

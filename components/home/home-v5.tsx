@@ -17,13 +17,13 @@ const Arrow = ({ size = 18 }: { size?: number }) => <svg aria-hidden="true" widt
 /**
  * Services (§2) : deux colonnes égales, centrées. Livraison seulement si les réglages de la boutique la disent. « Devis sur mesure » mène au contact (décision
  * EC W) : la demande de devis exige au moins un article (devis libre bloqué par le contrat), la phrase ne promet donc pas de recherche ; « Nous contacter »
- * quand la demande en ligne est fermée.
+ * quand la demande en ligne est fermée. Titres en h2 (axe heading-order) : la section n'a pas d'autre titre, un h3 y sautait un niveau.
  */
 export function Services({ delivery, deliveryHref, quoteClosed, facts }: { delivery: string; deliveryHref: string | null; quoteClosed: boolean; facts: string[] }) {
   const deliveryBody = (
     <>
       <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round"><path d="M2 5h13v13H2zM15 10h4l3 4v4h-7" /><circle cx="6" cy="19" r="2" fill="white" /><circle cx="18" cy="19" r="2" fill="white" /></svg>
-      <div><h3>{delivery}</h3>{deliveryHref && <p>Les conditions de livraison</p>}</div>
+      <div><h2>{delivery}</h2>{deliveryHref && <p>Les conditions de livraison</p>}</div>
       {deliveryHref && <Arrow />}
     </>
   );
@@ -33,7 +33,7 @@ export function Services({ delivery, deliveryHref, quoteClosed, facts }: { deliv
         {delivery !== "" && (deliveryHref ? <Link className="service" href={deliveryHref} data-testid="service-delivery">{deliveryBody}</Link> : <div className="service" data-testid="service-delivery">{deliveryBody}</div>)}
         <Link className="service" href="/contact" data-testid="service-quote">
           <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16v13H10l-6 4zM8 8h8M8 12h5" /></svg>
-          <div><h3>{quoteClosed ? "Nous contacter" : "Devis sur mesure"}</h3><p>Décrivez votre besoin, nous vous répondons.</p></div>
+          <div><h2>{quoteClosed ? "Nous contacter" : "Devis sur mesure"}</h2><p>Décrivez votre besoin, nous vous répondons.</p></div>
           <Arrow />
         </Link>
       </div>
