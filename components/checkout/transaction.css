@@ -43,6 +43,7 @@
 .tx .v4-field input, .tx .v4-field textarea, .tx .quote-search input { border: 1px solid var(--color-line-strong); border-radius: 2px; background: #fff; min-height: 46px; padding: 12px 13px; font-weight: 400; width: 100%; min-width: 0; color: var(--color-ink); }
 .tx .v4-field textarea { resize: vertical; min-height: 125px; font-size: 14px; line-height: 1.5; }
 .tx .v4-field textarea[aria-invalid="true"], .tx .v4-field input[aria-invalid="true"] { border-color: var(--color-brand); }
+.tx .v4-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
 .tx .form-error { color: var(--color-signal); font-size: 12px; line-height: 1.4; }
 .tx .form-bottom { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-top: 20px; }
 .tx .form-bottom small { font-size: 11px; color: var(--color-ink-3); max-width: 35ch; }
@@ -56,6 +57,7 @@
 .tx .quote-line span { font-size: 12px; }
 .tx .quote-line > button { width: 44px; height: 44px; border: 1px solid var(--color-line); flex: none; font-size: 18px; background: #fff; cursor: pointer; }
 .tx .contact-product { margin-bottom: 13px; }
+.tx .contact-product > button { width: 44px; height: 44px; border: 1px solid var(--color-line); flex: none; font-size: 18px; background: #fff; cursor: pointer; }
 .tx .quote-search { position: relative; display: grid; gap: 6px; margin-top: 14px; }
 .tx .quote-search > label { font-size: 12px; font-weight: 550; }
 .tx .quote-search-results { position: relative; border: 1px solid var(--color-line); background: #fff; }
@@ -90,6 +92,7 @@
 @media (max-width: 700px) {
   .tx .quote-v4-layout { display: flex; flex-direction: column; gap: 22px; }
   .tx .quote-v4-layout > * { width: 100%; }
+  .tx .v4-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .tx .form-bottom { flex-direction: column; align-items: stretch; }
   .tx .form-bottom small { max-width: none; }
 }

@@ -30,6 +30,9 @@ export function MessageForm({ product }: { product: AboutProduct | null }) {
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // 03 UX-C17 : le produit concerné est visible et supprimable ; retiré, il n'est plus joint au message (canal inchangé : product null).
+  const [withProduct, setWithProduct] = useState(true);
+  const about = withProduct ? product : null;
   const lock = useRef(false);
   const submitter = useRef(new Submitter()).current;
 
@@ -62,7 +65,7 @@ export function MessageForm({ product }: { product: AboutProduct | null }) {
       setOutcome(await submitter.send("/api/site/message", null, {
         commerce_sequence: shop.sequence, privacy_notice: shop.privacy.version, website: trap,
         contact: { organisation: f.organisation, name: f.name, email: f.email, phone: f.phone }, message: f.message,
-        product: product === null ? null : { public_item_key: product.public_item_key, label: product.label, url: product.url },
+        product: about === null ? null : { public_item_key: about.public_item_key, label: about.label, url: about.url },
       }));
     } finally {
       lock.current = false;
@@ -71,43 +74,53 @@ export function MessageForm({ product }: { product: AboutProduct | null }) {
   }
 
   const field = (key: "organisation" | "name" | "email" | "phone", label: string, type: string, max: number, auto: string, required: boolean) => (
-    <div key={key}>
-      <label htmlFor={`f-${key}`} className="block text-sm font-medium">{label}{required && <span aria-hidden="true"> *</span>}</label>
+    <label key={key} className="v4-field" htmlFor={`f-${key}`}>
+      <span>{label}{required && <span aria-hidden="true"> *</span>}</span>
       <input id={`f-${key}`} name={key} type={type} autoComplete={auto} maxLength={max} required={required} value={f[key]} aria-invalid={tried && errors[key] ? true : undefined}
-        onChange={(e) => setF({ ...f, [key]: e.target.value })} className={`mt-1 block h-[44px] w-full rounded-[9px] border bg-white px-3 ${tried && errors[key] ? "border-signal" : "border-line-strong"}`} />
-      {tried && errors[key] && <p className="mt-1 text-sm text-signal">{errors[key]}</p>}
-    </div>
+        aria-describedby={tried && errors[key] ? `f-${key}-err` : undefined} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
+      {tried && errors[key] && <small id={`f-${key}-err`} className="form-error">{errors[key]}</small>}
+    </label>
   );
 
+  // Présentation V5 (contact : « Votre message » puis « Vos coordonnées ») ; canal, validation et codes inchangés.
   return (
-    <form onSubmit={submit} noValidate className="space-y-5" data-testid="message-form" id="nous-ecrire">
+    <form onSubmit={submit} noValidate className="v4-form" data-testid="message-form" id="nous-ecrire">
       {outcome && <ResultPanel outcome={outcome} onRetry={outcome.kind === "network" ? undefined : () => setOutcome(null)} />}
-      {product && (
-        <p className="rounded-[9px] border border-line bg-surface p-3 text-sm" data-testid="message-product">
-          Votre question porte sur : <Link href={product.url} className="font-medium underline">{product.label}</Link>
-        </p>
-      )}
       {tried && <ErrorSummary errors={errors} id="error-summary" />}
-      <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 text-lg font-semibold">Vos coordonnées</legend>
-        {field("organisation", "Organisation (facultatif)", "text", 200, "organization", false)}
-        {field("name", "Nom", "text", 120, "name", true)}
-        {field("email", "E-mail", "email", 254, "email", true)}
-        {field("phone", "Téléphone (facultatif)", "tel", 20, "tel", false)}
-      </fieldset>
-      <div>
-        <label htmlFor="f-message" className="block text-sm font-medium">Votre message <span aria-hidden="true">*</span></label>
-        <textarea id="f-message" name="message" rows={6} maxLength={5000} required value={f.message} aria-invalid={tried && errors["message"] ? true : undefined}
-          onChange={(e) => setF({ ...f, message: e.target.value })} className="mt-1 block w-full rounded-[9px] border border-line-strong bg-white px-3 py-2" />
-        {tried && errors["message"] && <p className="mt-1 text-sm text-signal">{errors["message"]}</p>}
-      </div>
-      <p className="text-xs text-ink-3" data-testid="privacy-notice">{shop.privacy.text} <Link href="/confidentialite" className="inline-flex min-h-6 items-center underline" target="_blank">Politique de confidentialité</Link></p>
+      <section aria-labelledby="m-message">
+        <h2 id="m-message">Votre message</h2>
+        {about && (
+          <div className="contact-product" data-testid="message-product">
+            <div><small>Votre question concerne</small><strong><Link href={about.url} className="underline">{about.label}</Link></strong></div>
+            <button type="button" onClick={() => setWithProduct(false)} aria-label={`Ne plus joindre ${about.label} à votre message`}>×</button>
+          </div>
+        )}
+        <label className="v4-field" htmlFor="f-message">
+          <span>Message <span aria-hidden="true">*</span></span>
+          <textarea id="f-message" name="message" rows={6} maxLength={5000} required placeholder="Écrivez votre question…" value={f.message} aria-invalid={tried && errors["message"] ? true : undefined}
+            aria-describedby={tried && errors["message"] ? "f-message-err" : undefined} onChange={(e) => setF({ ...f, message: e.target.value })} />
+          {tried && errors["message"] && <small id="f-message-err" className="form-error">{errors["message"]}</small>}
+        </label>
+      </section>
+      <section aria-labelledby="m-coord">
+        <h2 id="m-coord">Vos coordonnées</h2>
+        <div className="v4-fields">
+          {field("organisation", "Organisme (facultatif)", "text", 200, "organization", false)}
+          {field("name", "Nom", "text", 120, "name", true)}
+          {field("email", "Adresse e-mail", "email", 254, "email", true)}
+          {field("phone", "Téléphone (facultatif)", "tel", 20, "tel", false)}
+        </div>
+      </section>
+      <p className="mt-4 text-xs text-ink-3" data-testid="privacy-notice">{shop.privacy.text} <Link href="/confidentialite" className="inline-flex min-h-6 items-center underline" target="_blank">Politique de confidentialité</Link></p>
       <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden", visibility: "hidden" }}>
         <label>Ne pas remplir<input type="text" name="website" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} /></label>
       </div>
-      <button type="submit" disabled={sending} className="min-h-[44px] rounded-[9px] bg-brand px-6 py-2 font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50" data-testid="submit">
-        {sending ? "Envoi en cours…" : "Envoyer le message"}
-      </button>
+      <div className="form-bottom">
+        <small><span aria-hidden="true">* </span>Champ obligatoire.</small>
+        <button type="submit" disabled={sending} className="v4-primary" data-testid="submit">
+          {sending ? "Envoi en cours…" : "Envoyer le message"}
+        </button>
+      </div>
     </form>
   );
 }
