@@ -5,6 +5,7 @@
 // Garde (revue BC3 F-13, durcie) : base dont le nom se termine par `_test`, hôte local seulement, jamais JARVIS ni une base de démo (`prodes_site_demo*`) : ces préparatifs
 // font `DROP SCHEMA`, suspendent le déclencheur d'immutabilité et réécrivent la génération ACTIVE.
 // Prérequis : `npm run bc2:build` (signature des PUT média avec le trousseau de TEST des fixtures C0).
+import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { migrate } from "../../scripts/db/migrate.mjs";
 
@@ -279,7 +280,7 @@ async function addClones(nameOrUrl, count, ownCategory) {
 export async function installCommerce() {
   const { createRequire } = await import("node:module");
   const requireBuild = createRequire(import.meta.url);
-  const root = new URL("../../", import.meta.url).pathname;
+  const root = fileURLToPath(new URL("../../", import.meta.url));
   const commerce = requireBuild(`${root}.bc2-build/lib/site-commerce/document.js`);
   const { canonicalBytes } = requireBuild(`${root}.bc2-build/c0/ts/src/jsonc.js`);
   const d = {
