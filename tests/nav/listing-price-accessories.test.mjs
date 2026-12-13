@@ -30,7 +30,7 @@ function load(file) {
   }
   return read(path.join(root, file));
 }
-const { familyPrice } = load("lib/site-catalog/listing-price.ts");
+const { familyPrice, familyUnpriced } = load("lib/site-catalog/listing-price.ts");
 const { listFamilies, parseListingQuery } = load("lib/site-catalog/listing.ts");
 
 const NOW = "2026-10-20T09:00:00Z";
@@ -108,4 +108,43 @@ test("filtre et tri par prix : une famille mixte n'est ni trouvée ni classée a
   const accessoriesOnly = family("accessoires", [ACCESSORY]);
   const sorted = listFamilies([mixed, accessoriesOnly, other], parseListingQuery({ tri: "prix-croissant" }), priceOf);
   assert.deepEqual(sorted.rows.map((r) => [r.family.slug, r.price.amount]), [["accessoires", "5.25"], ["mixte", "10.00"], ["autre", "10.00"]]);
+});
+
+// Seuil « Dès N » et minimum (PARCOURS P2, spec 01 §5.4) : le palier de la ligne retenue, et le plus petit palier publié du produit, jamais un calcul.
+test("seuil : le palier de la ligne retenue pour le prix « à partir de » ; aucun seuil quand le prix vaut dès 1", () => {
+  const p = familyPrice(catalog, family("produit", [PRODUCT]), NOW);
+  assert.deepEqual([p.amount, p.threshold, p.minimum], ["10.00", 20, undefined], "10.00 est le prix du palier 20 ; le produit se commande dès 1");
+  const a = familyPrice(catalog, family("accessoire", [ACCESSORY]), NOW);
+  assert.deepEqual([a.amount, a.threshold, a.minimum], ["5.25", undefined, undefined]);
+  // Mixte : le seuil est celui du produit, pas celui de l'accessoire.
+  assert.equal(familyPrice(catalog, family("mixte", [ACCESSORY, PRODUCT]), NOW).threshold, 20);
+});
+
+function onlyTierFive() {
+  // L'accessoire perd sa fenêtre « dès 1 » : il ne reste que le palier 5 (4.75), en vigueur à partir du 01/11/2026.
+  const q = generation();
+  const raw = q.snapshot.families.flatMap((f) => f.items).find((i) => i.public_item_key === ACCESSORY);
+  raw.public_sell_price_windows = raw.public_sell_price_windows.filter((w) => w.rate_id === "R-402-F");
+  raw.variant_axes = {};
+  return { c0Generation: q, item: { public_item_key: ACCESSORY, variant_axes: {}, windows: raw.public_sell_price_windows } };
+}
+
+test("minimum : plus petit palier publié du produit (5), dit avec le seuil", () => {
+  const { c0Generation, item } = onlyTierFive();
+  const p = familyPrice({ c0Generation }, { name: "lot", slug: "lot", axes: [], items: [item] }, "2026-11-15T00:00:00Z");
+  assert.deepEqual([p.amount, p.threshold, p.minimum], ["4.75", 5, 5]);
+});
+
+test("sans prix : « Sur devis » (produit publié sur devis) et « aucun prix en cours » (fenêtre pas encore ouverte) sont distingués", () => {
+  const { c0Generation, item } = onlyTierFive();
+  const before = { name: "futur", slug: "futur", axes: [], items: [item] };
+  assert.equal(familyPrice({ c0Generation }, before, NOW), null, "le 20/10, le palier 5 n'est pas encore en vigueur");
+  assert.equal(familyUnpriced({ c0Generation }, before, NOW), "UNAVAILABLE");
+  // Produit entièrement « rq- » avec un accessoire chiffré : « Sur devis ».
+  const q = generation();
+  for (const w of q.snapshot.families.flatMap((f) => f.items).find((i) => i.public_item_key === PRODUCT).public_sell_price_windows) { w.rate_id = `rq-${w.rate_id}`; w.unit_amount = "0.01"; }
+  const at = (key) => { const raw = q.snapshot.families.flatMap((f) => f.items).find((i) => i.public_item_key === key); return { public_item_key: key, variant_axes: raw.variant_axes, windows: raw.public_sell_price_windows }; };
+  const mixed = { name: "m", slug: "m", axes: TYPE, items: [at(ACCESSORY), at(PRODUCT)] };
+  assert.equal(familyPrice({ c0Generation: q }, mixed, NOW), null);
+  assert.equal(familyUnpriced({ c0Generation: q }, mixed, NOW), "QUOTE_ONLY");
 });
