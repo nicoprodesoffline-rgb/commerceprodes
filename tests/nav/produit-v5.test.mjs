@@ -142,7 +142,7 @@ test("P0-1 B05 : une quantité d'accessoire non entière est refusée et signal�
 });
 
 /** La fiche d'une famille mixte : un produit (palier 1) et deux accessoires (minimums 5 et 2). `productAmount` nul : produit sur devis. */
-function buyBox({ productAmount = "100.00", extra = {} } = {}) {
+function buyBox({ productAmount = "100.00", productTier = 1, accessories = true, extra = {} } = {}) {
   const h = hooks();
   const { FamilyBuyBox } = load("components/product/family-buy-box.tsx", {
     ...common(h.react, extra),
@@ -155,10 +155,13 @@ function buyBox({ productAmount = "100.00", extra = {} } = {}) {
     axes: type === "Produit" ? [{ label: "Coloris", value: "rouge" }, { label: "Type", value: "Produit" }] : [{ label: "Type", value: "Accessoire" }, { label: "Accessoire", value: accessoire }],
     image_sha256: null, rows,
   });
-  const props = {
+  const props = accessories ? {
     familyName: "Corbeille inventée", familySlug: "corbeille-inventee",
     schema: [{ axis: "coloris", label: "Coloris", values: ["rouge"] }, { axis: "type", label: "Type", values: ["Produit", "Accessoire"] }, { axis: "accessoire", label: "Accessoire", values: ["Sac inventé", "Couvercle inventé"] }],
-    items: [item("PI-P1", "Produit", "rv-none", [tier(1, productAmount)]), item("PI-A0", "Accessoire", "Sac inventé", [tier(5, "7.23")]), item("PI-A1", "Accessoire", "Couvercle inventé", [tier(2, "9.90")])],
+    items: [item("PI-P1", "Produit", "rv-none", [tier(productTier, productAmount)]), item("PI-A0", "Accessoire", "Sac inventé", [tier(5, "7.23")]), item("PI-A1", "Accessoire", "Couvercle inventé", [tier(2, "9.90")])],
+  } : {
+    familyName: "Corbeille inventée", familySlug: "corbeille-inventee", schema: [{ axis: "coloris", label: "Coloris", values: ["rouge"] }],
+    items: [{ public_item_key: "PI-P1", variant_axes: { coloris: "rouge" }, axes: [{ label: "Coloris", value: "rouge" }], image_sha256: null, rows: [tier(productTier, productAmount)] }],
   };
   let tree;
   // Ordre des états de la fiche : variante, quantité, aperçu, attente, retour, accessoires cochés, aperçu combiné.
@@ -329,4 +332,27 @@ test("Comparer plein (V5, 02 UX-C13) : « Maximum atteint… Retirez-en un », s
     const alert = nodes(tree, (n) => n.props?.role === "alert")[0];
     assert.equal(text(alert), "Maximum atteint : 4 produits à comparer. Retirez-en un pour en ajouter un autre.");
   }
+});
+
+test("défaut D (SOURCES) : « 3 » entouré d'espaces n'est pas une quantité ; sous le minimum de 5, rien ne part (ajout ni devis)", () => {
+  for (const accessories of [true, false]) {
+    for (const raw of [" 3", "3 ", " 5", "5 "]) {
+      const b = buyBox({ productTier: 5, accessories });
+      b.set("qty", raw);
+      assert.equal(b.addButton().props.disabled, true, `${accessories ? "mixte" : "simple"} « ${raw} » : pas d'ajout`);
+      assert.equal(b.quoteButton().props.disabled, true, `« ${raw} » : pas de devis`);
+      assert.match(text(byTestId(b.tree(), "qty-price")[0]), /entière/);
+    }
+  }
+});
+
+test("famille sans accessoires (02 §9.2) : sous le minimum, ni ajout ni devis, l'erreur est près du champ ; au minimum, tout repart", () => {
+  const b = buyBox({ productTier: 5, accessories: false });
+  b.set("qty", "3");
+  assert.equal(b.addButton().props.disabled, true);
+  assert.equal(b.quoteButton().props.disabled, true);
+  assert.equal(text(byTestId(b.tree(), "qty-price")[0]), "Quantité minimale : 5");
+  b.set("qty", "5");
+  assert.equal(b.addButton().props.disabled, false);
+  assert.equal(b.quoteButton().props.disabled, false);
 });

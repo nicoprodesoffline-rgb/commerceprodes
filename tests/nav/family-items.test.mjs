@@ -20,7 +20,7 @@ const family = {
   ],
 };
 const projection = {
-  rowsOf: (i) => [{ tier_quantity: 1, selected: true, unit_amount: i.public_item_key === "PI-B120" ? "198.00" : "212.00" }],
+  rowsOf: (i) => [{ tier_quantity: 1, selected: true, unit_amount: i.public_item_key === "PI-B120" ? "198.00" : "212.00", validity_label: "du 01/12/2026 au 31/12/2026 exclu" }],
   drawnOf: (i) => (i.public_item_key === "PI-B120" ? { pastille: "Rouge" } : {}),
   reserved,
 };
@@ -32,7 +32,7 @@ test("E7 : un article a exactement la forme de la fiche (axes montrés, images, 
     axes: [{ label: "Longueur", value: "120" }, { label: "Type", value: "Produit" }],
     image_sha256: "f".repeat(64), own_image_sha256: "a".repeat(64), pastille: "Rouge",
     rows: [{ tier_quantity: 1, selected: true, unit_amount: "198.00" }],
-  });
+  }, "les paliers sans leur date de validité");
   const b = buyBoxItem(family, family.items[2], projection);
   assert.deepEqual(b.axes, [{ label: "Type", value: "Accessoire" }, { label: "Accessoire", value: "Accoudoir" }], "« rv-none » n'est jamais un axe montré");
   assert.equal(b.image_sha256, null);
@@ -65,6 +65,13 @@ test("E7 : la famille lue porte son schéma, son ouverture déterministe, son d�
   assert.equal(familyItems(family, { ...withoutRule, schema: [], openingKey: undefined }).items.some((i) => "characteristics" in i), false, "sans la règle : aucune caractéristique");
   assert.equal(familyItems({ ...family, delivery_delay: "  " }, { ...projection, schema: [], openingKey: undefined }).delivery_delay, null);
   assert.equal(familyItems({ ...family, image_main_sha256: "" }, { ...projection, schema: [], openingKey: undefined }).image_sha256, null);
+});
+
+test("E7 (contrôle G) : aucune date de fenêtre de prix ne sort, ni de la lecture ni de la fiche (C0 v2 : jamais de date de fin de promotion)", () => {
+  const a = buyBoxItem(family, family.items[0], projection);
+  assert.equal(a.rows.some((r) => "validity_label" in r), false);
+  const read = familyItems(family, { ...projection, schema: [], openingKey: undefined });
+  assert.equal(JSON.stringify(read).includes("2026"), false, "aucune date");
 });
 
 test("E7 : 4 familles au plus par lecture, slugs validés et dédoublonnés, ordre gardé, inconnus rendus à part", () => {
@@ -108,7 +115,7 @@ test("E7 route : 200 dans l'ordre demandé, 4 au plus, inconnus à part ; 503 sa
     "@/lib/site-catalog/page": { catalogOrNull: async () => catalog },
     "@/lib/site-catalog/clock": { serverNowUtc: () => clock() },
     "@/lib/site-catalog/view": {
-      priceRows: (generation, item, now) => { asked.push([generation === catalog.c0Generation, item.public_item_key, now]); return [{ tier_quantity: 1, selected: true, unit_amount: "1.00" }]; },
+      priceRows: (generation, item, now) => { asked.push([generation === catalog.c0Generation, item.public_item_key, now]); return [{ tier_quantity: 1, selected: true, unit_amount: "1.00", validity_label: "dès le 01/12/2026, sans fin publiée" }]; },
       selectorAxes: (f) => f.axes.map((a) => ({ axis: a.axis_key, label: a.label, values: [] })),
     },
   });
@@ -123,6 +130,7 @@ test("E7 route : 200 dans l'ordre demandé, 4 au plus, inconnus à part ; 503 sa
   assert.equal(body.families[0].opening_key, "PI-B120", "ouverture sur le produit principal, jamais l'accessoire");
   assert.equal(body.families[0].items.some((i) => "characteristics" in i), false, "B16 en attente de l'Owner : la route ne publie aucune caractéristique");
   assert.equal(JSON.stringify(body).includes("Acier"), false);
+  assert.equal(JSON.stringify(body).includes("validity_label"), false, "contrôle G : aucune date de fenêtre de prix");
   assert.equal(body.families[0].items[0].pastille, "Rouge", "la « Pastille » de la famille dessine la pastille de l'article (drawnOf), sans être une caractéristique");
   assert.ok(asked.every(([sameGeneration, , now]) => sameGeneration && now === "2026-12-13T18:00:00Z"), "paliers de la génération servie, à l'instant serveur");
   catalog = null;

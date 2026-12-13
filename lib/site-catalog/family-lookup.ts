@@ -69,6 +69,9 @@ export const ITEMS_LOOKUP_MAX = 4;
 type Shown = { label: string; value: string };
 export type Drawn = { pastille?: string; teinte?: string; reflet?: string };
 
+/** Un palier sans sa date de validité : le site ne publie jamais les dates d'une fenêtre de prix, encore moins une fin de promotion (C0 v2, 02 §9.2). */
+export type DatelessRow<Row> = Omit<Row, "validity_label">;
+
 /** Un article tel que la fiche le reçoit (`BuyBoxItem`). */
 export type FamilyItemView<Row> = {
   public_item_key: string;
@@ -76,8 +79,13 @@ export type FamilyItemView<Row> = {
   axes: Shown[];
   image_sha256: string | null;
   own_image_sha256: string | null;
-  rows: Row[];
+  rows: DatelessRow<Row>[];
 } & Drawn;
+
+function dateless<Row>(row: Row): DatelessRow<Row> {
+  const { validity_label: _dates, ...rest } = row as Row & { validity_label?: unknown };
+  return rest as DatelessRow<Row>;
+}
 
 /**
  * Un article de la lecture E7 : la forme de la fiche, son lot X+Y s'il en a un (texte informatif, le prix reste celui du lot) et, seulement si la projection reçoit la
@@ -111,7 +119,7 @@ export function buyBoxItem<Row>(family: Family, item: Item, p: Pick<ItemProjecti
     image_sha256: item.public_media_refs[0] ?? null,
     // L'image propre de la variante (celle qui n'est pas la vue principale de la famille), affichée quand on la choisit.
     own_image_sha256: item.public_media_refs.find((sha) => sha !== family.image_main_sha256) ?? null,
-    rows: p.rowsOf(item),
+    rows: p.rowsOf(item).map(dateless),
     ...p.drawnOf(item), // la nuance (et la teinte fine) viennent de la Factory ; le site ne devine rien
   };
 }

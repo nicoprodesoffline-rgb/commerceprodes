@@ -17,7 +17,8 @@ export type PriceGridRow = {
   tax_basis_or_status: string | null;
   quantity_min: number;
   quantity_max: number | null;
-  validity_label: string | null;
+  /** Dates de la fenêtre (`priceRows`) : jamais publiées ni affichées ; la projection de la fiche et de la lecture E7 les retire. */
+  validity_label?: string | null;
   /** Promotion (paquet B) : la nature de la fenêtre retenue, le prix barré fourni par le Calculateur (jamais calculé) et l'économie par lot qui en découle. */
   promo?: boolean;
   reference_amount?: string | null;

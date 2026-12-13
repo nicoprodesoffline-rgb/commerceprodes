@@ -68,9 +68,10 @@ function accessoryName(i: BuyBoxItem): string {
   return ["Accessoire", ...rest].join(" · ");
 }
 
+/** Une quantité est un entier de 1 à 1 000 000 écrit tel quel : une saisie avec espace, virgule ou signe est refusée, jamais nettoyée (B05, défaut D). */
 function parseQty(raw: string): number | null {
-  if (!/^\d{1,7}$/.test(raw.trim())) return null;
-  const n = Number(raw.trim());
+  if (!/^\d{1,7}$/.test(raw)) return null;
+  const n = Number(raw);
   return n >= 1 && n <= MAX_QUANTITY ? n : null;
 }
 
@@ -130,8 +131,8 @@ export function FamilyBuyBox({
   // Un accessoire coché sous son minimum de commande n'est pas ajoutable (le serveur le refuserait) : la ligne le dit, le bouton est grisé.
   const accessoryOk = (a: BuyBoxItem) => { const q = parseQty(picked[a.public_item_key]!); return q !== null && q >= minimumQuantity(a.rows); };
   const accessoriesValid = pickedRows.every(accessoryOk);
-  // Famille avec accessoires : le produit sous son minimum grise aussi le bouton (jamais « Sur devis » pour cette cause).
-  const productBlocked = hasAccessories && belowMinimum;
+  // Sous son minimum, le produit ne part ni au panier ni au devis, avec ou sans accessoires (02 §9.2) ; l'erreur est près du champ, jamais « Sur devis ».
+  const productBlocked = belowMinimum;
   const wanted: Wanted[] = [];
   if (item && quantity !== null && quantity > 0) {
     const values = axesOf(item).map((a) => axisValue(a.value));
