@@ -37,7 +37,7 @@ import { resolveRedirect } from "@/lib/site-content/redirects";
 import { getActiveContentV2 } from "@/lib/site-content/v2-source";
 
 const CSRF_ROUTES = new Set(["/api/site/cart/preview", "/api/site/quote", "/api/site/order", "/api/site/message"]);
-const PAGE_EXACT = new Set(["/", "/panier", "/recherche", "/devis", "/commande", "/favoris", "/comparer", "/gamme-pro-intens"]);
+const PAGE_EXACT = new Set(["/", "/panier", "/recherche", "/catalogue", "/devis", "/commande", "/favoris", "/comparer", "/gamme-pro-intens"]);
 const PAGE_PREFIXES = ["/categorie/", "/famille/"];
 
 function isStorePage(pathname: string): boolean {
