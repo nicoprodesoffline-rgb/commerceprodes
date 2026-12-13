@@ -153,6 +153,21 @@ test("pied public : aucune métadonnée technique, indisponibilité compréhensi
   assert.doesNotMatch(html, forbidden);
 });
 
+test("pied V5 : tous les liens des quatre colonnes sont des liens de liste, à 24 px de haut au moins (WCAG 2.5.8, axe target-size)", () => {
+  const { SiteFooter } = load("components/layout/footer.tsx", { ...stubs, "next/navigation": { usePathname: () => "/" } });
+  const shop = { openingHours: "Lun–Ven", deliveryNotice: "Livraison", phone: "01 00 00 00 00", email: "contact@exemple.test", address: "1 rue d'essai", footerLinks: [{ label: "Aide", url: "/aide" }] };
+  const html = renderToStaticMarkup(React.createElement(SiteFooter, {
+    meta: null, basis: "NOT_DECLARED", shop, universe: [{ slug: "page-essai", title: "Page d'essai" }], delivery: true,
+    shopEntries: [{ href: "/gamme-pro-intens", label: "PRO-INTENS®" }, { href: "/promotions", label: "Promotions" }],
+  }));
+  const links = [...html.matchAll(/(.{0,4})<a ([^>]*)>/g)].filter(([, , attrs]) => !/class="site-brand"/.test(attrs));
+  // 6 (Le catalogue) + 4 (Nos services) + 5 fixes, 1 lien de réglage et 1 page éditoriale (Informations) ; « Mon compte » dépend de la configuration.
+  assert.ok(links.length >= 17, `liens rendus : ${links.length}`);
+  for (const href of ["/recherche", "/catalogue", "/favoris", "/comparer", "/devis", "/aide", "/p/page-essai"]) assert.ok(links.some(([, , attrs]) => attrs.includes(`href="${href}"`)), `lien ${href} rendu`);
+  for (const [, before, attrs] of links) assert.equal(before, "<li>", `lien hors liste, sans hauteur de cible : ${attrs}`);
+  assert.match(read("app/globals.css"), /\.site-footer li a \{ display: inline-block; min-height: 24px; line-height: 24px;/);
+});
+
 test("FAQ : question fiscale seulement quand les prix sont déclarés HT", async () => {
   for (const basis of ["NOT_DECLARED", "HT"]) {
     const Page = load("app/faq/page.tsx", {

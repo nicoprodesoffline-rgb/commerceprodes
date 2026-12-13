@@ -188,6 +188,8 @@ h1, h2, h3 { font-weight: 650; }
 .site-footer h3 { margin: 0 0 10px; font-size: 14px; font-weight: 620; color: #202124; }
 .site-footer p, .site-footer li { margin: 0; font-size: 12px; line-height: 1.8; color: #62646a; overflow-wrap: anywhere; }
 .site-footer a:hover { text-decoration: underline; }
+/* WCAG 2.5.8 (axe target-size) : chaque lien de liste du pied fait 24 px de haut au moins ; seul l'interligne des listes passe de 21,6 à 24 px. */
+.site-footer li a { display: inline-block; min-height: 24px; line-height: 24px; vertical-align: top; }
 .site-footer-pages { margin-top: 0; }
 
 .site-bottom-count { display: inline-grid; place-items: center; min-width: 16px; height: 16px; border-radius: 20px; background: var(--color-brand); color: #fff; font-size: 9px; }
