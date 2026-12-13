@@ -64,7 +64,7 @@ const KEY = CART_KEY;
 export const MAX_QUANTITY = 1_000_000; // C0 §6
 const Ctx = createContext<CartApi | null>(null);
 
-function isDraftLine(x: unknown): x is DraftLine {
+export function isDraftLine(x: unknown): x is DraftLine {
   if (!x || typeof x !== "object") return false;
   const l = x as Record<string, unknown>;
   return (
