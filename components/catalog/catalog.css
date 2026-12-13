@@ -208,6 +208,9 @@
 .cx-category b { font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
 .cx-category:hover b { color: var(--cx-red); }
 .cx-category svg { color: var(--cx-red); flex: none; }
+.cx-category b { flex: 1; min-width: 0; }
+.cx-count { font-size: 11px; color: var(--cx-muted); font-variant-numeric: tabular-nums; flex: none; }
+.cx-atlas-sub a { display: flex; justify-content: space-between; gap: 8px; }
 .cx-atlas-sub { display: flex; flex-direction: column; gap: 5px; padding: 6px 0 10px; font-size: 12px; color: var(--cx-muted); }
 .cx-atlas-sub a { overflow-wrap: anywhere; }
 .cx-atlas-sub a:hover { color: var(--cx-red); }

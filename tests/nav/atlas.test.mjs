@@ -65,7 +65,10 @@ test("univers publiés dans leur ordre, numérotés, l'univers courant marqué ;
 test("catégories, sous-catégories, introduction et image publiées de l'univers", () => {
   const out = render("urbain");
   assert.match(out, /href="\/categorie\/bancs" class="cx-category"><b>Bancs<\/b>/);
-  assert.match(out, /href="\/categorie\/bancs-bois">Bancs en bois<\/a>/);
+  assert.match(out, /href="\/categorie\/bancs-bois"><span>Bancs en bois<\/span><span class="cx-count">5<\/span><\/a>/);
+  // Nombre de familles, sous-arbre compris (décision EC du 13/12 : information de l'ancienne barre latérale, à ne pas perdre).
+  assert.match(out, /<b>Bancs<\/b><span class="cx-count" data-testid="atlas-category-count">5<\/span>/);
+  assert.match(out, /<b>Corbeilles<\/b><span class="cx-count" data-testid="atlas-category-count">5<\/span>/);
   assert.match(out, /Bancs et corbeilles\./);
   assert.match(out, new RegExp(`data-sha="${"a".repeat(64)}"`));
   assert.doesNotMatch(render("sport"), /data-sha="a/, "sans image publiée : fond neutre, pas de photo de remplacement");

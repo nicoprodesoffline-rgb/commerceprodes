@@ -17,7 +17,7 @@ const Chevron = () => <svg aria-hidden="true" width="15" height="15" viewBox="0 
 /**
  * Atlas D (spec 01 UX-C04) : naviguer avant d'acheter. À gauche les univers PUBLIÉS dans leur ordre (aucune liste figée) ; à droite l'univers choisi
  * (titre, introduction publiée, image de rubrique publiée ou fond neutre — jamais de photo de remplacement), ses catégories et sous-catégories
- * visibles (la navigation C0 : 3 niveaux, rubriques masquées exclues), puis ses premières familles avec le total et le lien vers la liste complète.
+ * visibles (la navigation C0 : 3 niveaux, rubriques masquées exclues) avec leur nombre de familles (sous-arbre compris, comme l'ancienne barre latérale), puis ses premières familles avec le total et le lien vers la liste complète.
  */
 export function Atlas({ catalog, nav, root, now, novelties }: { catalog: Catalog; nav: Navigation; root: NavNode; now: string; novelties: ReadonlySet<string> }) {
   const record = catalog.categories.find((c) => c.category_key === root.key);
@@ -71,8 +71,8 @@ export function Atlas({ catalog, nav, root, now, novelties }: { catalog: Catalog
                 const subs = nav.visibleChildren(c.key);
                 return (
                   <div key={c.key} className="cx-atlas-cat">
-                    <Link href={`/categorie/${c.key}`} className="cx-category"><b>{c.name}</b><ArrowIcon size={14} /></Link>
-                    {subs.length > 0 && <div className="cx-atlas-sub">{subs.map((s) => <Link key={s.key} href={`/categorie/${s.key}`}>{s.name}</Link>)}</div>}
+                    <Link href={`/categorie/${c.key}`} className="cx-category"><b>{c.name}</b><span className="cx-count" data-testid="atlas-category-count">{count(c.subtreeFamilyCount)}</span><ArrowIcon size={14} /></Link>
+                    {subs.length > 0 && <div className="cx-atlas-sub">{subs.map((s) => <Link key={s.key} href={`/categorie/${s.key}`}><span>{s.name}</span><span className="cx-count">{count(s.subtreeFamilyCount)}</span></Link>)}</div>}
                   </div>
                 );
               })}
