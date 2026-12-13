@@ -5,7 +5,7 @@
  * commande. Montants à droite, chiffres tabulaires, base fiscale explicite ; total = somme serveur des lignes chiffrées.
  */
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { MAX_QUANTITY, type DraftLine } from "@/components/cart/cart-provider";
 import { bases } from "@/components/cart/use-cart-preview";
 import { codeMessage, reportCodes } from "@/components/site/codes";
@@ -14,6 +14,7 @@ import { packValue } from "@/lib/site-catalog/conditionnement";
 import { lotText } from "@/lib/site-requests/amounts";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import { lineMessages } from "@/lib/site-business/cart-minimum";
+import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
 import type { PreviewJson, PreviewLineJson } from "@/lib/site-business/client-types";
 
 /** Le total toujours accompagné de sa base : celle des lignes si elle est unique, « non précisée » si aucune ligne chiffrée n'en porte, sinon les bases présentes, nommées (jamais un total nu). */
@@ -101,34 +102,18 @@ export function CartLines({
                 </td>
                 <td className="sm:px-3 sm:py-3">
                   {editable && onQuantity ? (
-                    <>
-                      <label htmlFor={qid} className="text-xs text-ink-3 sm:sr-only">Quantité<span className="sr-only"> pour {l.family_name}, {axesText(l.axes)}</span></label>
-                      <input
-                        id={qid}
-                        type="number"
-                        min={1}
-                        max={MAX_QUANTITY}
-                        step={1}
-                        inputMode="numeric"
-                        value={l.quantity}
-                        onChange={(e) => {
-                          const n = Number(e.target.value);
-                          if (Number.isInteger(n) && n >= 1) onQuantity(i, n);
-                        }}
-                        className="block h-[44px] w-24 rounded-[9px] border border-line-strong bg-white px-2"
-                      />
-                    </>
+                    <QuantityStepper id={qid} quantity={l.quantity} name={l.family_name} detail={axesText(l.axes)} onQuantity={(q) => onQuantity(i, q)} onRemove={onRemove ? () => onRemove(i) : undefined} />
                   ) : (
                     <span><span className="text-xs text-ink-3 sm:hidden">Quantité </span>{l.quantity}</span>
                   )}
                 </td>
                 <td className="text-right sm:px-3 sm:py-3">
                   <span className="block text-xs text-ink-3 sm:hidden">{packValue(l.variant_axes) !== null ? "Prix" : "Prix unitaire"}</span>
-                  {loading || !pls ? <span className="text-ink-3">…</span> : sel ? (common.uniform ? money(sel.unit_amount) : price(sel.unit_amount, sel.tax_basis_or_status)) : <span className="text-ink-2">{pl?.error_codes.includes("QUOTE_ONLY") ? "sur devis" : "sans prix"}</span>}
+                  {loading ? <span className="text-ink-3">…</span> : !pls ? <span className="text-ink-3" data-testid="line-unverified">non vérifiable</span> : sel ? (common.uniform ? money(sel.unit_amount) : price(sel.unit_amount, sel.tax_basis_or_status)) : <span className="text-ink-2">{pl?.error_codes.length === 1 && pl.error_codes[0] === "QUOTE_ONLY" ? "sur devis" : pl && isUnpricedOnly(pl.error_codes) ? "prix non disponible" : "—"}</span>}
                 </td>
                 <td className="text-right font-semibold sm:px-3 sm:py-3">
                   <span className="block text-xs font-normal text-ink-3 sm:hidden">Total ligne</span>
-                  {loading || !pls ? <span className="font-normal text-ink-3">…</span> : sel && pl?.line_total ? (common.uniform ? money(pl.line_total) : price(pl.line_total, sel.tax_basis_or_status)) : "—"}
+                  {loading ? <span className="font-normal text-ink-3">…</span> : !pls ? <span className="font-normal text-ink-3">—</span> : sel && pl?.line_total ? (common.uniform ? money(pl.line_total) : price(pl.line_total, sel.tax_basis_or_status)) : "—"}
                 </td>
                 {editable && onRemove && (
                   <td className="col-span-2 text-right sm:px-3 sm:py-3">
@@ -148,12 +133,76 @@ export function CartLines({
             {pls && priced < lines.length ? `Total des lignes chiffrées (${priced} sur ${lines.length})` : "Total des lignes"}
           </span>
           <span className="tabular text-lg font-semibold" data-testid="cart-total" aria-live="polite" aria-atomic="true">
-            {loading || !preview ? "…" : preview.total_amount ? totalWithBasis(preview) : "—"}
+            {loading ? "…" : !preview ? "non vérifiable" : preview.total_amount ? totalWithBasis(preview) : "—"}
           </span>
         </div>
         <p className="mt-1 text-xs text-ink-2" data-testid="totals-note">{preview ? totalsNote(preview) : "Montant indicatif : le devis confirme les conditions."}</p>
       </div>
     </div>
+    </div>
+  );
+}
+
+/** Quantité saisie : entier de 1 à MAX_QUANTITY, sinon `null` (jamais arrondie ni écrêtée). */
+export function parseQuantity(raw: string): number | null {
+  const t = raw.trim();
+  if (!/^\d{1,12}$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 1 && n <= MAX_QUANTITY ? n : null;
+}
+
+export const QUANTITY_HELP = "Saisissez une quantité entière entre 1 et 1 000 000.";
+export const QUANTITY_MAX_REACHED = "Quantité maximale : 1 000 000.";
+
+/**
+ * Pas-à-pas de quantité d'une ligne (V5 `pasAPas`, 03 UX-C15) : − / champ / +. Le champ peut être vide pendant la saisie ; la ligne ne change qu'avec une
+ * quantité valable ; en quittant le champ, la dernière quantité valable revient. « − » à 1 retire la ligne (V5) ; « + » au maximum ne change rien et le dit :
+ * aucune quantité n'est écrêtée en silence. Le minimum de commande reste dit par la ligne (aperçu serveur), jamais deviné ici.
+ */
+export function QuantityStepper({ id, quantity, name, detail, onQuantity, onRemove }: { id: string; quantity: number; name: string; detail: string; onQuantity: (q: number) => void; onRemove?: () => void }) {
+  const [raw, setRaw] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const shown = raw ?? String(quantity);
+  const invalid = raw !== null && raw.trim() !== "" && parseQuantity(raw) === null;
+  const message = invalid ? QUANTITY_HELP : notice;
+  const step = (delta: 1 | -1) => {
+    setRaw(null);
+    if (delta === -1) {
+      setNotice(null);
+      if (quantity <= 1) onRemove?.();
+      else onQuantity(quantity - 1);
+      return;
+    }
+    if (quantity >= MAX_QUANTITY) setNotice(QUANTITY_MAX_REACHED);
+    else { setNotice(null); onQuantity(quantity + 1); }
+  };
+  return (
+    <div>
+      <label htmlFor={id} className="text-xs text-ink-3 sm:sr-only">Quantité<span className="sr-only"> pour {name}, {detail}</span></label>
+      <div className="inline-flex items-center" role="group" aria-label={`Quantité de ${name}`}>
+        <button type="button" onClick={() => step(-1)} disabled={quantity <= 1 && !onRemove} aria-label={quantity <= 1 ? `Retirer ${name}` : `Diminuer la quantité de ${name}`} className="h-[44px] w-[44px] rounded-l-[9px] border border-line-strong bg-white hover:bg-surface disabled:opacity-50" data-testid="qty-minus">−</button>
+        <input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={12}
+          value={shown}
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={message ? `${id}-msg` : undefined}
+          onChange={(e) => {
+            const v = e.target.value;
+            setRaw(v);
+            setNotice(null);
+            const n = parseQuantity(v);
+            if (n !== null && n !== quantity) onQuantity(n);
+          }}
+          onBlur={() => setRaw(null)}
+          className={`tabular block h-[44px] w-20 border-y bg-white px-2 text-center ${invalid ? "border-signal" : "border-line-strong"}`}
+        />
+        <button type="button" onClick={() => step(1)} aria-label={`Augmenter la quantité de ${name}`} className="h-[44px] w-[44px] rounded-r-[9px] border border-line-strong bg-white hover:bg-surface" data-testid="qty-plus">+</button>
+      </div>
+      {message && <p id={`${id}-msg`} role="status" className="mt-1 text-xs text-signal">{message}</p>}
     </div>
   );
 }
