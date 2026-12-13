@@ -255,3 +255,15 @@ test("UX-C13 (finition V5) : une miniature par configuration, image de la famill
   assert.equal(image(mini).sha256, null);
   assert.equal(remove(mini).props["aria-label"], "Retirer ce produit du comparateur");
 });
+
+// P1 (course V5 du PC, 13/12) : à 390 px avec 2 familles, la page entière défilait en largeur. Règle d'EC : seul le tableau défile, dans son cadre ; la page jamais.
+test("P1 /comparer à 390 px : le tableau défile dans son cadre (positionné, contenu en largeur, borné) ; la vue et la page ne grandissent jamais", () => {
+  const v = view({ slots: THREE.slice(0, 2), configs: {} });
+  const classes = (testid) => (nodes(v.tree(), (n) => n.props?.["data-testid"] === testid)[0]?.props.className ?? "").split(/\s+/);
+  const scroll = classes("compare-scroll");
+  for (const c of ["overflow-x-auto", "relative", "min-w-0", "max-w-full", "[contain:inline-size]"]) assert.ok(scroll.includes(c), `cadre de défilement : ${c}`);
+  // `relative` : un élément absolu des colonnes (texte masqué de « Retirer ») a son bloc de référence DANS le cadre, qui le découpe ; sans lui, il élargissait la page.
+  assert.ok(nodes(v.tree(), (n) => n.props?.["data-testid"] === "compare-scroll")[0] && classes("compare-view").includes("min-w-0"), "la vue ne prend pas la largeur de son contenu");
+  const page = readFileSync(new URL("../../app/comparer/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /<div className="min-w-0 space-y-4">/, "la page non plus");
+});

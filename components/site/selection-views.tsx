@@ -350,7 +350,7 @@ export function CompareView() {
   const specLabels = [...new Set(shown.flatMap(({ family, config }) => (family.items.find((i) => i.public_item_key === config.key)?.characteristics ?? []).map((c) => c.label)))];
   const canCopy = slots.length < LIMITS[KEYS.compare];
   return (
-    <div className="space-y-4" data-testid="compare-view">
+    <div className="min-w-0 space-y-4" data-testid="compare-view">
       <h1 className="text-2xl font-semibold">Comparer les produits</h1>
       <p className="text-ink-2">Comparez les configurations et quantités réellement envisagées.</p>
       {list.length === 0 ? (
@@ -359,7 +359,9 @@ export function CompareView() {
         <>
           <Status state={state} empty={null} />
           {shown.length > 0 && (
-            <div className="overflow-x-auto pb-2" data-testid="compare-scroll">
+            // P1 (13/12, 390 px) : seul le tableau défile, dans son cadre ; la page jamais. `relative` : les éléments absolus des colonnes (texte masqué de « Retirer »)
+            // ont leur bloc de référence dans le cadre, qui les découpe ; `contain: inline-size` : le cadre ne transmet pas la largeur de son contenu à ses ancêtres.
+            <div className="relative min-w-0 max-w-full overflow-x-auto pb-2 [contain:inline-size]" data-testid="compare-scroll">
               <div className="grid gap-x-4" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(250px, 1fr))` }} data-testid="compare-grid">
                 {shown.map(({ slot, family, config }) => (
                   <CompareColumn
