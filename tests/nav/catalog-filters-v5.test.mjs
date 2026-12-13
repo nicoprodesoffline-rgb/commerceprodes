@@ -62,3 +62,15 @@ test("un prix refusé est dit, et la saisie reste dans le champ", () => {
   assert.match(html, /Prix minimum ignoré : ce n&#x27;est pas un montant\./);
   assert.match(html, /name="prix_min"[^>]*value="douze"/);
 });
+
+test("panneau de filtres (écart des captures P2-3) : `cx-live-filters` est le panneau lui-même, comme la V5, aux largeurs et marges de la V5", () => {
+  const { FilterLayout } = load("components/catalog/listing-layout.tsx");
+  const html = renderToStaticMarkup(React.createElement(FilterLayout, { filters: React.createElement(ListingControls, { formId: "f", action: "/recherche", query: parseListingQuery({}), filters: groups, choice: {} }), toolbar: "outils" }, "résultats"));
+  // V5 (consolidation.js) : <div class="cx-filter-layout"><aside class="sx-filters cx-live-filters"><form …> ; aucun bloc intérieur plus étroit que la colonne.
+  assert.match(html, /^<div class="cx-filter-layout"><aside class="sx-filters cx-live-filters" aria-label="Filtres"><div data-testid="listing-controls"><form /);
+  assert.equal((html.match(/cx-live-filters/g) ?? []).length, 1, "une seule boîte de filtres");
+  const css = fs.readFileSync(path.join(root, "components/catalog/catalog.css"), "utf8");
+  assert.match(css, /\.cx-filter-layout \{ display: grid; grid-template-columns: 198px minmax\(0, 1fr\); gap: 22px;/, "1440 : colonne de 198 px, trait et marge de 17 px compris (da/catalogue.css)");
+  assert.match(css, /\.sx-filters \{ border-right: 1px solid var\(--cx-line\); padding-right: 17px; \}/);
+  assert.match(css, /@media \(max-width: 760px\) \{[^]*?\.cx-filter-layout \{ grid-template-columns: 1fr; gap: 15px; \}[^]*?\.sx-filters \{ border: 1px solid var\(--cx-line\); padding: 10px 12px; \}/, "390 : pleine largeur, cadre et marge de 10/12 px (da/catalogue.css)");
+});

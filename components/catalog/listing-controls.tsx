@@ -19,7 +19,7 @@ export function ListingControls({ formId, action, query, hidden, filters, choice
   for (const g of filters ?? []) for (const v of choice?.[g.param] ?? []) if (g.options.some((o) => o.value === v)) active.push(`${g.label} : ${g.options.find((o) => o.value === v)?.text ?? v}`);
   const cleared = new URLSearchParams(hidden ?? {}).toString();
   return (
-    <div className="cx-live-filters" data-testid="listing-controls">
+    <div data-testid="listing-controls">
       <form id={formId} action={action} method="get" aria-label="Filtrer et trier">
         {Object.entries(hidden ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <div className="sx-filter-title">

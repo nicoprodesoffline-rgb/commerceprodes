@@ -37,11 +37,14 @@ export function CategoryChildren({ items }: { items: readonly { key: string; nam
   );
 }
 
-/** Mise en page d'une liste : filtres à gauche (séparés par un trait), barre d'outils et résultats à droite. */
+/**
+ * Mise en page d'une liste : filtres à gauche (séparés par un trait), barre d'outils et résultats à droite. Le panneau porte `cx-live-filters` lui-même,
+ * comme la V5 (`<aside class="sx-filters cx-live-filters">`) : sa boîte est la colonne entière, trait et marge compris (écart des captures P2-3).
+ */
 export function FilterLayout({ filters, toolbar, children }: { filters: ReactNode; toolbar: ReactNode; children: ReactNode }) {
   return (
     <div className="cx-filter-layout">
-      <aside className="sx-filters" aria-label="Filtres">{filters}</aside>
+      <aside className="sx-filters cx-live-filters" aria-label="Filtres">{filters}</aside>
       <div className="min-w-0">
         <div className="cx-tools" data-testid="listing-toolbar">{toolbar}</div>
         {children}
