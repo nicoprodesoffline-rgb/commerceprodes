@@ -10,7 +10,8 @@
  */
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useCart } from "@/components/cart/cart-provider";
+import { useCart, type DraftLine } from "@/components/cart/cart-provider";
+import { lineIdentity } from "@/lib/site-accounts/cart-sync";
 import { CartLines, PreviewProblem, StaleBanner } from "@/components/cart/cart-summary";
 import { TaxTotals, taxAmounts } from "@/components/cart/tax-totals";
 import { quoteAllowed, usePreview } from "@/components/cart/use-cart-preview";
@@ -45,6 +46,8 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
   const sendLock = useRef(false);
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // Devis reçu : le brouillon est vidé ; ce qu'on peut dire du panier est figé à l'envoi (mêmes lignes que le panier ? toutes chiffrées ?).
+  const [quoteKept, setQuoteKept] = useState<{ sameAsCart: boolean; orderable: boolean } | null>(null);
   const commerce = useCommerce();
   const [delivery, setDelivery] = useState<AddressDraft>(EMPTY_ADDRESS);
   const [billingOther, setBillingOther] = useState(false);
@@ -79,7 +82,7 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
     if (attempt > 0) document.getElementById("error-summary")?.focus();
   }, [attempt]);
 
-  if (outcome?.kind === "received") return <ResultPanel outcome={outcome} cartKept={mode === "quote"} cartOrderable={preview?.accepted === true} />;
+  if (outcome?.kind === "received") return <ResultPanel outcome={outcome} cartKept={mode === "quote" && quoteKept?.sameAsCart === true} cartOrderable={mode === "quote" ? quoteKept?.orderable === true : preview?.accepted === true} />;
   if (!cartReady || state.kind === "loading" || commerce.state.kind === "loading") return <p role="status" className="text-ink-3">Vérification du panier…</p>;
   if (state.kind === "empty" && mode === "quote") {
     return <QuoteWithoutLines cartLines={cart.lines.length} onCopyCart={() => quote.copyCart(cart.lines, cart.ackSequence)} />;
@@ -164,7 +167,10 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
       // Une COMMANDE reçue vide le panier ; une demande de DEVIS le conserve (friction 9) : on peut ensuite commander ces mêmes lignes, validées de nouveau par le serveur.
       if (result.kind === "received" && mode === "order") clear();
       // Devis reçu : le brouillon est consommé ; le panier reste tel quel.
-      else if (result.kind === "received") quote.clear();
+      else if (result.kind === "received") {
+        setQuoteKept({ sameAsCart: sameLines(lines, cart.lines), orderable: preview.accepted });
+        quote.clear();
+      }
       else if (result.kind === "refused" && result.codes.some((c) => RECONFIRM.has(c))) {
         setConfirmedFor(null);
         setRequiresReview(true);
@@ -331,6 +337,13 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
       </div>
     </form>
   );
+}
+
+/** Mêmes lignes exactes (article, axes, quantité), dans n'importe quel ordre. */
+function sameLines(a: readonly DraftLine[], b: readonly DraftLine[]): boolean {
+  const key = (l: DraftLine) => `${lineIdentity(l)}\u0001${l.quantity}`;
+  const set = new Set(b.map(key));
+  return a.length === b.length && set.size === b.length && a.every((l) => set.has(key(l)));
 }
 
 /** « Reprendre mon panier » (V5 quote-copy-cart) : copie explicite ; une ligne déjà présente n'est ni additionnée ni écrasée, et le compte rendu le dit. */

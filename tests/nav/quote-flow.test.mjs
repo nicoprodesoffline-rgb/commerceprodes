@@ -62,14 +62,15 @@ function hooks() {
   return { react, reset: () => { cursor = 0; } };
 }
 
-function flow({ draftLines, outcome = { kind: "received", durable: true, ref: "QR-x", token: null, replay: false, receipt: null, objectKind: "quote_request", number: null, amounts: null, delivery: null, payment: null } }) {
+function flow({ draftLines, cartLines = CART, outcome = { kind: "received", durable: true, ref: "QR-x", token: null, replay: false, receipt: null, objectKind: "quote_request", number: null, amounts: null, delivery: null, payment: null } }) {
   const h = hooks();
-  const calls = { cartClear: 0, quoteClear: 0, sent: [], previewLines: null, copied: [] };
+  const calls = { cartClear: 0, quoteClear: 0, sent: [], previewLines: null, copied: [], panel: null };
+  const draft = { lines: draftLines };
   const mod = load("components/checkout/checkout-flow.tsx", {
     react: h.react,
     "next/link": "a",
-    "@/components/cart/cart-provider": { useCart: () => ({ ready: true, lines: CART, ackSequence: 9, acknowledge() {}, clear: () => { calls.cartClear += 1; } }) },
-    "@/components/checkout/quote-draft": { useQuoteDraft: () => ({ draft: { ack_sequence: 9, lines: draftLines, refs: [] }, acknowledge() {}, setQuantity() {}, removeLine() {}, clear: () => { calls.quoteClear += 1; }, copyCart: (l, a) => { calls.copied.push([l, a]); return { added: l.length, skipped: 0 }; } }) },
+    "@/components/cart/cart-provider": { useCart: () => ({ ready: true, lines: cartLines, ackSequence: 9, acknowledge() {}, clear: () => { calls.cartClear += 1; } }) },
+    "@/components/checkout/quote-draft": { useQuoteDraft: () => ({ draft: { ack_sequence: 9, lines: draft.lines, refs: [] }, acknowledge() {}, setQuantity() {}, removeLine() {}, clear: () => { calls.quoteClear += 1; draft.lines = []; }, copyCart: (l, a) => { calls.copied.push([l, a]); return { added: l.length, skipped: 0 }; } }) },
     "@/components/cart/use-cart-preview": {
       quoteAllowed: () => true,
       usePreview: (lines) => { calls.previewLines = lines; return { state: lines.length ? { kind: "ready", preview: { persistence: "NONE", catalogue_sequence: 9, instant_utc: "x", accepted: true, outcome: "SELECTED", error_codes: [], lines: lines.map(pl), currency: "EUR", total_amount: "10.00" } } : { kind: "empty" }, lines, stale: false, refresh() {} }; },
@@ -80,7 +81,7 @@ function flow({ draftLines, outcome = { kind: "received", durable: true, ref: "Q
     "@/components/checkout/contact-fields": { EMPTY_CONTACT: {}, ContactFields: () => null, ErrorSummary: () => null, validateContact: () => ({}), contactBody: () => ({ organisation_name: "Mairie inventée" }) },
     "@/components/checkout/account-book-prefill": { BookPicker: () => null, useAccountBook: () => null },
     "@/components/site/use-opening-metrics": { useOpeningMetrics() {} },
-    "@/components/checkout/result-panel": { ResultPanel: () => null },
+    "@/components/checkout/result-panel": { ResultPanel: (props) => { calls.panel = props; return null; } },
     "@/components/checkout/submit": { RECONFIRM: new Set(), Submitter: class { send(p, r, e) { calls.sent.push({ path: p, request: r, extras: e }); return Promise.resolve(outcome); } } },
   });
   const render = () => { h.reset(); return mod.CheckoutFlow({ mode: "quote" }); };
@@ -147,4 +148,17 @@ test("panier : « Demander un devis » copie les lignes du panier dans le brouil
   go[0].props.onClick();
   assert.deepEqual(started, [[CART, 9]]);
   assert.deepEqual(cartCalls, [], "aucune mutation du panier");
+});
+
+test("après un devis reçu (brouillon vidé), « commander ce panier » n'est proposé que si le devis portait exactement les lignes du panier", async () => {
+  for (const [draftLines, kept] of [[CART, true], [DRAFT, false]]) {
+    const f = flow({ draftLines });
+    const form = nodes(f.render(), (n) => n.type === "form")[0];
+    await form.props.onSubmit({ preventDefault() {} });
+    const panelNode = f.render();
+    assert.equal(f.calls.quoteClear, 1);
+    const panel = typeof panelNode?.type === "function" ? (panelNode.type(panelNode.props), f.calls.panel) : f.calls.panel;
+    assert.equal(panel.cartKept, kept, kept ? "mêmes lignes que le panier" : "devis venu d'ailleurs : rien n'est affirmé sur le panier");
+    if (kept) assert.equal(panel.cartOrderable, true, "commandable selon l'aperçu figé au moment de l'envoi, pas l'aperçu du brouillon vidé");
+  }
 });
