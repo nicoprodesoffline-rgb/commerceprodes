@@ -1,6 +1,8 @@
 import PDFDocument from "pdfkit";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { setImmediate } from "node:timers/promises";
-import { printableText, type PdfInput, type PdfPhoto } from "./model";
+import { printableText, type PdfBlock, type PdfInput, type PdfPhoto, type PdfVariant } from "./model";
 
 export const MAX_PDF_BYTES = 5 * 1024 * 1024;
 class ImageFailure extends Error {
@@ -9,9 +11,65 @@ class ImageFailure extends Error {
 }
 export interface PdfResult { bytes: Buffer; photoShas: string[]; skipped: { sha256: string; code: string }[] }
 
+// Maquette 09 (fiche produit PDF publique V1) : A4 portrait, marges latérales 32 pt, en-tête rouge 74 pt, pied rouge, encres et filets de la DA.
+const PAGE_W = 595.28, PAGE_H = 841.89, M = 32, CW = PAGE_W - 2 * M;
+const HEADER_H = 74, FOOTER_H = 40, TOP = HEADER_H + 18, BOTTOM = FOOTER_H + 16;
+const LIMIT = PAGE_H - BOTTOM;
+const RED = "#CC1818", INK = "#1D252B", INK_2 = "#657078", RULE = "#DDE1E3", PAPER = "#F4F5F5", WHITE = "#FFFFFF";
+const VISUAL_W = 302, MAIN_H = 183, THUMB_H = 66, GAP = 18, THUMB_W = (VISUAL_W - GAP) / 2;
+const SIDE_X = M + VISUAL_W + GAP, SIDE_W = PAGE_W - M - SIDE_X;
+const FONT = "Helvetica", BOLD = "Helvetica-Bold";
+const T = (s: string) => printableText(s);
+
+/** Le vrai logo public du site, lu une fois ; absent, la réserve blanche reste vide (jamais un logo dessiné à la place). */
+let logoCache: Buffer | null | undefined;
+function logo(): Buffer | null {
+  if (logoCache === undefined) {
+    try { logoCache = readFileSync(path.join(process.cwd(), "public", "logo-prodes.png")); } catch { logoCache = null; }
+  }
+  return logoCache;
+}
+
+type Doc = InstanceType<typeof PDFDocument>;
+
+function drawHeader(doc: Doc, site: string | null) {
+  doc.save();
+  doc.rect(0, 0, PAGE_W, HEADER_H).fill(RED);
+  doc.rect(M, 12, 50, 50).fill(WHITE);
+  const mark = logo();
+  if (mark) { try { doc.image(mark, M + 2, 14, { fit: [46, 46], align: "center", valign: "center" }); } catch { /* logo illisible : réserve vide */ } }
+  doc.fillColor(WHITE).font(BOLD).fontSize(20).text("PRODES", M + 64, 18, { lineBreak: false });
+  doc.font(BOLD).fontSize(9).text("FICHE PRODUIT", M + 64, 44, { lineBreak: false, characterSpacing: 1.2 });
+  if (site) doc.font(FONT).fontSize(9).text(T(site), M + 200, 44, { width: CW - 200, align: "right", lineBreak: false });
+  doc.restore();
+  doc.fillColor(INK).font(FONT);
+}
+
+/** Le contact du réglage tient-il dans le pied (deux lignes au plus) ? Sinon il est imprimé en section, jamais tronqué. */
+function footerContact(doc: Doc, contact: string): boolean {
+  doc.font(FONT).fontSize(7.5);
+  return doc.heightOfString(T(contact.replace(/\s*\n+\s*/g, " · ")), { width: CW - 90 }) <= 20;
+}
+
+function drawFooters(doc: Doc, contact: string | null) {
+  const range = doc.bufferedPageRange();
+  for (let i = range.start; i < range.start + range.count; i++) {
+    doc.switchToPage(i);
+    const bottom = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0; // écrire dans la marge basse sans ajouter de page
+    doc.save();
+    doc.rect(0, PAGE_H - FOOTER_H, PAGE_W, FOOTER_H).fill(RED);
+    doc.fillColor(WHITE).font(FONT).fontSize(7.5);
+    if (contact) doc.text(T(contact.replace(/\s*\n+\s*/g, " · ")), M, PAGE_H - FOOTER_H + 10, { width: CW - 90, height: 22 });
+    doc.font(BOLD).fontSize(8).text(`Page ${i - range.start + 1} / ${range.count}`, PAGE_W - M - 80, PAGE_H - FOOTER_H + 16, { width: 80, align: "right", lineBreak: false });
+    doc.restore();
+    doc.page.margins.bottom = bottom;
+  }
+}
+
 /** Une tentative bornée : les octets excédentaires sont jetés immédiatement, jamais gardés en cache. */
 async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["skipped"]): Promise<{ bytes: Buffer | null; photoShas: string[] }> {
-  const doc = new PDFDocument({ size: "A4", margin: 48, compress: true, info: { Title: printableText(input.name) } });
+  const doc = new PDFDocument({ size: "A4", margins: { top: TOP, bottom: BOTTOM, left: M, right: M }, bufferPages: true, compress: true, info: { Title: printableText(input.name) } });
   let size = 0;
   let exceeded = false;
   const chunks: Buffer[] = [];
@@ -27,51 +85,216 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
   });
   // L'écouteur est branché avant toute écriture ; les erreurs asynchrones restent observées.
   void finished.catch(() => undefined);
-  const paragraph = (text: string) => doc.fontSize(11).fillColor("#222222").text(printableText(text), { width: 499, paragraphGap: 6 });
-  const title = (text: string) => {
-    if (doc.y > 720) doc.addPage();
-    doc.moveDown(0.7).fontSize(14).fillColor("#333333").text(text).moveDown(0.4);
+
+  const has = (block: PdfBlock) => input.layout.blocks.includes(block);
+  const site = input.site ?? null;
+  // Chaque page (y compris celles qu'ouvre un long texte) reçoit l'en-tête ; le pied et la pagination sont posés à la fin.
+  doc.on("pageAdded", () => { drawHeader(doc, site); doc.x = M; doc.y = TOP; });
+  const room = (h: number) => { if (doc.y + h > LIMIT) doc.addPage(); };
+  const contact = has("coordonnees") && input.layout.contact ? input.layout.contact : null;
+  const contactInFooter = contact !== null && footerContact(doc, contact);
+
+  const sectionTitle = (text: string, next: number) => {
+    room(34 + next);
+    const y = doc.y + 8;
+    doc.rect(M, y + 1, 3, 14).fill(RED);
+    doc.fillColor(INK).font(BOLD).fontSize(12).text(T(text), M + 10, y, { width: CW - 10 });
+    doc.x = M; doc.y = y + 24;
   };
+
+  /** Une image dans un cadre neutre ; une image illisible abandonne la tentative (pdfkit peut avoir laissé une référence non terminée). */
+  const placeImage = (photo: PdfPhoto, bytes: Uint8Array, x: number, y: number, w: number, h: number) => {
+    doc.rect(x, y, w, h).fill(PAPER);
+    try {
+      doc.image(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), x, y, { fit: [w, h], align: "center", valign: "center" });
+      photoShas.push(photo.sha256);
+    } catch {
+      throw new ImageFailure(photo.sha256);
+    }
+  };
+
   try {
-    doc.font("Helvetica").fontSize(22).text(printableText(input.name)).moveDown(0.5);
+    drawHeader(doc, site);
+    doc.font(FONT);
+    let y = TOP;
+    if (input.crumbs && input.crumbs.length > 0) {
+      doc.fillColor(INK_2).fontSize(8).text(T(input.crumbs.join(" › ")), M, y, { width: CW });
+      y = doc.y + 6;
+    }
+    doc.fillColor(INK).font(BOLD).fontSize(24).text(T(input.name), M, y, { width: CW });
+    y = doc.y + 2;
+    const variants = input.variants ?? [];
+    const sub = variants.length === 1 ? `Référence ${variants[0]!.reference}` : variants.length > 1 ? `${variants.length} variantes · références dans le tableau des prix` : "";
+    if (sub) { doc.fillColor(INK_2).font(FONT).fontSize(10).text(T(sub), M, y, { width: CW }); y = doc.y; }
+    y += 14;
+
+    // Visuel : principale puis deux complémentaires, dans l'ordre des photos retenues.
+    const loaded: { photo: PdfPhoto; bytes: Uint8Array }[] = [];
+    if (has("images")) {
+      for (const photo of photos) {
+        const bytes = await photo.load();
+        if (!bytes) { skipped.push({ sha256: photo.sha256, code: "MEDIA_MISSING" }); continue; }
+        loaded.push({ photo, bytes });
+      }
+    }
+    const visual = loaded.length > 0;
+    const top = y;
+    let leftBottom = top;
+    if (visual) {
+      placeImage(loaded[0]!.photo, loaded[0]!.bytes, M, top, VISUAL_W, MAIN_H);
+      leftBottom = top + MAIN_H;
+      for (let i = 1; i < Math.min(3, loaded.length); i++) {
+        placeImage(loaded[i]!.photo, loaded[i]!.bytes, M + (i - 1) * (THUMB_W + GAP), top + MAIN_H + GAP, THUMB_W, THUMB_H);
+        leftBottom = top + MAIN_H + GAP + THUMB_H;
+      }
+      await setImmediate();
+    }
+
+    // Bloc essentiel : résumé, prix public, caractéristiques clés — chacun seulement si son bloc est affiché.
+    const sx = visual ? SIDE_X : M, sw = visual ? SIDE_W : CW;
+    let sy = top;
+    if (has("description") && input.summary) {
+      doc.fillColor(INK).font(FONT).fontSize(10).text(T(input.summary), sx, sy, { width: sw, lineGap: 1.5 });
+      sy = doc.y + 12;
+    }
+    if (has("prix")) {
+      const unpriced = input.unpriced === "QUOTE_ONLY" ? "Sur devis" : input.unpriced === "UNAVAILABLE" ? "Sur demande" : null;
+      const main = input.price ?? unpriced;
+      if (main) {
+        doc.font(BOLD).fontSize(15);
+        const h = doc.heightOfString(T(main), { width: sw - 20 }) + 34;
+        doc.rect(sx, sy, sw, h).fill(PAPER);
+        doc.fillColor(INK_2).font(FONT).fontSize(8).text("PRIX PUBLIC", sx + 10, sy + 9, { width: sw - 20, characterSpacing: 0.6 });
+        doc.fillColor(INK).font(BOLD).fontSize(15).text(T(main), sx + 10, sy + 22, { width: sw - 20 });
+        sy += h + 12;
+      }
+    }
+    if (has("caracteristiques") && input.characteristics.length > 0) {
+      for (const c of input.characteristics.slice(0, 4)) {
+        doc.fillColor(INK_2).font(FONT).fontSize(8).text(T(c.label), sx, sy, { width: sw });
+        doc.fillColor(INK).font(FONT).fontSize(10).text(T(c.value), sx, doc.y + 1, { width: sw });
+        sy = doc.y + 7;
+      }
+    }
+    doc.x = M;
+    doc.y = Math.max(leftBottom, sy, top) + 10;
+    if (doc.y > LIMIT) doc.addPage();
+
     for (const block of input.layout.blocks) {
       if (exceeded) break;
-      if (block === "images") {
-        for (const photo of photos) {
-          if (exceeded) break;
-          const bytes = await photo.load();
-          if (!bytes) { skipped.push({ sha256: photo.sha256, code: "MEDIA_MISSING" }); continue; }
-          try {
-            if (doc.y + 250 > 790) doc.addPage();
-            const y = doc.y;
-            doc.image(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), 48, y, { fit: [499, 230], align: "center" });
-            doc.y = y + 250;
-            photoShas.push(photo.sha256);
-          } catch {
-            // pdfkit peut avoir créé une référence non terminée : cette tentative doit être détruite.
-            throw new ImageFailure(photo.sha256);
-          }
+      if (block === "images" && loaded.length > 3) {
+        const w = (CW - 2 * GAP) / 3, h = 124;
+        sectionTitle("Autres vues", h);
+        for (let i = 3; i < loaded.length; i += 3) {
+          room(h);
+          const y = doc.y;
+          for (let n = 0; n < 3 && i + n < loaded.length; n++) placeImage(loaded[i + n]!.photo, loaded[i + n]!.bytes, M + n * (w + GAP), y, w, h);
+          doc.x = M; doc.y = y + h + GAP;
           await setImmediate();
         }
       } else if (block === "description" && input.description) {
-        title("Description"); paragraph(input.description);
-      } else if (block === "caracteristiques" && input.characteristics.length) {
-        title("Caractéristiques");
-        for (const c of input.characteristics) paragraph(`${c.label} : ${c.value}`);
-      } else if (block === "prix" && input.price) {
-        title("Prix de vente"); paragraph(input.price);
-        const day = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${input.priceDay}T12:00:00Z`));
-        paragraph(`au ${day} - prix susceptible d'évoluer`);
-      } else if (block === "coordonnees" && input.layout.contact) {
-        title("Coordonnées"); paragraph(input.layout.contact);
+        sectionTitle("Description", 30);
+        doc.fillColor(INK).font(FONT).fontSize(10).text(T(input.description), M, doc.y, { width: CW, lineGap: 1.5, paragraphGap: 6 });
+        doc.x = M; doc.y += 6;
+      } else if (block === "caracteristiques" && input.characteristics.length > 0) {
+        sectionTitle("Caractéristiques techniques", 30);
+        characteristicsGrid(doc, input.characteristics, room);
+      } else if (block === "prix") {
+        if (variants.length > 0) {
+          sectionTitle("Variantes et prix de vente", 46);
+          priceTable(doc, variants);
+        }
+        const priced = input.price !== null || variants.some((v) => v.rows.some((r) => r.amount !== null));
+        const lines = [
+          ...(input.delivery ? [input.delivery] : []),
+          ...(priced ? [`Prix publics au ${new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${input.priceDay}T12:00:00Z`))} - prix susceptible d'évoluer.`] : []),
+        ];
+        if (lines.length > 0) {
+          sectionTitle("Conditions commerciales", 16 * lines.length);
+          for (const line of lines) { room(16); doc.fillColor(INK).font(FONT).fontSize(10).text(T(line), M, doc.y, { width: CW }); doc.y += 4; }
+          doc.x = M;
+        }
+      } else if (block === "coordonnees" && contact && !contactInFooter) {
+        sectionTitle("Coordonnées", 30);
+        doc.fillColor(INK).font(FONT).fontSize(10).text(T(contact), M, doc.y, { width: CW });
+        doc.x = M;
       }
     }
+    drawFooters(doc, contactInFooter ? contact : null);
     doc.end();
     return { bytes: await finished, photoShas };
   } catch (error) {
     doc.destroy();
     chunks.length = 0;
     throw error;
+  }
+}
+
+/** Trois colonnes, libellé 8 pt, valeur 11 pt ; une rangée ne se coupe jamais entre deux pages. */
+function characteristicsGrid(doc: Doc, list: PdfInput["characteristics"], room: (h: number) => void) {
+  const w = (CW - 2 * 16) / 3;
+  for (let i = 0; i < list.length; i += 3) {
+    const row = list.slice(i, i + 3);
+    const heights = row.map((c) => {
+      doc.font(FONT).fontSize(8); const a = doc.heightOfString(T(c.label), { width: w });
+      doc.font(FONT).fontSize(11); return a + 2 + doc.heightOfString(T(c.value), { width: w });
+    });
+    const h = Math.max(...heights) + 12;
+    room(h);
+    const y = doc.y;
+    row.forEach((c, n) => {
+      const x = M + n * (w + 16);
+      doc.fillColor(INK_2).font(FONT).fontSize(8).text(T(c.label), x, y, { width: w });
+      doc.fillColor(INK).font(FONT).fontSize(11).text(T(c.value), x, doc.y + 2, { width: w });
+    });
+    doc.moveTo(M, y + h - 5).lineTo(M + CW, y + h - 5).lineWidth(0.5).strokeColor(RULE).stroke();
+    doc.x = M; doc.y = y + h;
+  }
+}
+
+/** Table des variantes : en-tête gris répété à chaque page, une ligne de palier n'est jamais coupée, la référence est redite en haut de page. */
+function priceTable(doc: Doc, variants: PdfVariant[]) {
+  const cols = [{ x: M, w: 74 }, { x: M + 78, w: 214 }, { x: M + 296, w: 82 }, { x: M + 382, w: CW - 382 }];
+  const head = () => {
+    const y = doc.y;
+    doc.rect(M, y, CW, 20).fill(PAPER);
+    doc.fillColor(INK_2).font(BOLD).fontSize(8);
+    ["Référence", "Variante", "Quantité", "Prix de vente"].forEach((t, i) => doc.text(t, cols[i]!.x + 4, y + 6, { width: cols[i]!.w - 8, align: i === 3 ? "right" : "left", lineBreak: false }));
+    doc.x = M; doc.y = y + 20;
+  };
+  head();
+  for (const v of variants) {
+    const label = [v.label, v.offer ? `Offre : ${v.offer}` : ""].filter(Boolean).join("\n") || "-";
+    v.rows.forEach((r, n) => {
+      const unit = r.amount === null ? r.status ?? "" : v.pack ? r.amount : `${r.amount} / unité`;
+      // La référence et la variante sont imprimées sur la première ligne de la variante et redites en haut de page : la hauteur en tient compte.
+      const height = (withLabel: boolean) => {
+        doc.font(FONT).fontSize(9);
+        return Math.max(withLabel ? doc.heightOfString(T(label), { width: cols[1]!.w - 8 }) : 0, doc.heightOfString(T(unit), { width: cols[3]!.w - 8 }) + (r.reference ? 11 : 0), 11) + 10;
+      };
+      let first = n === 0;
+      let h = height(first);
+      if (doc.y + h > LIMIT) { doc.addPage(); head(); first = true; h = height(true); }
+      const y = doc.y;
+      doc.fillColor(INK).font(first ? BOLD : FONT).fontSize(9);
+      if (first) doc.text(T(v.reference), cols[0]!.x + 4, y + 5, { width: cols[0]!.w - 8 });
+      doc.font(FONT);
+      if (first) doc.text(T(label), cols[1]!.x + 4, y + 5, { width: cols[1]!.w - 8 });
+      doc.text(T(r.quantity), cols[2]!.x + 4, y + 5, { width: cols[2]!.w - 8 });
+      doc.fillColor(r.amount === null ? INK_2 : INK).font(r.amount === null ? FONT : BOLD).text(T(unit), cols[3]!.x + 4, y + 5, { width: cols[3]!.w - 8, align: "right" });
+      if (r.reference) doc.fillColor(INK_2).font(FONT).fontSize(8).text(T(`au lieu de ${r.reference}`), cols[3]!.x + 4, doc.y + 1, { width: cols[3]!.w - 8, align: "right" });
+      const last = n === v.rows.length - 1;
+      doc.moveTo(M, y + h).lineTo(M + CW, y + h).lineWidth(last ? 0.8 : 0.4).strokeColor(RULE).stroke();
+      doc.x = M; doc.y = y + h;
+    });
+    if (v.rows.length === 0) {
+      if (doc.y + 20 > LIMIT) { doc.addPage(); head(); }
+      const y = doc.y;
+      doc.fillColor(INK).font(BOLD).fontSize(9).text(T(v.reference), cols[0]!.x + 4, y + 5, { width: cols[0]!.w - 8 });
+      doc.font(FONT).text(T(label), cols[1]!.x + 4, y + 5, { width: cols[1]!.w - 8 });
+      doc.fillColor(INK_2).text("Prix sur demande", cols[3]!.x + 4, y + 5, { width: cols[3]!.w - 8, align: "right" });
+      doc.x = M; doc.y = Math.max(doc.y, y + 20);
+    }
   }
 }
 
