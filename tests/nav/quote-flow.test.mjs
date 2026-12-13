@@ -150,7 +150,9 @@ test("devis sans ligne exacte : le formulaire V5 reste affiché, l'envoi est BLO
   assert.ok(form(t), "formulaire présent");
   assert.equal(submitBtn(t).props.disabled, true);
   assert.equal(expand(t, (n) => n.props?.["data-testid"] === "quote-free-blocked").length, 1);
-  assert.match(text(t), /sans article précis n'est pas encore ouverte en ligne/);
+  const order = expand(t, (n) => n.props?.["data-testid"] === "quote-free-blocked" || n.type === "textarea").map((n) => (n.type === "textarea" ? "besoin" : "avis"));
+  assert.deepEqual(order, ["avis", "besoin"], "dit en haut, avant le champ du besoin (DD)");
+  assert.match(text(t), /Sans article précis, écrivez-nous depuis la page contact/);
   await form(t).props.onSubmit({ preventDefault() {} });
   assert.equal(f.calls.sent.length, 0);
   expand(t, (n) => n.props?.["data-testid"] === "quote-copy-cart")[0].props.onClick();
@@ -276,4 +278,35 @@ test("CC : le motif de blocage indique un chemin qui marche ; « Reprendre » ra
   const again = Q.withCartCopied(removed, [{ ...A, quantity: 7 }], 9);
   assert.equal(again.added, 1);
   assert.equal(again.draft.lines[0].quantity, 7, "la quantité corrigée du panier");
+});
+
+test("P1 PARCOURS : « J'ai vérifié les nouveaux prix » acquitte aussi le changement des conditions de vente, sur /devis comme sur /commande", () => {
+  for (const file of ["components/checkout/quote-flow.tsx", "components/checkout/checkout-flow.tsx"]) {
+    const h = hooks();
+    const acks = { commerce: 0, lines: 0 };
+    const real = load("components/cart/use-cart-preview.ts", { "@/components/cart/cart-provider": { useCart() {} }, "@/components/site/api": { previewCart() {} } });
+    let banner = null;
+    const mod = load(file, {
+      react: h.react, "next/link": "a",
+      "@/components/cart/cart-provider": { useCart: () => ({ ready: true, lines: DRAFT, ackSequence: 9, acknowledge: () => { acks.lines += 1; }, clear() {} }) },
+      "@/components/checkout/quote-draft": { useQuoteDraft: () => ({ draft: { ack_sequence: 9, lines: DRAFT, refs: [] }, acknowledge: () => { acks.lines += 1; }, removeLine() {}, clear() {}, copyCart() {}, addRef() {}, removeRef() {} }) },
+      "@/components/cart/use-cart-preview": { quoteAllowed: real.quoteAllowed, belowMinimum: real.belowMinimum, usePreview: (lines) => ({ state: { kind: "ready", preview: { catalogue_sequence: 9, accepted: true, lines: lines.map((l) => pl(l)), total_amount: "10.00" } }, lines, stale: false, refresh() {} }) },
+      "@/components/cart/cart-summary": { CartLines: stub(() => null), PreviewProblem: stub(() => null), StaleBanner: stub((p) => { banner = p; return null; }) },
+      "@/components/cart/tax-totals": { TaxTotals: stub(() => null), allPricedHt: () => true, taxAmounts: () => ({ amounts: { total_ttc: "12.00" } }) },
+      "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "ready", commerce: SHOP }, needsReconfirm: true, acknowledge: () => { acks.commerce += 1; }, refresh() {} }) },
+      "@/components/checkout/contact-fields": { EMPTY_CONTACT: {}, ContactFields: stub(() => null), ErrorSummary: stub(() => null), validateContact: () => ({}), contactBody: () => ({}) },
+      "@/components/checkout/account-book-prefill": { BookPicker: stub(() => null), useAccountBook: () => null },
+      "@/components/site/use-opening-metrics": { useOpeningMetrics() {} },
+      "@/components/checkout/result-panel": { ResultPanel: stub(() => null) },
+      "@/components/checkout/submit": { RECONFIRM: new Set(), Submitter: class { send() { return assert.fail("aucun envoi"); } } },
+    });
+    h.reset();
+    const t = file.includes("quote") ? mod.QuoteFlow({}) : mod.CheckoutFlow({ mode: "order" });
+    const node = expand(t, (n) => typeof n.type === "function" && n.type.stub && n.props?.onAck)[0];
+    assert.ok(node, `${file} : le bandeau est affiché`);
+    node.props.onAck();
+    assert.equal(acks.commerce, 1, `${file} : conditions de vente acquittées`);
+    assert.equal(acks.lines, 1, `${file} : génération des lignes acquittée`);
+    void banner;
+  }
 });

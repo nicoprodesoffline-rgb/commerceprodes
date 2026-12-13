@@ -114,12 +114,14 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
   return (
     <form onSubmit={submit} noValidate className="v4-form" data-testid="quote-form">
       {outcome && <ResultPanel outcome={outcome} onRetry={outcome.kind === "network" ? undefined : () => setOutcome(null)} />}
-      {needsReview && preview && <StaleBanner from={quote.draft.ack_sequence ?? preview.catalogue_sequence} to={preview.catalogue_sequence} onAck={() => { quote.acknowledge(preview.catalogue_sequence); setRequiresReview(false); setOutcome(null); }} />}
+      {needsReview && preview && <StaleBanner from={quote.draft.ack_sequence ?? preview.catalogue_sequence} to={preview.catalogue_sequence} onAck={() => { quote.acknowledge(preview.catalogue_sequence); commerce.acknowledge(); setRequiresReview(false); setOutcome(null); }} />}
       {tried && <ErrorSummary errors={errors} id="error-summary" />}
 
       <section aria-labelledby="q-besoin">
         <span className="form-step" aria-hidden="true">01</span>
         <h2 id="q-besoin">Votre besoin</h2>
+        {/* DD (décision EC) : sans article précis, on le dit AVANT le champ, au lieu d'inviter à écrire puis de refuser en bas ; rien de la saisie ne part par l'adresse. */}
+        {!hasLines && <p role="note" className="mb-3 text-sm" data-testid="quote-free-blocked">Sans article précis, <Link href="/contact" className="underline">écrivez-nous depuis la page contact</Link>. Ici, la demande de devis porte sur des articles du catalogue ou de votre panier.</p>}
         <label className="v4-field" htmlFor="f-message">
           <span>Décrivez les équipements recherchés, vos quantités, vos délais…</span>
           <textarea
@@ -184,7 +186,6 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
       <div className="form-bottom">
         <small role="status" aria-live="polite" data-testid="submit-status">
           {statusText({ sending, state, hasLines, blocked, needsReview, shop: commerce.state.kind })}
-          {blocked === "free" && <> <Link href="/contact" className="underline" data-testid="quote-free-blocked">Nous écrire depuis la page contact</Link>.</>}
         </small>
         <button type="submit" className="v4-primary" disabled={!canSend} data-testid="submit">
           {sending ? "Envoi en cours…" : "Envoyer ma demande de devis"}
@@ -196,7 +197,7 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
 
 function statusText(s: { sending: boolean; state: PreviewState; hasLines: boolean; blocked: "free" | "refs" | null; needsReview: boolean; shop: "loading" | "ready" | "not_ready" | "network" }): string {
   if (s.sending) return "Envoi en cours…";
-  if (s.blocked === "free") return "La demande de devis sans article précis n'est pas encore ouverte en ligne : ajoutez un article depuis le catalogue ou votre panier, ou";
+  if (s.blocked === "free") return "Envoi impossible sans article précis : ajoutez un article depuis le catalogue ou votre panier.";
   if (s.blocked === "refs") return "Les exemples ajoutés à titre indicatif ne peuvent pas encore être transmis en ligne : retirez-les ou citez-les dans votre besoin.";
   // Conditions de vente : chargement, panne (avec « Réessayer ») et vraiment non publiées sont trois états distincts (relecture SOURCES « BB »).
   if (s.shop === "loading") return "Chargement des conditions de vente…";
