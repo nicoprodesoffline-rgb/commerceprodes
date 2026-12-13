@@ -243,6 +243,28 @@
   .cx-atlas-products .cx-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* Gamme propre (design-v5.css .v5-range*) */
+.v5-range { background: #eeece7; display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; min-height: 240px; margin-bottom: 24px; }
+.v5-range > div:first-child { padding: 32px; min-width: 0; }
+.v5-range h1 { font-size: 48px; margin: 9px 0; }
+.v5-range-args { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--cx-muted); }
+.v5-range-args strong { color: var(--cx-ink); font-weight: 650; }
+.v5-range-media { position: relative; height: 260px; min-width: 0; }
+.v5-range-media > img, .v5-range-media > div { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; background: transparent; }
+.v5-range-cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 24px 0; }
+.v5-range-cats > a { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 12px; border: 1px solid var(--cx-line); min-width: 0; }
+.v5-range-cats > a:hover b { color: var(--cx-red); }
+.v5-range-cats b { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.v5-range-thumb { grid-column: 1 / -1; position: relative; height: 120px; }
+.v5-range-thumb > img, .v5-range-thumb > div { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: transparent; }
+@media (max-width: 760px) {
+  .v5-range { grid-template-columns: 1fr; }
+  .v5-range > div:first-child { padding: 20px; }
+  .v5-range-media { height: 170px; }
+  .v5-range h1 { font-size: 34px; }
+  .v5-range-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Écrans tactiles : cibles de 44 px par une zone élargie invisible, sans grossir le dessin (UX-C01, gardes existantes) */
 @media (pointer: coarse) {
   .cx-fav { gap: 10px; }
