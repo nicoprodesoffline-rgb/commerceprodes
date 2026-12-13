@@ -120,7 +120,9 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
   const allowed = !!preview && (mode === "order" ? preview.accepted : quoteAllowed(preview));
   const computed = taxAmounts(shown, shop, mode === "order" ? option : DELIVERY_INCLUDED);
   // Base non déclarée HT : jamais un TTC affiché, le total des lignes avec sa base réelle (décision EC, 13/12).
-  const total = !preview?.total_amount ? null : allPricedHt(preview) ? `${money(computed.amounts.total_ttc)} TTC` : `${money(preview.total_amount)} (base non précisée)`;
+  // Le montant confirmé est celui qu'on engage, livraison comprise, chaque part avec sa base (relecture SOURCES « R ») : jamais un TTC sur une base non précisée.
+  const total = !preview?.total_amount ? null : allPricedHt(preview) ? `${money(computed.amounts.total_ttc)} TTC`
+    : `${money(preview.total_amount)} (base non précisée)${mode === "order" && option === DELIVERY_APPOINTMENT ? ` + ${shop.delivery.label} ${money(shop.delivery.amount_ht)} HT` : ""}`;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -216,7 +218,7 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
         {preview ? (
           <div className="overflow-hidden rounded-[14px] border border-line"><TaxTotals preview={preview} commerce={shop} option={mode === "order" ? option : DELIVERY_INCLUDED} /></div>
         ) : (
-          <p role="status" className="text-sm text-ink-3" data-testid="flow-checking">Vérification des prix…</p>
+          state.kind === "loading" && <p role="status" className="text-sm text-ink-3" data-testid="flow-checking">Vérification des prix…</p>
         )}
         {!pending && !allowed && (
           <p role="alert" className="rounded-[9px] border-2 border-signal bg-white p-3 text-sm" data-testid="flow-blocked">
@@ -345,7 +347,7 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
           {sending ? "Envoi en cours…" : mode === "order" ? "Confirmer la commande" : "Envoyer la demande de devis"}
         </button>
         <p role="status" className="text-sm text-ink-2" aria-live="polite" data-testid="submit-status">
-          {sending ? "Envoi en cours…" : pending ? "Vérification des prix…" : needsReview ? "Envoi bloqué : vérifiez d'abord les nouveaux prix." : mode === "order" && allowed && !confirmed ? "Cochez la confirmation pour activer l'envoi." : ""}
+          {sending ? "Envoi en cours…" : state.kind === "loading" ? "Vérification des prix…" : pending ? "Envoi suspendu : les prix ne peuvent pas être vérifiés pour le moment." : needsReview ? "Envoi bloqué : vérifiez d'abord les nouveaux prix." : mode === "order" && allowed && !confirmed ? "Cochez la confirmation pour activer l'envoi." : ""}
         </p>
       </div>
     </form>

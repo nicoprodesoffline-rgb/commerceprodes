@@ -34,7 +34,8 @@ export type DraftLine = {
  */
 export type CartRecall = {
   added: { text: string; amount: string | null; image_sha256: string | null };
-  suggestions: { name: string; image_sha256: string | null; price: string | null; draft: DraftLine }[];
+  /** `price` : montant déjà mis en texte, ou `null` sans prix ; `quoteOnly` : l'accessoire est « sur devis » (QUOTE_ONLY). Sans prix et sans `quoteOnly` : « Prix non disponible » (02 §9.2). */
+  suggestions: { name: string; image_sha256: string | null; price: string | null; quoteOnly?: boolean; draft: DraftLine }[];
 };
 
 type CartApi = {

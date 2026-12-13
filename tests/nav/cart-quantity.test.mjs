@@ -96,7 +96,9 @@ test("champ vide toléré pendant la saisie, aucune mutation ; saisie invalide s
   t = s.render();
   assert.equal(s.input(t).props.value, "4", "la dernière quantité valable revient");
   s.input(t).props.onChange({ target: { value: "7" } });
-  assert.deepEqual(s.asked, [7]);
+  assert.deepEqual(s.asked, [], "rien pendant la frappe (relecture PARCOURS P1)");
+  s.input(s.render()).props.onBlur();
+  assert.deepEqual(s.asked, [7], "enregistré à la sortie du champ");
 });
 
 test("« − » à 1 retire la ligne (V5) ; « − » au-delà diminue d'une unité de vente", () => {

@@ -33,7 +33,10 @@ export function validateContact(c: Contact, message: string | null): FieldErrors
     return undefined;
   };
   e.organisation_name = text(c.organisation_name, 200, "Organisation");
-  e.contact_name = c.first_name !== undefined && BLANK.test(shownLastName(c)) ? "Nom : champ obligatoire." : text(c.contact_name, 200, "Nom du contact");
+  // Borne du serveur (lib/site-requests/fields.ts checkContact : 1 à 120), plus stricte que le C0 (200) ; en commande, sur « Prénom Nom » composé.
+  e.contact_name = c.first_name !== undefined && BLANK.test(shownLastName(c)) ? "Nom : champ obligatoire."
+    : c.first_name !== undefined && len(c.contact_name) > 120 ? `Prénom et nom : 120 caractères au maximum ensemble (actuellement ${len(c.contact_name)}).`
+    : text(c.contact_name, 120, "Nom du contact");
   if (!EMAIL.test(c.email) || c.email.length > 254) e.email = "E-mail : saisissez une adresse valide avec un nom, le signe @ et un domaine.";
   if (c.phone.trim() !== "" && !PHONE.test(c.phone)) e.phone = "Téléphone : saisissez 6 à 20 chiffres, avec éventuellement des espaces, points ou tirets.";
   if (message !== null && message.trim() !== "") e.message = len(message) > 2000 ? `Message : 2 000 caractères au maximum (actuellement ${len(message)}).` : CONTROL.test(message) ? "Message : caractères non admis." : undefined;
@@ -83,7 +86,7 @@ export function ContactFields({ value, onChange, errors, showErrors, splitName =
             <div key={f} className="contents">
               <div>
                 <label htmlFor="f-contact_name" className="block text-sm font-medium">Nom<span aria-hidden="true"> *</span></label>
-                <input id="f-contact_name" name="last_name" type="text" autoComplete="family-name" maxLength={200} required value={last}
+                <input id="f-contact_name" name="last_name" type="text" autoComplete="family-name" required value={last}
                   aria-invalid={err ? true : undefined} aria-describedby={err ? "f-contact_name-err" : undefined}
                   onChange={(e) => onChange(withNamePart(value, "last_name", e.target.value))}
                   className={`mt-1 block h-[44px] w-full rounded-[9px] border bg-white px-3 ${err ? "border-signal" : "border-line-strong"}`} />
@@ -91,7 +94,7 @@ export function ContactFields({ value, onChange, errors, showErrors, splitName =
               </div>
               <div>
                 <label htmlFor="f-first_name" className="block text-sm font-medium">Prénom <span className="font-normal text-ink-3">(facultatif)</span></label>
-                <input id="f-first_name" name="first_name" type="text" autoComplete="given-name" maxLength={200} value={value.first_name ?? ""}
+                <input id="f-first_name" name="first_name" type="text" autoComplete="given-name" value={value.first_name ?? ""}
                   onChange={(e) => onChange(withNamePart(value, "first_name", e.target.value))}
                   className="mt-1 block h-[44px] w-full rounded-[9px] border border-line-strong bg-white px-3" />
               </div>
@@ -110,7 +113,7 @@ export function ContactFields({ value, onChange, errors, showErrors, splitName =
               name={f}
               type={type}
               autoComplete={auto}
-              maxLength={max}
+              maxLength={f === "contact_name" ? undefined : max}
               required={f !== "phone"}
               value={value[f]}
               aria-invalid={err ? true : undefined}

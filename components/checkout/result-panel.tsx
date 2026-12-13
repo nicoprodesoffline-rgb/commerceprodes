@@ -24,6 +24,8 @@ export function ResultPanel({ outcome, onRetry, cartKept = false, cartOrderable 
   if (outcome.kind === "received") {
     const message = outcome.objectKind === "message";
     const quote = outcome.objectKind === "quote_request" || message;
+    // Même règle que le panier (décision EC, 13/12) : une ligne chiffrée dont la base n'est pas déclarée HT → ni TVA ni TTC affichés (calcul serveur : DF-0580).
+    const unqualified = (outcome.receipt?.lines ?? []).some((l) => l.priced !== false && !!l.unit_amount && l.tax_basis_or_status !== "HT");
     const link = outcome.token ? `${window.location.origin}/recu#ref=${encodeURIComponent(outcome.ref)}&code=${encodeURIComponent(outcome.token)}` : null;
     return (
       <section aria-labelledby="res-h" className="min-w-0 rounded-[14px] border-2 border-positive bg-white p-5" data-testid="result-received">
@@ -34,7 +36,13 @@ export function ResultPanel({ outcome, onRetry, cartKept = false, cartOrderable 
           Référence : <span className="break-all font-mono font-semibold" data-testid="receipt-ref">{outcome.ref}</span>
         </p>
         {outcome.number && <p className="mt-1">Numéro : <span className="font-mono font-semibold" data-testid="receipt-number">{outcome.number}</span></p>}
-        {outcome.amounts && (
+        {outcome.amounts && unqualified && (
+          <div className="mt-1 text-sm" data-testid="receipt-amounts-unqualified">
+            {outcome.receipt?.total_amount && <p>Total des lignes {money(outcome.receipt.total_amount)} (base non précisée){outcome.amounts.excludes_quote_lines ? " (hors lignes sur devis)" : ""}</p>}
+            <p className="text-ink-2">La base fiscale de certains prix n&apos;est pas précisée : la TVA et le total toutes taxes comprises ne sont pas affichés ici. Ils vous seront confirmés.</p>
+          </div>
+        )}
+        {outcome.amounts && !unqualified && (
           <p className="mt-1 text-sm" data-testid="receipt-amounts">
             Total hors taxes {money(outcome.amounts.total_ht)} · TVA {money(outcome.amounts.total_tva)} · <strong>Total toutes taxes comprises {money(outcome.amounts.total_ttc)}</strong>
             {outcome.amounts.excludes_quote_lines ? " (hors lignes sur devis)" : ""}

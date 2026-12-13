@@ -155,8 +155,9 @@ export const QUANTITY_HELP = "Saisissez une quantité entière entre 1 et 1 000 
 export const QUANTITY_MAX_REACHED = "Quantité maximale : 1 000 000.";
 
 /**
- * Pas-à-pas de quantité d'une ligne (V5 `pasAPas`, 03 UX-C15) : − / champ / +. Le champ peut être vide pendant la saisie ; la ligne ne change qu'avec une
- * quantité valable ; en quittant le champ, la dernière quantité valable revient. « − » à 1 retire la ligne (V5) ; « + » au maximum ne change rien et le dit :
+ * Pas-à-pas de quantité d'une ligne (V5 `pasAPas`, 03 UX-C15) : − / champ / +. Pendant la frappe rien n'est enregistré (relecture PARCOURS du 13/12) : la
+ * quantité saisie ne s'enregistre qu'à la sortie du champ ou sur Entrée, et seulement si c'est un entier valable ; sinon la dernière quantité valable revient
+ * et le message reste. Entrée ne soumet jamais le formulaire qui contient la ligne. « − » à 1 retire la ligne (V5) ; « + » au maximum ne change rien et le dit :
  * aucune quantité n'est écrêtée en silence. Le minimum de commande reste dit par la ligne (aperçu serveur), jamais deviné ici.
  */
 export function QuantityStepper({ id, quantity, name, detail, onQuantity, onRemove }: { id: string; quantity: number; name: string; detail: string; onQuantity: (q: number) => void; onRemove?: () => void }) {
@@ -165,6 +166,14 @@ export function QuantityStepper({ id, quantity, name, detail, onQuantity, onRemo
   const shown = raw ?? String(quantity);
   const invalid = raw !== null && raw.trim() !== "" && parseQuantity(raw) === null;
   const message = invalid ? QUANTITY_HELP : notice;
+  const commit = () => {
+    if (raw === null) return;
+    const n = parseQuantity(raw);
+    setRaw(null);
+    if (n === null) { setNotice(raw.trim() === "" ? null : QUANTITY_HELP); return; }
+    setNotice(null);
+    if (n !== quantity) onQuantity(n);
+  };
   const step = (delta: 1 | -1) => {
     setRaw(null);
     if (delta === -1) {
@@ -190,14 +199,9 @@ export function QuantityStepper({ id, quantity, name, detail, onQuantity, onRemo
           value={shown}
           aria-invalid={invalid ? true : undefined}
           aria-describedby={message ? `${id}-msg` : undefined}
-          onChange={(e) => {
-            const v = e.target.value;
-            setRaw(v);
-            setNotice(null);
-            const n = parseQuantity(v);
-            if (n !== null && n !== quantity) onQuantity(n);
-          }}
-          onBlur={() => setRaw(null)}
+          onChange={(e) => { setRaw(e.target.value); setNotice(null); }}
+          onBlur={commit}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } }}
           className={`tabular block h-[44px] w-20 border-y bg-white px-2 text-center ${invalid ? "border-signal" : "border-line-strong"}`}
         />
         <button type="button" onClick={() => step(1)} aria-label={`Augmenter la quantité de ${name}`} className="h-[44px] w-[44px] rounded-r-[9px] border border-line-strong bg-white hover:bg-surface" data-testid="qty-plus">+</button>

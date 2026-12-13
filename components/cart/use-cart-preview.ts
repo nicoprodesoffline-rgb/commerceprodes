@@ -74,8 +74,16 @@ export function bases(preview: PreviewJson): Set<string> {
   return out;
 }
 
-/** Devis possible : toute ligne est chiffrée ou seulement sans prix maintenant (devis non chiffré, C0 §10.2). */
+/**
+ * Devis possible : toute ligne est chiffrée ou seulement sans prix maintenant (devis non chiffré, C0 §10.2). Une ligne SOUS LE MINIMUM de commande bloque
+ * (décision EC du 13/12, 02 §9.2 « pas de demande tant que non corrigé ») : le motif est dit sur la ligne. Une vraie absence de prix laisse le devis possible.
+ */
 export function quoteAllowed(preview: PreviewJson): boolean {
-  return preview.lines.every((l) => l.accepted || isUnpricedOnly(l.error_codes));
+  return preview.lines.every((l) => l.accepted || (isUnpricedOnly(l.error_codes) && !belowMinimum(l)));
+}
+
+/** La quantité de la ligne est sous le minimum de commande publié. */
+export function belowMinimum(l: { quantity: number; minimum_quantity?: number }): boolean {
+  return l.minimum_quantity !== undefined && l.quantity < l.minimum_quantity;
 }
 

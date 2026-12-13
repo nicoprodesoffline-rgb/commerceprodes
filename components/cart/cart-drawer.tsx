@@ -245,7 +245,7 @@ export function RecallBody({ recall, onClose }: { recall: CartRecall; onClose: (
                     <div className="flex items-center gap-3 text-sm">
                       <MediaImage sha256={s.image_sha256} alt="" width={80} className="h-10 w-10 shrink-0 overflow-hidden border border-line bg-white object-contain [&>span]:hidden" />
                       <p className="min-w-0 flex-1">{s.name}</p>
-                      <p className="tabular shrink-0">{s.price ?? "Sur devis"}</p>
+                      <p className="tabular shrink-0">{s.price ?? (s.quoteOnly ? "Sur devis" : "Prix non disponible")}</p>
                     </div>
                     <div className="flex justify-end">
                       {st === "added" ? (
