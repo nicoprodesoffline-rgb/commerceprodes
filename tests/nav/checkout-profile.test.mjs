@@ -131,3 +131,18 @@ test("Particulier sans « Nom ou organisation » : refus près du champ ; avec :
   assert.deepEqual(e.customer_refs, { siret: "", order_number: "", service_code: "" });
   assert.doesNotMatch(JSON.stringify({ r, e }), /Particulier|Entreprise|Collectivit/, "le profil n'est jamais envoyé");
 });
+
+// Garde demandée par EC (recette PC du 14/12, écart (a)) : quel que soit le profil choisi, le flux rend la grille V5 (.checkout-layout) avec le récapitulatif
+// et le formulaire comme enfants directs ; la page enveloppe ce flux dans .tx (test « .tx autour du flux » de transaction-matin).
+test("profil choisi (Entreprise, Particulier, Collectivité) : la grille .checkout-layout garde le récapitulatif et le formulaire comme enfants directs", () => {
+  const o = order();
+  for (const label of ["Entreprise", "Particulier", "Collectivité"]) {
+    profileButton(o.render(), label).props.onClick();
+    const t = o.render();
+    assert.equal(profileButton(t, label).props["aria-pressed"], true, label);
+    const grids = nodes(t, (n) => n.props?.className === "checkout-layout");
+    assert.equal(grids.length, 1, `${label} : une seule grille`);
+    const children = React.Children.toArray(grids[0].props.children).map((c) => c.props?.className ?? "");
+    assert.ok(children.some((c) => /\bcheckout-summary\b/.test(c)) && children.some((c) => /\bcheckout-main\b/.test(c)), `${label} : ${children.join(" | ")}`);
+  }
+});

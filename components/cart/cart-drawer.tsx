@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CART_ADDED_EVENT, CartCount, MAX_QUANTITY, useCart, type CartRecall } from "@/components/cart/cart-provider";
-import { totalWithBasis } from "@/components/cart/cart-summary";
+import { pricedTotalWithBasis } from "@/components/cart/cart-summary";
 import { quoteAllowed, useCartPreview, type PreviewState } from "@/components/cart/use-cart-preview";
 import { previewCart } from "@/components/site/api";
 import { QUOTE_REFUSED, startQuote } from "@/components/checkout/quote-draft";
@@ -139,7 +139,7 @@ export function DrawerBody({ onClose }: { onClose: () => void }) {
   const outage = state.kind === "unavailable" || state.kind === "refused" || state.kind === "network";
   const priced = preview ? preview.lines.filter((l) => l.accepted && l.selection && l.line_total).length : 0;
   const totalLabel = preview && priced < lines.length ? `Total des lignes chiffrées (${priced} sur ${lines.length})` : "Total";
-  const totalValue = state.kind === "loading" ? "Vérification des prix…" : outage ? "Non vérifiable" : preview && preview.accepted && preview.total_amount ? totalWithBasis(preview) : "—";
+  const totalValue = state.kind === "loading" ? "Vérification des prix…" : outage ? "Non vérifiable" : preview ? pricedTotalWithBasis(preview) ?? "—" : "—";
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">

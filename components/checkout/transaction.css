@@ -9,6 +9,9 @@
 .tx button, .tx input, .tx textarea, .tx select { font: inherit; }
 .tx a:focus-visible, .tx button:focus-visible, .tx input:focus-visible, .tx textarea:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
+/* Lien dans une phrase (écart (d), assertion du dépôt « aucune cible < 24 px ») : la ligne du lien porte 24 px sans changer le texte. */
+.tx .inline-target { display: inline-block; min-height: 24px; line-height: 24px; }
+
 .tx .overline { display: block; color: var(--color-ink-3); font-size: 10px; font-weight: 750; letter-spacing: .13em; line-height: 1.45; text-transform: uppercase; }
 
 /* Boutons et liens (v4) */

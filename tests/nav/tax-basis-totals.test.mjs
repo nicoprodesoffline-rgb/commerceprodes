@@ -8,7 +8,9 @@ import { load } from "./load-ts.mjs";
 
 const { TaxTotals, allPricedHt } = load("components/cart/tax-totals.tsx");
 const commerce = { ready: true, sequence: 1, tax_rate: "20.00", delivery: { label: "Livraison sur rendez-vous", amount_ht: "20.00" }, payment: {}, privacy: { version: "m1", text: "x" }, cgv_version: "c1" };
-const line = (basis, quantity = 1, unit = "100.00") => ({ public_item_key: "PI-000000CHJ", variant_axes: {}, quantity, accepted: true, error_codes: [], superseded_by: {}, selection: { rate_id: "R-1", unit_amount: unit, currency: "EUR", tax_basis_or_status: basis, valid_until_utc: null }, line_total: null });
+// Comme le serveur (validate.ts) : une ligne acceptée porte toujours line_total = prix unitaire × quantité, en centimes entiers (fixture corrigée, accord EC du 14/12).
+const lineTotal = (unit, quantity) => { const [e, c] = unit.split("."); const cents = (BigInt(e) * 100n + BigInt(c)) * BigInt(quantity); return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`; };
+const line = (basis, quantity = 1, unit = "100.00") => ({ public_item_key: "PI-000000CHJ", variant_axes: {}, quantity, accepted: true, error_codes: [], superseded_by: {}, selection: { rate_id: "R-1", unit_amount: unit, currency: "EUR", tax_basis_or_status: basis, valid_until_utc: null }, line_total: lineTotal(unit, quantity) });
 const quote = { public_item_key: "PI-000000CHK", variant_axes: {}, quantity: 1, accepted: false, error_codes: ["QUOTE_ONLY"], superseded_by: {}, selection: null, line_total: null };
 const render = (lines, option) => renderToStaticMarkup(React.createElement(TaxTotals, { preview: { lines }, commerce, ...(option ? { option } : {}) }));
 

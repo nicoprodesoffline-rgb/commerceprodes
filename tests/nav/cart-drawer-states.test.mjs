@@ -100,12 +100,19 @@ test("panne réseau, 503 ou refus global : ni « Sur devis » ni « Selon devis 
 });
 
 test("vrai « sur devis » (QUOTE_ONLY) dans un panier mixte : la ligne dit « Sur devis » ; le total, que le serveur ne donne pas, n'est ni inventé ni « Selon devis », il dit combien de lignes sont chiffrées ; devis possible, pas de commande", () => {
-  const d = drawer({ kind: "ready", preview: preview([refused(A, ["QUOTE_ONLY"]), priced(B, "10.00", "10.00")], "10.00") });
+  const p = preview([refused(A, ["QUOTE_ONLY"]), priced(B, "10.00", "10.00")], "10.00");
+  const d = drawer({ kind: "ready", preview: p });
   assert.match(d.prices[0], /Sur devis/);
   assert.match(d.prices[1], /10,00/);
   assert.doesNotMatch(d.total, /Selon devis/);
   assert.match(d.total, /1 sur 2/);
-  assert.doesNotMatch(d.total, /\d,\d\d/, "aucun montant total calculé par le navigateur");
+  // Décision (b) d'EC (recette visuelle du 13/12, accord du 14/12 pour cette assertion) : le total des lignes chiffrées est celui du récapitulatif, même montant et même base.
+  const { TaxTotals } = load("components/cart/tax-totals.tsx", { react: { ...React, useMemo: (f) => f() } });
+  const recap = TaxTotals({ preview: p, commerce: { ready: true, sequence: 1, tax_rate: "20.00", delivery: { label: "Livraison sur rendez-vous", amount_ht: "45.00" }, payment: {}, privacy: { version: "p", text: "x" }, cgv_version: "c" } });
+  assert.equal(recap.props["data-testid"], "tax-totals", "récapitulatif HT");
+  const recapLines = text(byTestId(recap, "total-ht-lines")[0]);
+  assert.match(recapLines, /10,00/);
+  assert.ok(d.total.includes(`${recapLines} HT`), `tiroir « ${d.total} » ≠ récapitulatif « ${recapLines} » HT`);
   assert.equal(byTestId(d.tree, "drawer-order").length, 0, "jamais de commande non chiffrée");
   assert.equal(byTestId(d.tree, "drawer-quote").length, 1);
 });

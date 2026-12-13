@@ -12,6 +12,7 @@ import { codeMessage, reportCodes } from "@/components/site/codes";
 import { axesText, money, price, totalBasisLabel, uniformBasis } from "@/components/site/format";
 import { packValue } from "@/lib/site-catalog/conditionnement";
 import { lotText } from "@/lib/site-requests/amounts";
+import { pricedTotal } from "@/components/cart/tax-totals";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import { lineMessages } from "@/lib/site-business/cart-minimum";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
@@ -22,6 +23,18 @@ import type { PreviewJson, PreviewLineJson } from "@/lib/site-business/client-ty
 export function totalWithBasis(preview: PreviewJson): string {
   const lineBases = preview.lines.filter((l) => l.accepted && l.selection).map((l) => l.selection!.tax_basis_or_status);
   return `${money(preview.total_amount ?? "")} ${totalBasisLabel(lineBases)}`;
+}
+
+/**
+ * Total du panier et du tiroir (décision (b) d'EC, recette visuelle du 13/12) : le MÊME total que la ligne « Total hors taxes (lignes) » du récapitulatif
+ * (`pricedTotal`, appelée aussi par `TaxTotals`), avec sa base. Bases différentes entre lignes chiffrées, ou total absent : `null`, l'écran écrit « — ».
+ */
+export function pricedTotalWithBasis(preview: PreviewJson): string | null {
+  const total = pricedTotal(preview);
+  if (total === null) return null;
+  const lineBases = preview.lines.filter((l) => l.accepted && l.selection).map((l) => l.selection!.tax_basis_or_status);
+  if (new Set(lineBases).size > 1) return null;
+  return `${money(total)} ${totalBasisLabel(lineBases)}`.trimEnd();
 }
 
 export function totalsNote(preview: PreviewJson): string {
@@ -94,8 +107,9 @@ export function CartLines({
                   </div>
                 )}
                 <div>
-                  <Link href={`/famille/${l.family_slug}?article=${l.public_item_key}`} className="cx-cart-name inline-flex min-h-[44px] items-center underline-offset-2 hover:underline">{l.family_name}</Link>
-                  <small>{axesText(l.axes)} · <span className="font-mono" data-key={l.public_item_key}>Réf. {shortRef(l.public_item_key)}</span></small>
+                  {/* Une vraie espace entre les blocs (écart (a)) : le texte lu (lecteur d'écran, copie, textContent) ne colle jamais le nom à la variante. */}
+                  <Link href={`/famille/${l.family_slug}?article=${l.public_item_key}`} className="cx-cart-name inline-flex min-h-[44px] items-center underline-offset-2 hover:underline">{l.family_name}</Link>{" "}
+                  <small>{axesText(l.axes)} · <span className="font-mono" data-key={l.public_item_key}>Réf. {shortRef(l.public_item_key)}</span></small>{" "}
                   {pl?.lot && <small className="font-medium text-ink" data-testid="line-lot">{lotText(pl.lot)}</small>}
                   <LineStatus pl={pl} />
                 </div>
@@ -115,7 +129,7 @@ export function CartLines({
                 )}
               </div>
               <div className="cx-cart-money tabular">
-                <strong>{sel && pl?.line_total ? (common.uniform ? money(pl.line_total) : price(pl.line_total, sel.tax_basis_or_status)) : state === "…" ? "…" : "—"}</strong>
+                <strong>{sel && pl?.line_total ? (common.uniform ? money(pl.line_total) : price(pl.line_total, sel.tax_basis_or_status)) : state === "…" ? "…" : "—"}</strong>{" "}
                 {sel ? <small>{common.uniform ? money(sel.unit_amount) : price(sel.unit_amount, sel.tax_basis_or_status)} / {pack ? "conditionnement" : "unité"}</small>
                   : state && state !== "…" ? <small data-testid={state === "non vérifiable" ? "line-unverified" : undefined}>{state}</small> : null}
               </div>
@@ -129,7 +143,7 @@ export function CartLines({
             {pls && priced < lines.length ? `Total des lignes chiffrées (${priced} sur ${lines.length})` : "Total des lignes"}
           </span>
           <span className="tabular text-lg font-semibold" data-testid="cart-total" aria-live="polite" aria-atomic="true">
-            {loading ? "…" : !preview ? "non vérifiable" : preview.total_amount ? totalWithBasis(preview) : "—"}
+            {loading ? "…" : !preview ? "non vérifiable" : pricedTotalWithBasis(preview) ?? "—"}
           </span>
         </div>
         <p className="mt-1 text-xs text-ink-2" data-testid="totals-note">{preview ? totalsNote(preview) : "Montant indicatif : le devis confirme les conditions."}</p>
