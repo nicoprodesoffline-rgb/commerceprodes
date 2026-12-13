@@ -533,6 +533,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/devis");
+    await page.getByTestId("quote-copy-cart").click();
     await page.getByRole("heading", { name: "Récapitulatif" }).waitFor();
     await assertNoHScroll(page, "devis 1024");
     await shot(page, "U9-devis-laptop");
@@ -641,6 +642,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/devis");
+    await page.getByTestId("quote-copy-cart").click();
     await page.getByRole("heading", { name: "Récapitulatif" }).waitFor();
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie de Test");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
