@@ -16,7 +16,7 @@ import { totalWithBasis } from "@/components/cart/cart-summary";
 import { quoteAllowed } from "@/components/cart/use-cart-preview";
 import { startQuote } from "@/components/checkout/quote-draft";
 import { AccessoryPicker, firstTierPrice, type AccessoryQuote } from "@/components/product/accessory-picker";
-import { minimumQuantity } from "@/components/product/minimum-quantity";
+import { minimumQuantity, quantityMessage, readQuantity } from "@/components/product/minimum-quantity";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
 import { openingKey, packValue } from "@/lib/site-catalog/conditionnement";
 import { ACCESSORY_AXIS, TYPE_AXIS, isShown, splitAccessories } from "@/lib/site-catalog/variant-choice";
@@ -57,8 +57,8 @@ type Quote =
 
 type Feedback = { kind: "ok"; text: string } | { kind: "error"; text: string; codes: string[] } | null;
 
-/** Une ligne que le bouton ajoutera : ce que reçoit le panier, ce que le total écrit (« 50 × Chaise · Gris ») et si sa quantité atteint son minimum (sinon le serveur la refuserait). */
-type Wanted = { draft: DraftLine; text: string; valid: boolean };
+/** Une ligne que le bouton ajoutera, à une quantité valide : ce que reçoit le panier et ce que le total écrit (« 50 × Chaise · Gris »). */
+type Wanted = { draft: DraftLine; text: string };
 
 /** Le nom d'un accessoire : sa valeur sur l'axe « accessoire », sinon ses autres valeurs montrées, après « Accessoire ». */
 function accessoryName(i: BuyBoxItem): string {
@@ -68,12 +68,6 @@ function accessoryName(i: BuyBoxItem): string {
   return ["Accessoire", ...rest].join(" · ");
 }
 
-/** Une quantité est un entier de 1 à 1 000 000 écrit tel quel : une saisie avec espace, virgule ou signe est refusée, jamais nettoyée (B05, défaut D). */
-function parseQty(raw: string): number | null {
-  if (!/^\d{1,7}$/.test(raw)) return null;
-  const n = Number(raw);
-  return n >= 1 && n <= MAX_QUANTITY ? n : null;
-}
 
 export function FamilyBuyBox({
   familyName,
@@ -119,44 +113,62 @@ export function FamilyBuyBox({
   const [picked, setPicked] = useState<Record<string, string>>(() => (initialAccessory ? { [initialAccessory.public_item_key]: String(minimumQuantity(initialAccessory.rows)) } : {}));
   const qtyId = useRef(`qty-${familySlug}`).current;
   const item = items.find((i) => i.public_item_key === selectedKey);
-  // DA7 : « Commander seulement les accessoires » met la quantité du produit à 0 (famille avec accessoires seulement).
-  const productOff = hasAccessories && qtyRaw.trim() === "0";
-  const quantity = productOff ? 0 : parseQty(qtyRaw);
   const minimum = minimumQuantity(item?.rows ?? []);
-  const belowMinimum = !productOff && minimum > 1 && /^\d+$/.test(qtyRaw) && Number(qtyRaw) < minimum;
+  // DA7 : « Commander seulement les accessoires » met la quantité du produit à 0 (famille avec accessoires seulement).
+  const productOff = hasAccessories && qtyRaw === "0";
+  // UNE lecture des quantités (produit et accessoires, relecture PARCOURS) : un verdict refusé affiche « entière » ou « minimum » près du champ et bloque tout envoi.
+  const verdict = productOff ? null : readQuantity(qtyRaw, minimum, MAX_QUANTITY);
+  const quantity = productOff ? 0 : verdict?.ok ? verdict.quantity : null;
+  const belowMinimum = verdict?.ok === false && verdict.reason === "minimum";
   const minimumOf = (key: string) => minimumQuantity(split.accessories.find((a) => a.public_item_key === key)?.rows ?? []);
+  const accessoryQuantity = (a: BuyBoxItem): number | null => { const v = readQuantity(picked[a.public_item_key]!, minimumQuantity(a.rows), MAX_QUANTITY); return v.ok ? v.quantity : null; };
 
   // Les lignes que le bouton ajoutera : le produit (quantité > 0), puis chaque accessoire coché, dans l'ordre du bloc.
   const pickedRows = split.accessories.filter((a) => picked[a.public_item_key] !== undefined);
-  // Un accessoire coché sous son minimum de commande n'est pas ajoutable (le serveur le refuserait) : la ligne le dit, le bouton est grisé.
-  const accessoryOk = (a: BuyBoxItem) => { const q = parseQty(picked[a.public_item_key]!); return q !== null && q >= minimumQuantity(a.rows); };
-  const accessoriesValid = pickedRows.every(accessoryOk);
-  // Sous son minimum, le produit ne part ni au panier ni au devis, avec ou sans accessoires (02 §9.2) ; l'erreur est près du champ, jamais « Sur devis ».
-  const productBlocked = belowMinimum;
+  // Un accessoire coché à une quantité refusée (« entière » ou « minimum ») n'est pas ajoutable : la ligne le dit, le bouton est grisé.
+  const accessoriesValid = pickedRows.every((a) => accessoryQuantity(a) !== null);
+  // Quantité du produit refusée : ni panier ni devis, avec ou sans accessoires (02 §9.2), et aucun total (relecture PARCOURS P2-1) ; jamais « Sur devis ».
+  const productBlocked = verdict?.ok === false;
+  // Les lignes voulues, toutes à une quantité valide : un accessoire refusé n'empêche pas de chiffrer les autres (02 UX-C10), le total et l'ajout restent bloqués.
   const wanted: Wanted[] = [];
   if (item && quantity !== null && quantity > 0) {
     const values = axesOf(item).map((a) => axisValue(a.value));
     wanted.push({
       draft: { public_item_key: item.public_item_key, variant_axes: item.variant_axes, quantity, family_name: familyName, family_slug: familySlug, axes: axesOf(item) },
       text: `${quantity} × ${[familyName, ...values].join(" · ")}`,
-      valid: !productBlocked,
     });
   }
   for (const a of pickedRows) {
-    const q = parseQty(picked[a.public_item_key]!);
+    const q = accessoryQuantity(a);
     if (q === null) continue;
     const name = accessoryName(a);
     wanted.push({
       draft: { public_item_key: a.public_item_key, variant_axes: a.variant_axes, quantity: q, family_name: name, family_slug: familySlug, axes: [{ label: ACCESSORY_OF, value: familyName }] },
       text: `${q} × ${name}`,
-      valid: accessoryOk(a),
     });
   }
-  const addable = wanted.length > 0 && accessoriesValid && !productBlocked && (productOff || quantity !== null);
-  // L'aperçu combiné porte les seules lignes valides : un accessoire sous son minimum n'empêche pas de chiffrer les autres (02 UX-C10), le total et l'ajout restent bloqués.
-  const priceable = wanted.filter((w) => w.valid);
-  const priceableKey = JSON.stringify(priceable.map((w) => [w.draft.public_item_key, w.draft.quantity]));
+  const addable = wanted.length > 0 && accessoriesValid && !productBlocked;
+  const wantedKey = JSON.stringify(wanted.map((w) => [w.draft.public_item_key, w.draft.quantity]));
   const [combo, setCombo] = useState<{ key: string; json: PreviewJson | null } | null>(null);
+  // Relecture PARCOURS (02 UX-C10) : la quantité du produit avant « Commander seulement les accessoires », rendue au retour si elle est encore valide.
+  const [savedQty, setSavedQty] = useState<string | null>(null);
+  const [qtyNote, setQtyNote] = useState<string | null>(null);
+
+  function setQuantity(raw: string) {
+    setQtyNote(null);
+    setQtyRaw(raw);
+  }
+
+  function toggleAccessoriesOnly() {
+    if (!productOff) {
+      setSavedQty(qtyRaw);
+      setQuantity("0");
+      return;
+    }
+    const back = savedQty !== null && readQuantity(savedQty, minimum, MAX_QUANTITY).ok ? savedQty : null;
+    setQuantity(back ?? String(minimum));
+    if (back === null && savedQty !== null) setQtyNote(`Quantité remise au minimum de commande : ${minimum}.`);
+  }
 
   function selectVariant(key: string) {
     setSelectedKey(key);
@@ -208,13 +220,13 @@ export function FamilyBuyBox({
 
   // DA5 : le total détaillé (produit et accessoires cochés) est un aperçu serveur des lignes valides, différé de 300 ms ; seule la réponse à la demande courante compte.
   useEffect(() => {
-    if (!hasAccessories || priceable.length === 0) {
+    if (!hasAccessories || wanted.length === 0) {
       setCombo(null);
       return;
     }
     const ctrl = new AbortController();
-    const asked = priceableKey;
-    const request = priceable.map((w) => ({ public_item_key: w.draft.public_item_key, variant_axes: w.draft.variant_axes, quantity: w.draft.quantity }));
+    const asked = wantedKey;
+    const request = wanted.map((w) => ({ public_item_key: w.draft.public_item_key, variant_axes: w.draft.variant_axes, quantity: w.draft.quantity }));
     setCombo(null);
     const timer = setTimeout(async () => {
       try {
@@ -229,14 +241,14 @@ export function FamilyBuyBox({
       clearTimeout(timer);
       ctrl.abort();
     };
-    // `priceableKey` dit toute la demande (Items et quantités) : `priceable` est recalculé à chaque rendu.
-  }, [priceableKey, hasAccessories]);
-  const comboNow = combo && combo.key === priceableKey ? combo : null;
+    // `wantedKey` dit toute la demande (Items et quantités) : `wanted` est recalculé à chaque rendu.
+  }, [wantedKey, hasAccessories]);
+  const comboNow = combo && combo.key === wantedKey ? combo : null;
   /** La ligne de l'aperçu combiné pour cet Item, si elle répond à sa quantité courante. */
   const comboLine = (key: string): PreviewLineJson | null => {
-    const n = priceable.findIndex((w) => w.draft.public_item_key === key);
+    const n = wanted.findIndex((w) => w.draft.public_item_key === key);
     const l = n === -1 ? undefined : comboNow?.json?.lines?.[n];
-    return l && l.public_item_key === key && l.quantity === priceable[n]!.draft.quantity ? l : null;
+    return l && l.public_item_key === key && l.quantity === wanted[n]!.draft.quantity ? l : null;
   };
   /** L'état d'un accessoire coché pour le bloc : en attente tant que l'aperçu courant n'est pas revenu, en panne s'il a échoué ou ne porte pas la ligne. */
   const accessoryQuote = (key: string): AccessoryQuote => {
@@ -422,21 +434,22 @@ export function FamilyBuyBox({
             <div>
               <label htmlFor={qtyId} className="mb-1 block text-sm font-medium">Quantité</label>
               <div className="flex">
-                <button type="button" aria-label="Diminuer la quantité" onClick={() => setQtyRaw(String(Math.max(quantity === 0 ? 0 : 1, (quantity ?? 2) - 1)))} className="h-[44px] w-[44px] rounded-l-[9px] border border-line-strong bg-white text-lg">−</button>
+                <button type="button" aria-label="Diminuer la quantité" onClick={() => setQuantity(String(productOff ? 0 : quantity === null ? minimum : Math.max(minimum, quantity - 1)))} className="h-[44px] w-[44px] rounded-l-[9px] border border-line-strong bg-white text-lg">−</button>
                 <input
                   id={qtyId}
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"
                   value={qtyRaw}
-                  aria-invalid={quantity === null || belowMinimum}
+                  aria-invalid={productBlocked}
                   aria-describedby={`${qtyId}-help${minimum > 1 ? ` ${qtyId}-minimum` : ""}`}
-                  onChange={(e) => setQtyRaw(e.target.value)}
+                  onChange={(e) => setQuantity(e.target.value)}
                   className="tabular h-[44px] w-20 border-y border-line-strong bg-white px-2 text-center"
                 />
-                <button type="button" aria-label="Augmenter la quantité" onClick={() => setQtyRaw(String(Math.min(MAX_QUANTITY, (quantity ?? 0) + 1)))} className="h-[44px] w-[44px] rounded-r-[9px] border border-line-strong bg-white text-lg">+</button>
+                <button type="button" aria-label="Augmenter la quantité" onClick={() => setQuantity(String(productOff || quantity === null ? minimum : Math.min(MAX_QUANTITY, quantity + 1)))} className="h-[44px] w-[44px] rounded-r-[9px] border border-line-strong bg-white text-lg">+</button>
               </div>
               {minimum > 1 && <p id={`${qtyId}-minimum`} className="mt-1 text-sm text-ink-2">Quantité minimale : {minimum}</p>}
+              {qtyNote && <p role="status" className="mt-1 text-sm text-ink-2" data-testid="qty-note">{qtyNote}</p>}
             </div>
             {!hasAccessories && addButtons}
           </div>
@@ -449,11 +462,9 @@ export function FamilyBuyBox({
             data-quote-state={productOff ? "off" : quantity === null ? "invalid" : current === null ? "loading" : current.state}
             data-quote-quantity={current && current.state !== "loading" ? current.quantity : undefined}
           >
-            {productOff ? null : belowMinimum ? (
-              <span className="text-signal">Quantité minimale : {minimum}</span>
-            ) : quantity === null ? (
-              <span className="text-signal">Saisissez une quantité entière entre 1 et 1 000 000.</span>
-            ) : current === null || current.state === "loading" ? (
+            {productOff ? null : verdict?.ok === false ? (
+              <span className="text-signal">{quantityMessage(verdict.reason, minimum)}</span>
+            ) : quantity === null ? null : current === null || current.state === "loading" ? (
               <span className="text-ink-3">Prix pour {quantity} : vérification…</span>
             ) : current.state === "error" ? (
               <span className="text-signal" data-codes={current.codes.join(" ")}>{current.text}</span>
@@ -500,7 +511,7 @@ export function FamilyBuyBox({
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 {addButtons}
-                <button type="button" onClick={() => setQtyRaw(productOff ? String(minimum) : "0")} className="inline-flex min-h-[44px] items-center text-sm font-medium underline lg:ml-auto" data-testid="accessories-only">
+                <button type="button" onClick={toggleAccessoriesOnly} className="inline-flex min-h-[44px] items-center text-sm font-medium underline lg:ml-auto" data-testid="accessories-only">
                   {productOff ? "Commander aussi ce produit" : "Commander seulement les accessoires"}
                 </button>
               </div>

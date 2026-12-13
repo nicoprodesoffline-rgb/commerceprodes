@@ -11,7 +11,7 @@
 import { useState } from "react";
 import { MAX_QUANTITY } from "@/components/cart/cart-provider";
 import type { PriceGridRow } from "@/components/product/price-grid";
-import { minimumQuantity } from "@/components/product/minimum-quantity";
+import { minimumQuantity, quantityMessage, readQuantity } from "@/components/product/minimum-quantity";
 import { codesMessage } from "@/components/site/codes";
 import { MediaImage } from "@/components/site/media-image";
 import { price } from "@/components/site/format";
@@ -32,8 +32,9 @@ export function firstTierPrice(rows: readonly PriceGridRow[]): string | null {
   return at?.selected && at.unit_amount ? price(at.unit_amount, at.tax_basis_or_status) : null;
 }
 
-/** Une ligne non chiffrée : « Sur devis » (fenêtre `rq-`), « Prix non disponible » (aucun prix publié maintenant), sinon le motif du serveur. */
+/** Une ligne non chiffrée : « Sur devis » (fenêtre `rq-`), « Prix non disponible » (aucun prix publié, maintenant ou jamais), sinon le motif du serveur. */
 function unpricedText(codes: readonly string[]): string {
+  if (codes.length === 0) return "Prix non disponible";
   if (codes.length === 1 && codes[0] === "QUOTE_ONLY") return "Sur devis";
   if (codes.length === 1 && codes[0] === "PRICE_WINDOW_UNAVAILABLE") return "Prix non disponible";
   return codesMessage(codes);
@@ -81,10 +82,11 @@ export function AccessoryPicker({
         {shown.map((a) => {
           const raw = picked[a.key];
           const on = raw !== undefined;
-          const quantity = on && /^\d{1,7}$/.test(raw) ? Number(raw) : null;
           const boxId = `acc-${a.key}`;
           const minimum = minimumOf(a.key);
-          const valid = quantity !== null && quantity >= minimum && quantity <= MAX_QUANTITY;
+          const verdict = on ? readQuantity(raw, minimum, MAX_QUANTITY) : null;
+          const quantity = verdict?.ok ? verdict.quantity : null;
+          const valid = quantity !== null;
           const amounts = accessoryAmounts(a.rows, on, valid, on && valid ? lineOf(a.key) : null);
           return (
             <li key={a.key} className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-2 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto_auto]" data-testid="accessory-row" data-key={a.key}>
@@ -109,12 +111,12 @@ export function AccessoryPicker({
                   onChange={(e) => onQuantity(a.key, e.target.value)}
                   className="tabular h-[36px] w-14 border-y border-line-strong bg-white px-1 text-center text-sm disabled:cursor-not-allowed disabled:opacity-40"
                 />
-                <button type="button" disabled={!on} aria-label={`Augmenter la quantité de ${a.name}`} onClick={() => onQuantity(a.key, String(Math.min(MAX_QUANTITY, (quantity ?? 0) + 1)))} className="h-[36px] w-[36px] rounded-r-[9px] border border-line-strong bg-white disabled:cursor-not-allowed disabled:opacity-40">+</button>
+                <button type="button" disabled={!on} aria-label={`Augmenter la quantité de ${a.name}`} onClick={() => onQuantity(a.key, String(quantity === null ? minimum : Math.min(MAX_QUANTITY, quantity + 1)))} className="h-[36px] w-[36px] rounded-r-[9px] border border-line-strong bg-white disabled:cursor-not-allowed disabled:opacity-40">+</button>
               </div>
               <p className="tabular col-start-3 text-sm font-medium sm:col-start-auto sm:min-w-[6rem] sm:text-right" data-testid="accessory-total">{amounts.total ?? "—"}</p>
               {on && !valid && (
                 <p id={`${boxId}-min`} className="col-span-full text-xs text-signal sm:text-right" data-testid="accessory-minimum">
-                  {quantity !== null && quantity < minimum ? `Quantité minimale : ${minimum}` : `Saisissez une quantité entière entre ${minimum} et 1 000 000.`}
+                  {verdict && !verdict.ok ? quantityMessage(verdict.reason, minimum) : null}
                 </p>
               )}
             </li>

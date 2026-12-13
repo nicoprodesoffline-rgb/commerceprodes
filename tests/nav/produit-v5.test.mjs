@@ -142,12 +142,12 @@ test("P0-1 B05 : une quantité d'accessoire non entière est refusée et signal�
 });
 
 /** La fiche d'une famille mixte : un produit (palier 1) et deux accessoires (minimums 5 et 2). `productAmount` nul : produit sur devis. */
-function buyBox({ productAmount = "100.00", productTier = 1, accessories = true, extra = {} } = {}) {
+function buyBox({ productAmount = "100.00", productTier = 1, accessories = true, secondProduct = false, extra = {} } = {}) {
   const h = hooks();
   const { FamilyBuyBox } = load("components/product/family-buy-box.tsx", {
     ...common(h.react, extra),
     "@/components/product/price-grid": { PriceGrid: () => null },
-    "@/components/product/variant-selector": { VariantSelector: () => null },
+    "@/components/product/variant-selector": { VariantSelector: function VariantSelector() { return null; } },
     "@/components/product/accessory-picker": { AccessoryPicker: function AccessoryPicker() { return null; }, firstTierPrice: () => null },
   });
   const item = (key, type, accessoire, rows) => ({
@@ -158,7 +158,8 @@ function buyBox({ productAmount = "100.00", productTier = 1, accessories = true,
   const props = accessories ? {
     familyName: "Corbeille inventée", familySlug: "corbeille-inventee",
     schema: [{ axis: "coloris", label: "Coloris", values: ["rouge"] }, { axis: "type", label: "Type", values: ["Produit", "Accessoire"] }, { axis: "accessoire", label: "Accessoire", values: ["Sac inventé", "Couvercle inventé"] }],
-    items: [item("PI-P1", "Produit", "rv-none", [tier(productTier, productAmount)]), item("PI-A0", "Accessoire", "Sac inventé", [tier(5, "7.23")]), item("PI-A1", "Accessoire", "Couvercle inventé", [tier(2, "9.90")])],
+    items: [item("PI-P1", "Produit", "rv-none", [tier(productTier, productAmount)]), item("PI-A0", "Accessoire", "Sac inventé", [tier(5, "7.23")]), item("PI-A1", "Accessoire", "Couvercle inventé", [tier(2, "9.90")]),
+      ...(secondProduct ? [{ ...item("PI-P2", "Produit", "rv-none", [tier(10, "90.00")]), variant_axes: { coloris: "bleu", type: "Produit", accessoire: "rv-none" } }] : [])],
   } : {
     familyName: "Corbeille inventée", familySlug: "corbeille-inventee", schema: [{ axis: "coloris", label: "Coloris", values: ["rouge"] }],
     items: [{ public_item_key: "PI-P1", variant_axes: { coloris: "rouge" }, axes: [{ label: "Coloris", value: "rouge" }], image_sha256: null, rows: [tier(productTier, productAmount)] }],
@@ -173,6 +174,7 @@ function buyBox({ productAmount = "100.00", productTier = 1, accessories = true,
     addButton: () => nodes(tree, (n) => n.type === "button" && /product-add-to-cart/.test(n.props.className ?? ""))[0],
     quoteButton: () => byTestId(tree, "quote-from-family")[0],
     picker: () => nodes(tree, (n) => typeof n.type === "function" && n.type.name === "AccessoryPicker")[0].props,
+    selectVariant: (key) => nodes(tree, (n) => typeof n.type === "function" && n.type.name === "VariantSelector")[0].props.onSelect(key),
   };
 }
 
@@ -355,4 +357,85 @@ test("famille sans accessoires (02 §9.2) : sous le minimum, ni ajout ni devis, 
   b.set("qty", "5");
   assert.equal(b.addButton().props.disabled, false);
   assert.equal(b.quoteButton().props.disabled, false);
+});
+
+// ---- Relecture PARCOURS de e5b79024 (P2-1, P2-2, P3) ----
+test("P3 PARCOURS : UNE lecture de quantité pour le produit et les accessoires, un seul verdict ; espaces, virgule, vide, hors borne = « entière », jamais nettoyés", async () => {
+  const { readQuantity } = await import("../../components/product/minimum-quantity.ts");
+  const MAX = 1000000;
+  for (const raw of ["5 ", " 5", " 1", "1,5", "", "-2", "+3", "1e3", "1000001", "12345678"]) assert.deepEqual(readQuantity(raw, 5, MAX), { ok: false, reason: "integer" }, `« ${raw} »`);
+  assert.deepEqual(readQuantity("3", 5, MAX), { ok: false, reason: "minimum" });
+  assert.deepEqual(readQuantity("0", 5, MAX), { ok: false, reason: "minimum" });
+  assert.deepEqual(readQuantity("0", 1, MAX), { ok: false, reason: "integer" }, "minimum 1 : zéro n'est pas une quantité");
+  assert.deepEqual(readQuantity("5", 5, MAX), { ok: true, quantity: 5 });
+  assert.deepEqual(readQuantity("1000000", 1, MAX), { ok: true, quantity: 1000000 });
+});
+
+test("P3 PARCOURS : le bouton est inactif dès que « entière » ou « minimum » s'affiche (« 5 » suivi d'une espace, « 1 » précédé d'une espace, minimum 5)", () => {
+  for (const raw of ["5 ", " 1"]) {
+    const b = buyBox({ productTier: 5 });
+    b.set("qty", raw);
+    assert.match(text(byTestId(b.tree(), "qty-price")[0]), /entière/);
+    assert.equal(b.addButton().props.disabled, true);
+    assert.equal(b.quoteButton().props.disabled, true);
+    const p = picker({ "PI-900204": raw });
+    assert.match(text(byTestId(p.row("PI-900204"), "accessory-minimum")[0]), /entière/);
+    const box = buyBox();
+    box.set("picked", { "PI-A0": raw });
+    assert.equal(box.addButton().props.disabled, true, `accessoire « ${raw} » : bouton inactif`);
+  }
+});
+
+test("P2-1 PARCOURS : quantité du produit invalide (« 1,5 » ou vide) avec un accessoire coché : aucun total, ni dans le récapitulatif ni dans la barre", () => {
+  for (const raw of ["1,5", ""]) {
+    const b = buyBox();
+    b.set("picked", { "PI-A0": "5" });
+    b.set("qty", raw);
+    const tree = b.set("combo", { key: JSON.stringify([["PI-A0", 5]]), json: { accepted: true, catalogue_sequence: 7, lines: [accepted("PI-A0", 5, "7.23", "36.15")], total_amount: "36.15", currency: "EUR" } });
+    assert.equal(text(byTestId(tree, "summary-total")[0]), "Total", `« ${raw} » : pas de total sans le produit`);
+    assert.doesNotMatch(text(byTestId(tree, "add-bar")[0]), /36,15/);
+    assert.doesNotMatch(text(byTestId(tree, "order-summary")[0]), /36,15/);
+    assert.equal(b.addButton().props.disabled, true);
+  }
+  // « Accessoires seuls » : le produit n'est pas commandé, le total des accessoires s'affiche.
+  const b = buyBox();
+  b.set("picked", { "PI-A0": "5" });
+  b.set("qty", "0");
+  const tree = b.set("combo", { key: JSON.stringify([["PI-A0", 5]]), json: { accepted: true, catalogue_sequence: 7, lines: [accepted("PI-A0", 5, "7.23", "36.15")], total_amount: "36.15", currency: "EUR" } });
+  assert.match(text(byTestId(tree, "summary-total")[0]), /36,15/);
+});
+
+test("P2-2 PARCOURS : un accessoire sans aucun prix publié affiche « Prix non disponible », jamais « Refus sans code. »", () => {
+  const h = hooks();
+  const { AccessoryPicker } = load("components/product/accessory-picker.tsx", common(h.react));
+  const accessories = [{ key: "PI-NOPRICE", name: "Sans prix inventé", image_sha256: null, rows: [] }];
+  for (const [picked, quote] of [[{}, null], [{ "PI-NOPRICE": "1" }, { state: "line", line: refused("PI-NOPRICE", 1, []) }]]) {
+    const tree = AccessoryPicker({ accessories, picked, onPick() {}, onQuantity() {}, lineOf: () => quote, minimumOf: () => 1 });
+    assert.equal(text(byTestId(tree, "accessory-price")[0]), "Prix non disponible");
+  }
+});
+
+test("P3 PARCOURS (02 UX-C10) : « Commander aussi ce produit » remet la quantité d'avant si elle est encore valide, sinon le minimum en le disant", () => {
+  const b = buyBox();
+  b.set("qty", "7");
+  const toggle = () => byTestId(b.tree(), "accessories-only")[0].props.onClick();
+  toggle();
+  b.render();
+  assert.equal(b.get("qty"), "0");
+  toggle();
+  b.render();
+  assert.equal(b.get("qty"), "7", "la quantité d'avant revient");
+  assert.equal(byTestId(b.tree(), "qty-note").length, 0);
+  // Pendant « accessoires seuls », on choisit un modèle au minimum de 10 : la quantité d'avant (7) n'est plus valide, le minimum revient et la phrase le dit.
+  const m = buyBox({ secondProduct: true });
+  m.set("qty", "7");
+  byTestId(m.tree(), "accessories-only")[0].props.onClick();
+  m.render();
+  m.selectVariant("PI-P2");
+  m.render();
+  assert.equal(m.get("qty"), "0", "le mode « accessoires seuls » reste actif au changement de modèle");
+  byTestId(m.tree(), "accessories-only")[0].props.onClick();
+  m.render();
+  assert.equal(m.get("qty"), "10");
+  assert.equal(text(byTestId(m.tree(), "qty-note")[0]), "Quantité remise au minimum de commande : 10.");
 });
