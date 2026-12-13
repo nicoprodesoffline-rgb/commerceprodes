@@ -15,7 +15,10 @@ function load(file, stubs = {}) {
   const module = { exports: {} };
   const localRequire = (name) => {
     if (name in stubs) return stubs[name];
-    if (name.startsWith("@/")) return load(name.slice(2) + ".ts", stubs);
+    if (name.startsWith("@/") || name.startsWith(".")) {
+      const rel = name.startsWith("@/") ? name.slice(2) : path.relative(root, path.resolve(path.dirname(filename), name));
+      for (const ext of [".ts", ".tsx"]) { try { readFileSync(path.join(root, rel + ext)); return load(rel + ext, stubs); } catch (e) { if (e.code !== "ENOENT") throw e; } }
+    }
     return require(name);
   };
   new Function("require", "module", "exports", code)(localRequire, module, module.exports);
@@ -66,4 +69,38 @@ const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, js
 test("client : 503 → panne (Réessayer), jamais « non publiées » ; 200 ready:false → non publiées", async () => {
   assert.deepEqual(await hookState(reply(503, { ready: false })), { kind: "network" });
   assert.deepEqual(await hookState(reply(200, { ready: false })), { kind: "not_ready" });
+});
+
+test("commande : conditions en chargement, en panne ou non publiées → trois avis distincts ; « pas prête » seulement si rien n'est publié ; pas d'alerte au chargement", async () => {
+  const React = (await import("react")).default;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const LINE = { public_item_key: "PI-00000000A", variant_axes: { coloris: "rouge" }, quantity: 1, family_name: "Banc inventé", family_slug: "banc-invente", axes: [] };
+  const preview = { persistence: "NONE", catalogue_sequence: 9, instant_utc: "x", accepted: true, outcome: "SELECTED", error_codes: [], currency: "EUR", total_amount: "1.00", lines: [] };
+  const render = (kind) => {
+    const refreshed = [];
+    const { CheckoutFlow } = load("components/checkout/checkout-flow.tsx", {
+      "next/link": ({ children, href }) => React.createElement("a", { href }, children),
+      "@/components/cart/cart-provider": { useCart: () => ({ ready: true, lines: [LINE], ackSequence: 9, acknowledge() {}, clear() {} }) },
+      "@/components/cart/cart-summary": { CartLines: () => null, PreviewProblem: () => null, StaleBanner: () => null },
+      "@/components/cart/use-line-images": { useLineImages: () => ({}) },
+      "@/components/cart/tax-totals": { TaxTotals: () => null, allPricedHt: () => true, taxAmounts: () => ({ amounts: null }) },
+      "@/components/cart/use-cart-preview": { usePreview: () => ({ state: { kind: "ready", preview }, lines: [LINE], stale: false, refresh() {} }) },
+      "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind }, needsReconfirm: false, acknowledge() {}, refresh: () => refreshed.push(1) }) },
+      "@/components/checkout/account-book-prefill": { BookPicker: () => null, useAccountBook: () => null },
+      "@/components/checkout/result-panel": { ResultPanel: () => null },
+      "@/components/checkout/submit": { RECONFIRM: new Set(), Submitter: class {} },
+    });
+    return renderToStaticMarkup(React.createElement(CheckoutFlow, { mode: "order" })).replace(/&#x27;|&#39;/g, "'");
+  };
+  const loading = render("loading");
+  assert.doesNotMatch(loading, /role="alert"/, "aucune alerte pendant le chargement");
+  assert.doesNotMatch(loading, /pas prête|ne se chargent pas/);
+  const network = render("network");
+  assert.match(network, /Les conditions de vente ne se chargent pas/);
+  assert.match(network, /Réessayer/);
+  assert.doesNotMatch(network, /pas prête/, "une panne n'est pas « pas prête »");
+  const notReady = render("not_ready");
+  assert.match(notReady, /La boutique n'est pas prête/);
+  assert.match(notReady, /ne sont pas encore publiées/);
+  assert.doesNotMatch(notReady, /ne se chargent pas/);
 });

@@ -100,12 +100,22 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
 
   const shown = preview ?? seen.current;
   if (!shown) return null;
+  // Conditions de vente, aligné sur /devis (écart QA 13/12) : chargement = simple statut sans alerte (rendu plus haut, « Vérification du panier… »),
+  // panne = « ne se chargent pas » + Réessayer, « pas prête » seulement si rien n'est publié.
+  if (commerce.state.kind === "network") {
+    return (
+      <div role="alert" className="rounded-[14px] border-2 border-caution bg-white p-5" data-testid="shop-network">
+        <p className="font-semibold">Les conditions de vente ne se chargent pas</p>
+        <p className="mt-1 text-sm text-ink-2">Réessayez dans un instant. Rien n&apos;a été envoyé ; votre panier est conservé.</p>
+        <button type="button" onClick={commerce.refresh} className="mt-3 h-[44px] rounded-[9px] border border-ink bg-white px-4 font-medium hover:bg-surface">Réessayer</button>
+      </div>
+    );
+  }
   if (commerce.state.kind !== "ready") {
     return (
       <div role="alert" className="rounded-[14px] border-2 border-caution bg-white p-5" data-testid="shop-not-ready">
         <p className="font-semibold">La boutique n&apos;est pas prête</p>
-        <p className="mt-1 text-sm text-ink-2">{commerce.state.kind === "network" ? "Les conditions de vente ne se chargent pas : réessayez dans un instant." : "Les conditions de vente ne sont pas encore publiées : la demande en ligne n'est pas ouverte. Rien n'a été enregistré."} Votre panier est conservé.</p>
-        <button type="button" onClick={commerce.refresh} className="mt-3 h-[44px] rounded-[9px] border border-ink bg-white px-4 font-medium hover:bg-surface">Réessayer</button>
+        <p className="mt-1 text-sm text-ink-2">Les conditions de vente ne sont pas encore publiées : la demande en ligne n&apos;est pas ouverte. Rien n&apos;a été enregistré. Votre panier est conservé.</p>
       </div>
     );
   }
