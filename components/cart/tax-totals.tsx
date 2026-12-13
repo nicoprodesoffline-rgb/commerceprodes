@@ -24,7 +24,7 @@ export function allPricedHt(preview: PreviewJson): boolean {
   return preview.lines.every((l) => !(l.accepted && l.selection) || l.selection.tax_basis_or_status === "HT");
 }
 
-export const UNQUALIFIED_NOTE = "La base fiscale de certains prix n'est pas précisée : la TVA et le total toutes taxes comprises ne sont pas calculés ici. Ils seront confirmés avec votre demande.";
+export const UNQUALIFIED_NOTE = "Certains prix ne précisent pas s'ils sont hors taxes : la TVA et le total toutes taxes comprises ne sont pas calculés ici. Ils seront confirmés avec votre demande.";
 
 const rate = (tax: string): string => tax.replace(/\.00$/, "").replace(".", ",");
 

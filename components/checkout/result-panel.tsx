@@ -39,7 +39,7 @@ export function ResultPanel({ outcome, onRetry, cartKept = false, cartOrderable 
         {outcome.amounts && unqualified && (
           <div className="mt-1 text-sm" data-testid="receipt-amounts-unqualified">
             {outcome.receipt?.total_amount && <p>Total des lignes {money(outcome.receipt.total_amount)} (base non précisée){outcome.amounts.excludes_quote_lines ? " (hors lignes sur devis)" : ""}</p>}
-            <p className="text-ink-2">La base fiscale de certains prix n&apos;est pas précisée : la TVA et le total toutes taxes comprises ne sont pas affichés ici. Ils vous seront confirmés.</p>
+            <p className="text-ink-2">Certains prix ne précisent pas s&apos;ils sont hors taxes : la TVA et le total toutes taxes comprises ne sont pas affichés ici. Ils vous seront confirmés.</p>
           </div>
         )}
         {outcome.amounts && !unqualified && (

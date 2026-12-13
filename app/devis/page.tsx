@@ -38,7 +38,7 @@ export default async function QuotePage() {
             </ol>
             <div className="quote-help">
               <span>Vous préférez échanger ?</span>
-              {phone && <strong data-testid="shop-phone"><a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a></strong>}
+              {phone && <strong data-testid="shop-phone">{phone}</strong>}
               <Link href="/contact" className="v4-text-link">Nous contacter →</Link>
             </div>
           </aside>
