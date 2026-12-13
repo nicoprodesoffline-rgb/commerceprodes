@@ -196,3 +196,10 @@ test("axe (test:ui du PC à 1a0630bf) : numéro des univers au jeton du socle, j
   assert.match(services, /<h2>Livraison incluse<\/h2>/);
   assert.doesNotMatch(services, /<h3/, "aucun h3 sans h2 avant lui (heading-order)");
 });
+
+test("cible ≥ 24 px (test:ui du PC à 8e7a76cf, storefront.ui:517) : les liens .ed-link de l'accueil, dont « Tous les univers », ont une hauteur minimale de 24 px", async () => {
+  const css = fs.readFileSync(path.join(root, "components/home/home.css"), "utf8");
+  assert.match(css, /\.mag-home \.ed-link \{ display: inline-flex; align-items: center;[^}]*min-height: 24px;/);
+  const html = await render([]);
+  assert.match(html, /<a href="\/catalogue" class="ed-link">Tous les univers <svg/, "le lien rendu porte bien la classe .ed-link");
+});
