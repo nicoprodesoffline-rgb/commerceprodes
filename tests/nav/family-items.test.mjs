@@ -47,7 +47,7 @@ test("E7 B16 : caractéristiques publiques = famille puis article qui l'emporte 
   assert.deepEqual(publicCharacteristics({ ...family, characteristics: undefined }, item("PI-X", {}), reserved), [], "catalogue v1 : aucune caractéristique, jamais une erreur");
 });
 
-test("E7 : la famille lue porte son schéma, son ouverture déterministe, son délai, et chaque article ses caractéristiques et son lot X+Y", () => {
+test("E7 : la famille lue porte son schéma, son ouverture déterministe, son délai, et chaque article son lot X+Y ; ses caractéristiques seulement si la règle des libellés réservés est donnée", () => {
   const read = familyItems(family, { ...projection, schema: [{ axis: "longueur", label: "Longueur", values: ["120", "180"] }], openingKey: "PI-B120" });
   assert.deepEqual(Object.keys(read).sort(), ["delivery_delay", "image_sha256", "items", "name", "opening_key", "schema", "slug"]);
   assert.equal(read.slug, "banc-invente");
@@ -61,6 +61,8 @@ test("E7 : la famille lue porte son schéma, son ouverture déterministe, son d�
     assert.deepEqual(Object.keys(i).filter((k) => !["public_item_key", "variant_axes", "axes", "image_sha256", "own_image_sha256", "pastille", "teinte", "reflet", "rows", "characteristics", "pack"].includes(k)), [], "aucun champ en plus");
   }
   assert.equal(JSON.stringify(read).includes("interne"), false, "les fenêtres de prix ne sortent jamais");
+  const { reserved: _rule, ...withoutRule } = projection;
+  assert.equal(familyItems(family, { ...withoutRule, schema: [], openingKey: undefined }).items.some((i) => "characteristics" in i), false, "sans la règle : aucune caractéristique");
   assert.equal(familyItems({ ...family, delivery_delay: "  " }, { ...projection, schema: [], openingKey: undefined }).delivery_delay, null);
   assert.equal(familyItems({ ...family, image_main_sha256: "" }, { ...projection, schema: [], openingKey: undefined }).image_sha256, null);
 });
@@ -119,9 +121,9 @@ test("E7 route : 200 dans l'ordre demandé, 4 au plus, inconnus à part ; 503 sa
   assert.deepEqual(body.missing, ["zzz", "a", "b"], "4 slugs lus au plus : « c » est ignoré");
   assert.equal(body.families.length, 1);
   assert.equal(body.families[0].opening_key, "PI-B120", "ouverture sur le produit principal, jamais l'accessoire");
-  assert.deepEqual(body.families[0].items.map((i) => i.characteristics.length), [3, 2, 2]);
-  assert.equal(body.families[0].items[0].pastille, "Rouge", "la « Pastille » de la famille dessine la pastille de l'article (drawnOf)…");
-  assert.equal(body.families[0].items[0].characteristics.some((c) => c.label === "Pastille"), false, "… sans jamais devenir une caractéristique");
+  assert.equal(body.families[0].items.some((i) => "characteristics" in i), false, "B16 en attente de l'Owner : la route ne publie aucune caractéristique");
+  assert.equal(JSON.stringify(body).includes("Acier"), false);
+  assert.equal(body.families[0].items[0].pastille, "Rouge", "la « Pastille » de la famille dessine la pastille de l'article (drawnOf), sans être une caractéristique");
   assert.ok(asked.every(([sameGeneration, , now]) => sameGeneration && now === "2026-12-13T18:00:00Z"), "paliers de la génération servie, à l'instant serveur");
   catalog = null;
   res = await GET(req("banc-invente", "192.0.2.11"));

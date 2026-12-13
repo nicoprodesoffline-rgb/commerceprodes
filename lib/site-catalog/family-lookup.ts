@@ -79,8 +79,11 @@ export type FamilyItemView<Row> = {
   rows: Row[];
 } & Drawn;
 
-/** Un article de la lecture E7 : la forme de la fiche, ses caractéristiques publiques et son lot X+Y s'il en a un (texte informatif, le prix reste celui du lot). */
-export type FamilyItem<Row> = FamilyItemView<Row> & { characteristics: Shown[]; pack?: { paid_units: number; free_units: number } };
+/**
+ * Un article de la lecture E7 : la forme de la fiche, son lot X+Y s'il en a un (texte informatif, le prix reste celui du lot) et, seulement si la projection reçoit la
+ * règle des libellés réservés, ses caractéristiques publiques (B16, en attente d'une décision de l'Owner : la route ne les publie pas).
+ */
+export type FamilyItem<Row> = FamilyItemView<Row> & { characteristics?: Shown[]; pack?: { paid_units: number; free_units: number } };
 
 export type FamilyItems<Row, Axis> = {
   slug: string;
@@ -94,7 +97,7 @@ export type FamilyItems<Row, Axis> = {
   items: FamilyItem<Row>[];
 };
 
-export type ItemProjection<Row> = { rowsOf: (item: Item) => Row[]; drawnOf: (item: Item) => Drawn; reserved: (label: string) => boolean };
+export type ItemProjection<Row> = { rowsOf: (item: Item) => Row[]; drawnOf: (item: Item) => Drawn; reserved?: (label: string) => boolean };
 
 /** Les axes publiés d'un article, sans valeur vide ni « pas de valeur » (`rv-none`, même règle que `shownAxes`). */
 const shownOf = (family: Family, item: Item): Shown[] =>
@@ -133,7 +136,7 @@ export function familyItems<Row, Axis>(family: Family, p: ItemProjection<Row> & 
     delivery_delay: delay || null,
     items: family.items.map((item) => ({
       ...buyBoxItem(family, item, p),
-      characteristics: publicCharacteristics(family, item, p.reserved),
+      ...(p.reserved ? { characteristics: publicCharacteristics(family, item, p.reserved) } : {}),
       ...(item.pack ? { pack: { paid_units: item.pack.paid_units, free_units: item.pack.free_units } } : {}),
     })),
   };

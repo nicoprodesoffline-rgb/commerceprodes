@@ -13,7 +13,7 @@ type SlugsRead<T> =
 
 export type FamiliesState = SlugsRead<LookedUp>;
 
-/** Une famille lue par E7 (GET /api/site/families/items) : la forme de la fiche (`BuyBoxItem`, `SelectorAxis`), plus caractéristiques publiques et lot X+Y. */
+/** Une famille lue par E7 (GET /api/site/families/items) : la forme de la fiche (`BuyBoxItem`, `SelectorAxis`), plus le lot X+Y (caractéristiques : décision B16 en attente). */
 export type FamilyItemsJson = FamilyItems<PriceGridRow, SelectorAxis>;
 export type FamilyItemsState = SlugsRead<FamilyItemsJson>;
 
@@ -49,8 +49,7 @@ export function useFamilies(slugs: string[]): FamiliesState {
 }
 
 /**
- * Articles de familles publiées relus au serveur (E7 : comparateur par configuration, studio), 4 au plus : axes, paliers retenus à l'instant serveur, caractéristiques
- * publiques. Le prix d'une quantité vient toujours de l'aperçu serveur ; rien n'est gardé localement.
+ * Articles de familles publiées relus au serveur (E7 : comparateur par configuration, studio), 4 au plus : axes, paliers retenus à l'instant serveur. Le prix d'une quantité vient toujours de l'aperçu serveur ; rien n'est gardé localement.
  */
 export function useFamilyItems(slugs: string[]): FamilyItemsState {
   return useSlugsRead<FamilyItemsJson>("/api/site/families/items", slugs);
