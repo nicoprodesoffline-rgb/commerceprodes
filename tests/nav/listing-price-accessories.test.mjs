@@ -76,6 +76,27 @@ test("sans axe « type » publié, une valeur « Accessoire » ailleurs ne class
   assert.equal(familyPrice(catalog, family("sans-axe", [PRODUCT, ACCESSORY], []), NOW).amount, "5.25");
 });
 
+test("produit principal entièrement sur devis, accessoire chiffré : la famille est « Sur devis », jamais au prix de l'accessoire", () => {
+  // Toutes les fenêtres du produit passent en « rq- » (montant de convention 0.01), comme le fait la Factory pour un prix sur devis.
+  const q = generation();
+  for (const w of q.snapshot.families.flatMap((f) => f.items).find((i) => i.public_item_key === PRODUCT).public_sell_price_windows) {
+    w.rate_id = `rq-${w.rate_id}`;
+    w.unit_amount = "0.01";
+  }
+  const at = (key) => {
+    const raw = q.snapshot.families.flatMap((f) => f.items).find((i) => i.public_item_key === key);
+    return { public_item_key: key, variant_axes: raw.variant_axes, windows: raw.public_sell_price_windows };
+  };
+  const qCatalog = { c0Generation: q };
+  const mixed = { name: "mixte-devis", slug: "mixte-devis", axes: TYPE, items: [at(ACCESSORY), at(PRODUCT)] };
+  assert.equal(familyPrice(qCatalog, mixed, NOW), null, "« Sur devis » : aucun montant");
+  // L'accessoire, lui, reste chiffré (sa propre famille d'accessoires seuls garde 5.25).
+  assert.equal(familyPrice(qCatalog, { name: "a", slug: "a", axes: TYPE, items: [at(ACCESSORY)] }, NOW).amount, "5.25");
+  // Ni le filtre ni le tri ne la placent au prix de l'accessoire ou à 0.01.
+  const cheap = listFamilies([mixed], parseListingQuery({ prix_min: "0", prix_max: "6" }), (f) => familyPrice(qCatalog, f, NOW));
+  assert.equal(cheap.total, 0);
+});
+
 test("filtre et tri par prix : une famille mixte n'est ni trouvée ni classée au prix de son accessoire", () => {
   const mixed = family("mixte", [PRODUCT, ACCESSORY]);
   const other = { ...family("autre", [PRODUCT]), slug: "autre" };
