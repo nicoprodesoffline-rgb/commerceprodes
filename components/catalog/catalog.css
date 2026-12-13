@@ -164,13 +164,14 @@
   .cx-mini-actions button { width: 30px; height: 30px; min-width: 30px; min-height: 30px; }
 }
 @media (max-width: 1000px) {
-  .cx-indexhead, .cx-indexrow { grid-template-columns: 65px minmax(0, 1.1fr) 102px 100px 30px; }
-  .cx-indexrow > :nth-child(3), .cx-indexhead > :nth-child(3) { display: none; }
+  /* 01 §5.6 : nom, configuration, prix et action restent ; seules les colonnes secondaires se replient (ici, aucune : la Matière n'est pas montrée). */
+  .cx-indexhead, .cx-indexrow { grid-template-columns: 65px minmax(0, 1.1fr) minmax(0, .7fr) 102px 100px 30px; }
 }
 @media (max-width: 760px) {
   .cx-indexhead { display: none; }
   .cx-indexrow { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 8px 10px; padding: 12px 0; align-items: start; }
-  .cx-indexrow > a:first-child { grid-row: 1 / 3; align-self: center; }
+  .cx-indexrow > a:first-child { grid-row: 1 / 4; align-self: center; }
+  .cx-indexrow .cx-axismeta { grid-column: 2 / 4; font-size: 11px; }
   .cx-indexrow .cx-img { aspect-ratio: 1.05; }
   .cx-indexrow h3 { font-size: 14px; }
   .cx-indexrow .cx-index-title { grid-column: 2 / 4; }

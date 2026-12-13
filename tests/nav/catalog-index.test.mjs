@@ -90,3 +90,10 @@ test("barre des univers : une seule rangée ; les sous-catégories de la rubriqu
   assert.match(css, /\.cx-catstrip a\.cx-strip-sub \{ display: none; \}/, "masquées sur ordinateur (la grille des sous-catégories y est)");
   assert.match(css, /@media \(max-width: 760px\) \{[^}]*\}[\s\S]*?\.cx-catstrip a\.cx-strip-sub \{ display: flex; \}\n  \.category-children \{ display: none; \}/, "sur mobile : dans la barre, et la grille masquée");
 });
+
+test("index G, 01 §5.6 : la colonne « Configuration » n'est masquée à aucune largeur (seules les colonnes secondaires se replient)", () => {
+  const css = fs.readFileSync(path.join(root, "components/catalog/catalog.css"), "utf8");
+  assert.doesNotMatch(css, /cx-indexrow > :nth-child\(3\)[^{]*\{ display: none/);
+  assert.doesNotMatch(css, /\.cx-axismeta \{ display: none/);
+  assert.match(css, /\.cx-indexrow \.cx-axismeta \{ grid-column: 2 \/ 4;/, "sur mobile, sous le nom");
+});
