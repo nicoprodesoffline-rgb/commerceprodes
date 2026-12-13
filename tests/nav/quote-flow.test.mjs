@@ -310,3 +310,28 @@ test("P1 PARCOURS : « J'ai vérifié les nouveaux prix » acquitte aussi le cha
     void banner;
   }
 });
+
+test("panier : « Demander un devis » copie les lignes du panier dans le brouillon avec la génération vue, sans toucher au panier", () => {
+  const started = [];
+  const cartCalls = [];
+  const mod = load("components/cart/cart-view.tsx", {
+    react: hooks().react,
+    "next/link": "a",
+    "@/components/cart/account-cart-notice": { AccountCartNotice: () => null },
+    "@/components/cart/cart-provider": { useCart: () => ({ ready: true, ackSequence: 9, acknowledge: () => cartCalls.push("ack"), setQuantity: () => cartCalls.push("qty"), remove: () => cartCalls.push("remove"), accountSync: { status: "off" } }) },
+    "@/lib/site-accounts/cart-sync": { cartScreen: () => "cart" },
+    "@/components/cart/cart-summary": { CartLines: () => null, PreviewProblem: () => null, StaleBanner: () => null },
+    "@/components/cart/tax-totals": { TaxTotals: () => null },
+    "@/components/cart/use-cart-preview": { quoteAllowed: () => true, useCartPreview: () => ({ state: { kind: "ready", preview: { catalogue_sequence: 10, accepted: false, lines: CART.map((l) => pl(l)) } }, lines: CART, stale: false, refresh() {} }) },
+    "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "loading" }, needsReconfirm: false }) },
+    "@/components/checkout/quote-draft": { QUOTE_REFUSED: "refus", startQuote: (l, s) => { started.push([l, s]); return true; } },
+    "@/components/cart/use-line-images": { useLineImages: () => ({}) },
+  });
+  const tree = mod.CartView();
+  const go = byTestId(tree, "go-quote");
+  assert.equal(go.length, 1);
+  assert.equal(go[0].props.href, "/devis", "URL inchangée");
+  go[0].props.onClick({ preventDefault: () => assert.fail("navigation empêchée") });
+  assert.deepEqual(started, [[CART, 9]]);
+  assert.deepEqual(cartCalls, [], "aucune mutation du panier");
+});

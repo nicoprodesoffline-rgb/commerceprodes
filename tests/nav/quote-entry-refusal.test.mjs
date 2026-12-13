@@ -68,6 +68,7 @@ const click = () => { const e = { prevented: false, preventDefault() { this.prev
 for (const accepted of [false, true]) {
   test(`panier : startQuote ${accepted ? "accepte → navigation" : "refuse → aucune navigation, refus dit sur place"}`, () => {
     const h = hooks();
+    const started = [];
     const mod = load("components/cart/cart-view.tsx", {
       react: h.react,
       "next/link": "a",
@@ -78,13 +79,15 @@ for (const accepted of [false, true]) {
       "@/components/cart/tax-totals": { TaxTotals: () => null },
       "@/components/cart/use-cart-preview": { quoteAllowed: () => true, useCartPreview: () => ({ state: { kind: "ready", preview }, lines: CART, stale: false, refresh() {} }) },
       "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "loading" }, needsReconfirm: false }) },
-      "@/components/checkout/quote-draft": { QUOTE_REFUSED: "Rien n’a été envoyé au devis : une demande compte 200 lignes au plus.", startQuote: () => accepted },
+      "@/components/checkout/quote-draft": { QUOTE_REFUSED: "Rien n’a été envoyé au devis : une demande compte 200 lignes au plus.", startQuote: (l, seq) => { started.push([l, seq]); return accepted; } },
       "@/components/cart/use-line-images": { useLineImages: () => ({}) },
     });
     h.reset();
     const e = click();
     byTestId(mod.CartView(), "go-quote")[0].props.onClick(e);
     assert.equal(e.prevented, !accepted);
+    // P2-3 PARCOURS : les lignes du panier et la génération VUE par le client (ackSequence 9), jamais celle de l'aperçu (10).
+    assert.deepEqual(started, [[CART, 9]]);
     h.reset();
     const refusal = byTestId(mod.CartView(), "quote-refused");
     assert.equal(refusal.length, accepted ? 0 : 1);
@@ -93,6 +96,7 @@ for (const accepted of [false, true]) {
 
   test(`tiroir : startQuote ${accepted ? "accepte → navigation, tiroir fermé" : "refuse → aucune navigation, tiroir ouvert, refus dit"}`, () => {
     const h = hooks();
+    const started = [];
     let closed = 0;
     const mod = load("components/cart/cart-drawer.tsx", {
       react: h.react,
@@ -102,13 +106,15 @@ for (const accepted of [false, true]) {
       "@/components/cart/use-cart-preview": { quoteAllowed: () => true, useCartPreview: () => ({ state: { kind: "ready", preview }, lines: CART, stale: false, refresh() {} }) },
       "@/components/site/api": { previewCart: () => assert.fail("pas de réseau") },
       "@/components/site/media-image": { MediaImage: () => null },
-      "@/components/checkout/quote-draft": { QUOTE_REFUSED: "Rien n’a été envoyé au devis : une demande compte 200 lignes au plus.", startQuote: () => accepted },
+      "@/components/checkout/quote-draft": { QUOTE_REFUSED: "Rien n’a été envoyé au devis : une demande compte 200 lignes au plus.", startQuote: (l, seq) => { started.push([l, seq]); return accepted; } },
       "@/components/cart/use-line-images": { useLineImages: () => ({}) },
     });
     h.reset();
     const e = click();
     byTestId(mod.DrawerBody({ onClose: () => { closed += 1; } }), "drawer-quote")[0].props.onClick(e);
     assert.equal(e.prevented, !accepted);
+    // P2-3 PARCOURS : les lignes du panier et la génération VUE par le client (ackSequence 9), jamais celle de l'aperçu (10).
+    assert.deepEqual(started, [[CART, 9]]);
     assert.equal(closed, accepted ? 1 : 0);
     h.reset();
     const refusal = byTestId(mod.DrawerBody({ onClose() {} }), "quote-refused");

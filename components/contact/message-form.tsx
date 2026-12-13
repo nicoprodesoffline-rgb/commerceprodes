@@ -47,8 +47,10 @@ export function MessageForm({ product }: { product: AboutProduct | null }) {
   if (commerce.state.kind !== "ready") {
     return (
       <div role="alert" className="rounded-[14px] border-2 border-caution bg-white p-5" data-testid="shop-not-ready">
-        <p className="font-semibold">La boutique n&apos;est pas prête</p>
-        <p className="mt-1 text-sm text-ink-2">Le formulaire n&apos;est pas encore ouvert. Rien n&apos;a été enregistré.</p>
+        <p className="font-semibold">{commerce.state.kind === "network" ? "Le formulaire ne se charge pas pour le moment" : "La boutique n'est pas prête"}</p>
+        <p className="mt-1 text-sm text-ink-2">{commerce.state.kind === "network" ? "Réessayez dans un instant. Rien n'a été envoyé." : "Le formulaire n'est pas encore ouvert. Rien n'a été enregistré."}</p>
+        {/* P2-2 : panne (lecture en échec, 503) ≠ non publiées : seule la panne propose « Réessayer ». */}
+        {commerce.state.kind === "network" && <button type="button" onClick={commerce.refresh} className="mt-3 h-[44px] border border-ink bg-white px-4 font-medium hover:bg-surface">Réessayer</button>}
       </div>
     );
   }

@@ -37,6 +37,8 @@ export function useCommerce(): { state: CommerceState; needsReconfirm: boolean; 
     (async () => {
       try {
         const res = await fetch("/api/site/commerce", { cache: "no-store", credentials: "same-origin" });
+        // Réponse en erreur (503 : lecture en panne) = panne, avec « Réessayer » ; jamais confondue avec des conditions non publiées.
+        if (!res.ok) { if (alive) setState({ kind: "network" }); return; }
         const body = (await res.json()) as PublicCommerce;
         if (!alive) return;
         if (!body.ready) return setState({ kind: "not_ready" });

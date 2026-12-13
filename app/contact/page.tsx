@@ -51,7 +51,8 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
             </dl>
             <div className="quote-help">
               <span>Un projet avec plusieurs produits ?</span>
-              <Link href="/devis" className="v4-text-link">Décrire un projet de devis →</Link>
+              {/* P2-1 PARCOURS : pas de lien vers /devis depuis le contact (/devis renvoie au contact sans article : boucle). */}
+              <Link href="/catalogue" className="v4-text-link">Un devis pour des articles du catalogue →</Link>
             </div>
           </aside>
         </div>
