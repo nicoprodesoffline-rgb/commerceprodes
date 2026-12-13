@@ -701,7 +701,8 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     assert.doesNotMatch(await page.locator("main").innerText(), /0[,.]01/);
     await page.goto(BASE + "/recherche?q=potelet&prix_min=0&prix_max=1");
     await page.getByTestId("search-count").getByText(/^Aucune famille ne correspond/).waitFor();
-    // Devis directement depuis la fiche (sans passer par la page panier) : ligne non chiffrée, envoi, ligne priced=false en base.
+    // Devis directement depuis la fiche (V5, 03 UX-C16, P0-3) : la configuration va au BROUILLON de devis, jamais au panier ; /devis montre la ligne de la fiche,
+    // non chiffrée ; envoi ; ligne priced=false en base. Le panier n'a pas porté ce devis : pas de « panier conservé » (accord EC du 13/12 pour cette réécriture).
     await page.goto(BASE + "/famille/potelet-paliers");
     await page.getByTestId("quote-from-family").click();
     await page.waitForURL(/\/devis$/);
@@ -713,17 +714,17 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").waitFor();
     const ref = await page.getByTestId("receipt-ref").textContent();
-    await page.getByTestId("cart-kept").waitFor();
-    assert.equal(await page.getByTestId("order-with-this-cart").count(), 0, "pas de « Commander avec ce panier » : une ligne est sur devis");
+    assert.equal(await page.getByTestId("cart-kept").count(), 0, "le devis venait de la fiche, pas du panier : pas de « Votre panier est conservé »");
+    assert.equal(await page.getByTestId("order-with-this-cart").count(), 0, "pas de « Commander avec ce panier »");
     const row = (await db.query("SELECT l.priced, l.rate_id, l.unit_amount FROM site_quote_line l JOIN site_quote_request q ON q.id = l.quote_id WHERE q.quote_ref = $1", [ref])).rows[0];
     assert.deepEqual(row, { priced: false, rate_id: null, unit_amount: null });
-    // Le panier conservé après le devis : la commande reste impossible (pas de bouton « Passer commande »).
+    // Le panier est resté inchangé (vide) : la fiche n'y a rien mis ; rien ne peut être commandé.
     await page.goto(BASE + "/panier");
-    await page.getByTestId("go-quote").waitFor();
-    assert.equal(await page.getByTestId("go-order").count(), 0, "commande impossible avec une ligne sur devis");
+    await page.getByTestId("cart-empty").waitFor();
+    assert.equal(await page.getByTestId("go-order").count(), 0, "rien à commander : le devis n'a pas rempli le panier");
     await page.goto(BASE + "/commande");
-    await page.getByTestId("flow-blocked").waitFor();
-    await shot(page, "U13-commande-bloquee");
+    await page.getByTestId("cart-empty").waitFor();
+    await shot(page, "U13-commande-panier-vide");
     await page.context().close();
   });
 

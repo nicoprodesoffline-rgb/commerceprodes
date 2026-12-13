@@ -170,10 +170,16 @@ export function FamilyBuyBox({
     if (back === null && savedQty !== null) setQtyNote(`Quantité remise au minimum de commande : ${minimum}.`);
   }
 
+  // 02 §9.2 (relecture PARCOURS) : la quantité saisie est gardée si elle vaut pour le nouveau modèle ; un entier sous son minimum remonte au minimum, et la phrase
+  // le dit ; une saisie non entière n'est jamais réécrite (elle reste signalée). « Accessoires seuls » : rien ne change.
   function selectVariant(key: string) {
     setSelectedKey(key);
     const nextMinimum = minimumQuantity(items.find((i) => i.public_item_key === key)?.rows ?? []);
-    if (nextMinimum > 1 && !productOff) setQtyRaw(String(nextMinimum));
+    const next = readQuantity(qtyRaw, nextMinimum, MAX_QUANTITY);
+    if (!productOff && !next.ok && next.reason === "minimum") {
+      setQtyRaw(String(nextMinimum));
+      setQtyNote(`Quantité remise au minimum de commande : ${nextMinimum}.`);
+    } else setQtyNote(null);
     setFeedback(null);
   }
 
@@ -342,7 +348,10 @@ export function FamilyBuyBox({
           added: { text: asked[0]!.text, amount: product?.line_total && product.selection ? price(product.line_total, product.selection.tax_basis_or_status) : null, image_sha256: item.image_sha256 },
           suggestions: split.accessories.filter((a) => !lines.some((l) => l.public_item_key === a.public_item_key)).slice(0, 3).map((a) => {
             const name = accessoryName(a);
-            return { name, image_sha256: a.image_sha256, price: firstTierPrice(a.rows), draft: { public_item_key: a.public_item_key, variant_axes: a.variant_axes, quantity: minimumQuantity(a.rows), family_name: name, family_slug: familySlug, axes: [{ label: ACCESSORY_OF, value: familyName }] } };
+            // « Sur devis » seulement quand la ligne du minimum a pour seul code QUOTE_ONLY ; sans prix autrement, le tiroir dit « Prix non disponible ».
+            const atMinimum = a.rows.find((r) => r.tier_quantity === minimumQuantity(a.rows));
+            const quoteOnly = !!atMinimum && !atMinimum.selected && atMinimum.error_codes.length === 1 && atMinimum.error_codes[0] === "QUOTE_ONLY";
+            return { name, image_sha256: a.image_sha256, price: firstTierPrice(a.rows), ...(quoteOnly ? { quoteOnly: true } : {}), draft: { public_item_key: a.public_item_key, variant_axes: a.variant_axes, quantity: minimumQuantity(a.rows), family_name: name, family_slug: familySlug, axes: [{ label: ACCESSORY_OF, value: familyName }] } };
           }),
         } : undefined;
         // Tous les accessoires déjà au panier : rien à rappeler, le tiroir ordinaire s'ouvre.

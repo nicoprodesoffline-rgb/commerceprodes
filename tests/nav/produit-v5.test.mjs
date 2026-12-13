@@ -142,13 +142,14 @@ test("P0-1 B05 : une quantité d'accessoire non entière est refusée et signal�
 });
 
 /** La fiche d'une famille mixte : un produit (palier 1) et deux accessoires (minimums 5 et 2). `productAmount` nul : produit sur devis. */
-function buyBox({ productAmount = "100.00", productTier = 1, accessories = true, secondProduct = false, extra = {} } = {}) {
+function buyBox({ productAmount = "100.00", productTier = 1, accessories = true, secondProduct = false, quoteOnlyAccessory = false, extra = {} } = {}) {
   const h = hooks();
   const { FamilyBuyBox } = load("components/product/family-buy-box.tsx", {
-    ...common(h.react, extra),
+    ...common(h.react),
     "@/components/product/price-grid": { PriceGrid: () => null },
     "@/components/product/variant-selector": { VariantSelector: function VariantSelector() { return null; } },
     "@/components/product/accessory-picker": { AccessoryPicker: function AccessoryPicker() { return null; }, firstTierPrice: () => null },
+    ...extra,
   });
   const item = (key, type, accessoire, rows) => ({
     public_item_key: key, variant_axes: { coloris: type === "Produit" ? "rouge" : "rv-none", type, accessoire },
@@ -158,7 +159,7 @@ function buyBox({ productAmount = "100.00", productTier = 1, accessories = true,
   const props = accessories ? {
     familyName: "Corbeille inventée", familySlug: "corbeille-inventee",
     schema: [{ axis: "coloris", label: "Coloris", values: ["rouge"] }, { axis: "type", label: "Type", values: ["Produit", "Accessoire"] }, { axis: "accessoire", label: "Accessoire", values: ["Sac inventé", "Couvercle inventé"] }],
-    items: [item("PI-P1", "Produit", "rv-none", [tier(productTier, productAmount)]), item("PI-A0", "Accessoire", "Sac inventé", [tier(5, "7.23")]), item("PI-A1", "Accessoire", "Couvercle inventé", [tier(2, "9.90")]),
+    items: [item("PI-P1", "Produit", "rv-none", [tier(productTier, productAmount)]), item("PI-A0", "Accessoire", "Sac inventé", [tier(5, "7.23")]), item("PI-A1", "Accessoire", "Couvercle inventé", [tier(2, quoteOnlyAccessory ? null : "9.90")]),
       ...(secondProduct ? [{ ...item("PI-P2", "Produit", "rv-none", [tier(10, "90.00")]), variant_axes: { coloris: "bleu", type: "Produit", accessoire: "rv-none" } }] : [])],
   } : {
     familyName: "Corbeille inventée", familySlug: "corbeille-inventee", schema: [{ axis: "coloris", label: "Coloris", values: ["rouge"] }],
@@ -438,4 +439,40 @@ test("P3 PARCOURS (02 UX-C10) : « Commander aussi ce produit » remet la quanti
   m.render();
   assert.equal(m.get("qty"), "10");
   assert.equal(text(byTestId(m.tree(), "qty-note")[0]), "Quantité remise au minimum de commande : 10.");
+});
+
+test("P2 PARCOURS (02 §9.2) : changer de modèle garde la quantité si elle vaut pour le nouveau ; sinon le minimum, en le disant", () => {
+  const b = buyBox({ secondProduct: true });
+  b.set("qty", "50");
+  b.selectVariant("PI-P2");
+  b.render();
+  assert.equal(b.get("qty"), "50", "50 vaut pour un minimum de 10 : gardé");
+  assert.equal(byTestId(b.tree(), "qty-note").length, 0);
+  const c = buyBox({ secondProduct: true });
+  c.set("qty", "7");
+  c.selectVariant("PI-P2");
+  c.render();
+  assert.equal(c.get("qty"), "10");
+  assert.equal(text(byTestId(c.tree(), "qty-note")[0]), "Quantité remise au minimum de commande : 10.");
+  const d = buyBox({ secondProduct: true });
+  d.set("qty", "1,5");
+  d.selectVariant("PI-P2");
+  d.render();
+  assert.equal(d.get("qty"), "1,5", "une saisie non entière n'est jamais réécrite : elle reste signalée");
+});
+
+test("Rappel DA6 du tiroir (TRANSACTION d2b676c7) : un accessoire sur devis porte quoteOnly ; un accessoire chiffré non ; jamais de prix inventé", async () => {
+  const calls = [];
+  globalThis.document ??= { activeElement: null };
+  globalThis.HTMLElement ??= class {};
+  const { firstTierPrice } = load("components/product/accessory-picker.tsx", common(React));
+  const b = buyBox({ quoteOnlyAccessory: true, extra: {
+    "@/components/product/accessory-picker": { AccessoryPicker: function AccessoryPicker() { return null; }, firstTierPrice },
+    "@/components/cart/cart-provider": { MAX_QUANTITY: 1000000, useCart: () => ({ add: (...a) => calls.push(a), lines: [] }) },
+    "@/components/site/api": { previewCart: async (lines) => ({ status: 200, network: false, json: { accepted: true, catalogue_sequence: 7, lines: lines.map((l) => accepted(l.public_item_key, l.quantity, "100.00", "100.00")), total_amount: "100.00", currency: "EUR" } }) },
+  } });
+  await b.addButton().props.onClick();
+  assert.equal(calls.length, 1, "le produit seul");
+  const suggestions = calls[0][2].recall.suggestions;
+  assert.deepEqual(suggestions.map((s) => [s.draft.public_item_key, s.quoteOnly === true, s.price === null]), [["PI-A0", false, false], ["PI-A1", true, true]]);
 });
