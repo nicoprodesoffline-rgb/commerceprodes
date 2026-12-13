@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CART_ADDED_EVENT, CartCount } from "@/components/cart/cart-provider";
+import { openCartDrawer } from "@/components/cart/cart-drawer";
+import { CartCount } from "@/components/cart/cart-provider";
 import { OPEN_CATALOGUE_EVENT } from "@/components/layout/category-menu";
 import { SelectionCount } from "@/components/layout/header-actions";
 
@@ -39,7 +40,7 @@ export function MobileBottomNav({ quoteHref = "/devis" }: { quoteHref?: "/devis"
                   // Comme « Panier » de l'en-tête : ouvre le tiroir (focus rendu à cet onglet à la fermeture) ; sans script ou sans <dialog>, lien vers /panier.
                   if (e.metaKey || e.ctrlKey || e.shiftKey || typeof HTMLDialogElement === "undefined" || pathname === "/panier") return;
                   e.preventDefault();
-                  window.dispatchEvent(new CustomEvent(CART_ADDED_EVENT, { detail: { opener: e.currentTarget, recall: null } }));
+                  openCartDrawer(e.currentTarget);
                 } : undefined}
                 className={`flex min-h-[56px] items-center justify-center gap-1 px-1 text-xs font-medium text-ink ${current ? "border-t-2 border-signal bg-signal-subtle" : "border-t-2 border-transparent"}`}
               >
