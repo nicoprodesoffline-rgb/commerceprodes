@@ -97,3 +97,12 @@ test("index G, 01 §5.6 : la colonne « Configuration » n'est masquée à aucun
   assert.doesNotMatch(css, /\.cx-axismeta \{ display: none/);
   assert.match(css, /\.cx-indexrow \.cx-axismeta \{ grid-column: 2 \/ 4;/, "sur mobile, sous le nom");
 });
+
+test("barre des univers : aucun lien faussement courant ; « Tous les produits » ne l'est que sur la liste de tout le catalogue (contrôle SOURCES O)", () => {
+  const roots = [{ key: "mobilier", name: "Mobilier" }];
+  const none = renderToStaticMarkup(React.createElement(CatStrip, { roots, current: null }));
+  assert.doesNotMatch(none, /aria-current/, "collections : ni « Tous les produits » ni un univers");
+  assert.match(renderToStaticMarkup(React.createElement(CatStrip, { roots, current: "tous" })), /href="\/recherche" aria-current="page">Tous les produits/);
+  for (const file of ["app/promotions/page.tsx", "components/catalog/collection-listing.tsx"]) assert.match(fs.readFileSync(path.join(root, file), "utf8"), /<CatStrip .*current=\{null\}/, file);
+  assert.match(fs.readFileSync(path.join(root, "app/recherche/page.tsx"), "utf8"), /<CatStrip .*current="tous"/);
+});

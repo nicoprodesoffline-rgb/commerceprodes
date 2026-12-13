@@ -7,15 +7,16 @@ export const ArrowIcon = ({ size = 15 }: { size?: number }) => (
 );
 
 /**
- * Barre des univers d'une liste (spec 01 UX-C05 §5.1) : « Tous les produits », puis les univers PUBLIÉS dans leur ordre (aucune liste figée) ; l'univers
- * courant porte `aria-current`. Sur mobile seulement, les sous-catégories de la rubrique (`subcategories`) suivent l'univers courant DANS la barre
+ * Barre des univers d'une liste (spec 01 UX-C05 §5.1) : « Tous les produits », puis les univers PUBLIÉS dans leur ordre (aucune liste figée). `current` :
+ * la clé de l'univers courant, "tous" pour la liste de tout le catalogue (/recherche), `null` pour une page qui n'est ni l'un ni l'autre (collections) :
+ * alors aucun lien ne se dit courant. Sur mobile seulement, les sous-catégories de la rubrique (`subcategories`) suivent l'univers courant DANS la barre
  * (les « pastilles » de la maquette) : une seule rangée, la grille des sous-catégories étant masquée. Défile dans son propre conteneur, jamais la page.
  */
-export function CatStrip({ roots, current, subcategories = [] }: { roots: readonly { key: string; name: string }[]; current: string | null; subcategories?: readonly { key: string; name: string }[] }) {
+export function CatStrip({ roots, current, subcategories = [] }: { roots: readonly { key: string; name: string }[]; current: string | "tous" | null; subcategories?: readonly { key: string; name: string }[] }) {
   if (roots.length === 0) return null;
   return (
     <nav className="cx-catstrip" aria-label="Accès aux univers" data-testid="catstrip">
-      <Link href="/recherche" {...(current === null ? { "aria-current": "page" as const } : {})}>Tous les produits</Link>
+      <Link href="/recherche" {...(current === "tous" ? { "aria-current": "page" as const } : {})}>Tous les produits</Link>
       {roots.map((r) => (
         <Fragment key={r.key}>
           <Link href={`/categorie/${r.key}`} {...(current === r.key ? { "aria-current": "true" as const } : {})}>{r.name}</Link>
