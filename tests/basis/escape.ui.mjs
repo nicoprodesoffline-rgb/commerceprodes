@@ -20,8 +20,19 @@ after(async () => {
   removeEscapeFixture();
 });
 
-/** Rien n'a été exécuté ni injecté : ni drapeau posé par un gestionnaire, ni <img src=x>, ni <script>/<svg>/<h1>/<b> venus du texte, ni lien javascript:. */
-async function assertNothingInjected(page, label) {
+/** V5 (02 §9.1) : à 1, la ligne de prix n'écrit plus de sous-total ; on attend le marqueur de la réponse du serveur pour `quantity`, pas un texte (même aide que storefront.ui). */
+function quoted(page, quantity = 1) {
+  return page.locator(`[data-testid="qty-price"][data-quote-state="line"][data-quote-quantity="${quantity}"]`).waitFor({ state: "attached" });
+}
+
+/**
+ * Rien n'a été exécuté ni injecté, dans TOUT le document (en-tête, tiroir et pied compris) : ni drapeau posé par un gestionnaire, ni élément ni attribut issu de la charge
+ * (<img src=x>, onerror/onload, style, <script>, <style>, <svg onload>, <h1> « titre injecté », <b> du texte, lien ou source javascript:), ni texte DÉSASSEMBLÉ
+ * (« Chaise gras », « Longue titre injecté » : ce qu'on lirait si les balises avaient été interprétées). Le relevé est écrit dans le journal (`t.diagnostic`).
+ * V5 : le gabarit lui-même écrit des <b> (univers de l'accueil, rubriques, prix des cartes) ; la garde « main b = 0 » visait le gabarit d'avant. Elle compte désormais
+ * les seuls <b> venus de la charge : « gras » du nom, ou un <b> vide ou porteur d'<img>/<script>/<svg> (« <b><img …> » du texte court, même si l'<img> était retirée).
+ */
+async function assertNothingInjected(page, label, t) {
   assert.equal(await page.evaluate(() => window.__pwned), undefined, `${label} : un gestionnaire du texte hostile s'est exécuté`);
   const injected = await page.evaluate(() => ({
     img: document.querySelectorAll("img[src='x'], img[onerror]").length,
@@ -29,43 +40,55 @@ async function assertNothingInjected(page, label) {
     // Même règle pour le bloc de données structurées « Fil d'Ariane » (S1-A I3, type application/ld+json) : du JSON dont les « < » sont échappés.
     // Est « injecté » tout autre <script> qui porte le texte, ou tout script de données où un « < » n'est pas échappé.
     script: [...document.querySelectorAll("script")].filter((s) => s.textContent.includes("__pwned") && (!(s.textContent.startsWith("self.__next_f") || s.type === "application/ld+json") || /<script|<img|<svg/i.test(s.textContent))).length,
+    style: [...document.querySelectorAll("style")].filter((s) => s.textContent.includes("__pwned")).length,
     svg: document.querySelectorAll("svg[onload]").length,
-    inlineHandlers: [...document.querySelectorAll("*")].filter((e) => [...e.attributes].some((a) => /^on/i.test(a.name) && String(a.value).includes("__pwned"))).length,
-    jsLinks: [...document.querySelectorAll("a[href]")].filter((a) => a.getAttribute("href").trim().toLowerCase().startsWith("javascript:")).length,
-    bold: document.querySelectorAll("main b").length,
+    inlineHandlers: [...document.querySelectorAll("*")].filter((e) => [...e.attributes].some((a) => (/^on/i.test(a.name) || a.name === "style") && String(a.value).includes("__pwned"))).length,
+    jsLinks: [...document.querySelectorAll("*")].filter((e) => ["href", "src", "action", "formaction", "xlink:href"].some((n) => (e.getAttribute(n) ?? "").trim().toLowerCase().startsWith("javascript:"))).length,
+    bold: [...document.querySelectorAll("b")].filter((b) => b.textContent === "gras" || b.querySelector("img, script, svg") !== null || (b.childElementCount === 0 && b.textContent.trim() === "")).length,
     injectedH1: [...document.querySelectorAll("h1")].filter((h) => h.textContent.includes("titre injecté")).length,
+    stripped: (() => {
+      const texts = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) if (!["SCRIPT", "STYLE"].includes(walker.currentNode.parentElement?.tagName ?? "")) texts.push(walker.currentNode.data);
+      const flat = texts.join("");
+      return ["Chaise gras", "Longue titre injecté"].filter((s) => flat.includes(s)).length;
+    })(),
   }));
-  assert.deepEqual(injected, { img: 0, script: 0, svg: 0, inlineHandlers: 0, jsLinks: 0, bold: 0, injectedH1: 0 }, `${label} : du HTML issu d'un texte de famille a été injecté`);
+  assert.deepEqual(injected, { img: 0, script: 0, style: 0, svg: 0, inlineHandlers: 0, jsLinks: 0, bold: 0, injectedH1: 0, stripped: 0 }, `${label} : du HTML issu d'un texte de famille a été injecté`);
+  t.diagnostic(`injection vérifiée — ${label} : ${JSON.stringify(injected)}`);
 }
 
-async function assertShownAsText(page, snippets, label) {
+async function assertShownAsText(page, snippets, label, t) {
   const text = await page.locator("body").innerText();
   for (const snippet of snippets) assert.ok(text.includes(snippet), `${label} : « ${snippet} » doit apparaître littéralement, en texte`);
+  t?.diagnostic(`texte hostile lu en clair — ${label} : ${snippets.length} extrait(s)`);
 }
 
 describe("textes de famille hostiles — affichés en texte sur toutes les pages qui les portent", () => {
-  test("fiche famille, accueil, rubrique, recherche, panier, commande : rien n'est injecté, tout est lisible tel quel", async () => {
+  test("fiche famille, accueil, rubrique, recherche, panier, commande : rien n'est injecté, tout est lisible tel quel", async (t) => {
     await withServer(ESCAPE_FIXTURE, async () => {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR" });
       const page = await ctx.newPage();
       page.on("dialog", async (d) => { await d.dismiss(); throw new Error(`boîte de dialogue ouverte par un texte de famille : ${d.message()}`); });
       await page.goto(`${BASE}/famille/gmce-demo`);
-      await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
-      await assertNothingInjected(page, "fiche");
-      await assertShownAsText(page, ['Chaise <b>gras</b> & "guillemets" <img src=x', "Courte <b><img src=x", "</p><h1>titre injecté</h1><script>", 'javascript:window.__pwned=\'lien\'', "<svg onload="], "fiche");
+      await quoted(page);
+      await assertNothingInjected(page, "fiche", t);
+      await assertShownAsText(page, ['Chaise <b>gras</b> & "guillemets" <img src=x', "Courte <b><img src=x", "</p><h1>titre injecté</h1><script>", 'javascript:window.__pwned=\'lien\'', "<svg onload="], "fiche", t);
       assert.ok((await page.title()).includes("<b>gras</b>"), "le titre de l'onglet porte le nom en texte");
       assert.equal((await page.evaluate(() => document.querySelector("h1").innerHTML)).includes("<img"), false, "h1 : pas de balise <img> dans le DOM (le texte est échappé)");
       await page.getByRole("button", { name: "Ajouter au panier" }).click();
       await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
+      // Chaque page porte le nom de la famille : carte « Produits à découvrir » (accueil sans contenu éditorial), carte de la rubrique et des résultats, ligne du panier et du récapitulatif.
       for (const [url, label] of [["/", "accueil"], ["/categorie/signaletique", "rubrique"], ["/recherche?q=Chaise", "recherche"], ["/panier", "panier"], ["/commande", "commande"]]) {
         await page.goto(BASE + url);
         await page.waitForLoadState("networkidle");
-        await assertNothingInjected(page, label);
+        await assertNothingInjected(page, label, t);
+        await assertShownAsText(page, ['Chaise <b>gras</b> & "guillemets"'], label, t);
       }
       await assertShownAsText(page, ['Chaise <b>gras</b> & "guillemets"'], "commande (récapitulatif)");
       // La requête de recherche aussi : réfléchie en texte, jamais exécutée.
       await page.goto(`${BASE}/recherche?q=${encodeURIComponent("<img src=x onerror=window.__pwned=1>")}`);
-      await assertNothingInjected(page, "recherche réfléchie");
+      await assertNothingInjected(page, "recherche réfléchie", t);
       await ctx.close();
     }, { now: "2026-10-20T07:00:00Z", file: ESCAPE_FILE });
   });
