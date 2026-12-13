@@ -126,3 +126,21 @@
   .tx .cx-cart-line { grid-template-columns: minmax(0, 1fr) minmax(0, 120px); gap: 10px; }
   .tx .cx-cart-product { grid-column: 1 / -1; }
 }
+
+/* Commande (UX-C18) : formulaire 1,35 fr à gauche, récapitulatif 1 fr à droite (v2 → v5, gagnantes) */
+.tx .checkout-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px; align-items: start; min-width: 0; }
+.tx .checkout-summary { grid-column: 2; grid-row: 1; min-width: 0; background: var(--color-surface); border: 1px solid var(--color-line); padding: 22px; }
+.tx .checkout-summary h2 { font-size: 23px; font-weight: 580; letter-spacing: -.035em; line-height: 1.2; margin: 0; }
+.tx .checkout-summary .overline { display: block; font-size: 10px; font-weight: 560; letter-spacing: .08em; }
+.tx .checkout-main { grid-column: 1; grid-row: 1; min-width: 0; background: #fff; border: 1px solid var(--color-line); padding: 22px; }
+.tx .checkout-summary .cx-cart-line { grid-template-columns: minmax(0, 1fr) 40px minmax(0, 100px); gap: 10px; padding: 10px 0; }
+.tx .checkout-summary .cx-cart-name { font-size: 12px; }
+.tx .checkout-summary .cx-cart-money strong { font-size: 14px; }
+@media (max-width: 1050px) {
+  .tx .checkout-layout { grid-template-columns: minmax(0, 1fr); }
+  .tx .checkout-summary, .tx .checkout-main { grid-column: auto; grid-row: auto; }
+}
+@media (max-width: 760px) {
+  .tx .checkout-main { padding: 16px; }
+  .tx .checkout-summary .cx-cart-line { grid-template-columns: minmax(0, 1fr) minmax(0, 100px); }
+}

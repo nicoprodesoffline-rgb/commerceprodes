@@ -164,16 +164,20 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-8" aria-describedby="flow-intro">
+    <form onSubmit={submit} noValidate className="space-y-6" aria-describedby="flow-intro">
       <p id="flow-intro" className="text-ink-2">
         Vérifiez le récapitulatif, indiquez vos coordonnées puis confirmez. Les prix sont vérifiés au moment de l’envoi.
       </p>
       {outcome && <ResultPanel outcome={outcome} onRetry={outcome.kind === "network" ? undefined : () => setOutcome(null)} />}
       {needsReview && preview && <StaleBanner from={ackSequence ?? preview.catalogue_sequence} to={preview.catalogue_sequence} onAck={() => { acknowledge(preview.catalogue_sequence); commerce.acknowledge(); setRequiresReview(false); setOutcome(null); }} />}
 
-      <section aria-labelledby="recap-h" className="space-y-3">
+      {/* Commande V5 (03 UX-C18) : récapitulatif à droite, formulaire à gauche. Le récapitulatif reste premier dans le DOM (ordre de lecture et de tabulation) ;
+          sur téléphone il reste au-dessus du formulaire, sans réordonnancement visuel (écart V5 assumé). */}
+      <div className="checkout-layout">
+      <section aria-labelledby="recap-h" className="checkout-summary space-y-3">
+        <span className="overline">Votre sélection</span>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="recap-h" className="text-lg font-semibold">Récapitulatif</h2>
+          <h2 id="recap-h">Récapitulatif</h2>
           <Link href="/panier" className="inline-flex min-h-[44px] items-center text-sm underline">Modifier le panier</Link>
         </div>
         {state.kind !== "ready" && state.kind !== "loading" && <PreviewProblem kind={state.kind} codes={state.kind === "unavailable" ? [state.code] : state.kind === "refused" ? state.codes : ["NETWORK"]} onRetry={refresh} />}
@@ -190,6 +194,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
         )}
       </section>
 
+      <div className="checkout-main space-y-8">
       {tried && <ErrorSummary errors={errors} id="error-summary" />}
       <div role="group" aria-labelledby="profile-h" data-testid="checkout-profile">
         <p id="profile-h" className="mb-2 text-sm font-medium">Vous commandez en tant que</p>
@@ -295,6 +300,8 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
         <p role="status" className="text-sm text-ink-2" aria-live="polite" data-testid="submit-status">
           {sending ? "Envoi en cours…" : state.kind === "loading" ? "Vérification des prix…" : pending ? "Envoi suspendu : les prix ne peuvent pas être vérifiés pour le moment." : needsReview ? "Envoi bloqué : vérifiez d'abord les nouveaux prix." : allowed && !confirmed ? "Cochez la confirmation pour activer l'envoi." : ""}
         </p>
+      </div>
+      </div>
       </div>
     </form>
   );
