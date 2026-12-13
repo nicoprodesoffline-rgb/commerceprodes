@@ -267,3 +267,66 @@ test("P0-3 devis impossible selon l'aperçu (ligne retirée) : ni brouillon, ni 
   assert.deepEqual(calls.push, []);
   assert.match(b.get("feedback")?.text ?? "", /Rien n'a été envoyé au devis/);
 });
+
+/** Boutons de liste : la variante ronde des cartes (demande CATALOGUE via EC, V5 .cx-fav). */
+function listButtons(lists, toggled = []) {
+  const h = hooks();
+  const mod = load("components/site/list-buttons.tsx", {
+    react: h.react,
+    "@/components/site/local-list": {
+      KEYS: { wishlist: "w", compare: "c" }, LIMITS: { w: 50, c: 4 },
+      useLocalList: (key) => lists[key] ?? [],
+      toggleInList: (key, slug) => { toggled.push([key, slug]); return lists.result ?? "added"; },
+    },
+  });
+  return { h, ...mod };
+}
+/** Déplie les sous-composants (fonctions) d'un arbre rendu, pour lire le DOM final. */
+const expand = (node) => {
+  if (!node || typeof node !== "object") return node;
+  if (typeof node.type === "function") return expand(node.type(node.props));
+  const children = node.props?.children;
+  if (children === undefined) return node;
+  return { ...node, props: { ...node.props, children: Array.isArray(children) ? children.map(expand) : expand(children) } };
+};
+const srText = (tree) => nodes(tree, (n) => /\bsr-only\b/.test(n.props?.className ?? "")).map(text).join("");
+
+test("list-buttons « icon » : cercle de 34 dans une cible de 44, texte gardé pour les lecteurs d'écran, état par aria-pressed", () => {
+  const toggled = [];
+  let b = listButtons({ w: [], c: [] }, toggled);
+  let tree = expand(b.WishlistButton({ slug: "banc-invente", name: "Banc inventé", variant: "icon" }));
+  assert.equal(tree.type, "button");
+  assert.equal(tree.props["aria-pressed"], false);
+  assert.match(tree.props.className, /h-\[44px\].*w-\[44px\]|w-\[44px\].*h-\[44px\]/, "cible tactile de 44");
+  const circle = nodes(tree, (n) => n.type === "span" && /rounded-full/.test(n.props.className ?? ""))[0];
+  assert.match(circle.props.className, /h-\[34px\]/);
+  assert.equal(circle.props["aria-hidden"], "true");
+  assert.equal(srText(tree), "Ma sélection : Banc inventé");
+  tree.props.onClick();
+  assert.deepEqual(toggled.pop(), ["w", "banc-invente"]);
+  b = listButtons({ w: ["banc-invente"], c: [] });
+  tree = expand(b.WishlistButton({ slug: "banc-invente", name: "Banc inventé", variant: "icon" }));
+  assert.equal(tree.props["aria-pressed"], true);
+  assert.match(nodes(tree, (n) => n.type === "span" && /rounded-full/.test(n.props.className ?? ""))[0].props.className, /border-brand/);
+  b = listButtons({ w: [], c: [] }, toggled);
+  b.h.reset();
+  tree = expand(b.CompareButton({ slug: "banc-invente", name: "Banc inventé", variant: "icon" }));
+  const button = nodes(tree, (n) => n.type === "button")[0];
+  assert.equal(button.props["aria-pressed"], false);
+  assert.equal(srText(button), "Comparer : Banc inventé");
+  button.props.onClick();
+  assert.deepEqual(toggled.pop(), ["c", "banc-invente"]);
+});
+
+test("Comparer plein (V5, 02 UX-C13) : « Maximum atteint… Retirez-en un », sans retrait automatique, pour les deux variantes", () => {
+  for (const variant of [undefined, "icon"]) {
+    const b = listButtons({ w: [], c: ["a", "b", "c", "d"], result: "max" });
+    b.h.reset();
+    let tree = expand(b.CompareButton({ slug: "e", name: "E", variant }));
+    nodes(tree, (n) => n.type === "button")[0].props.onClick();
+    b.h.reset();
+    tree = expand(b.CompareButton({ slug: "e", name: "E", variant }));
+    const alert = nodes(tree, (n) => n.props?.role === "alert")[0];
+    assert.equal(text(alert), "Maximum atteint : 4 produits à comparer. Retirez-en un pour en ajouter un autre.");
+  }
+});

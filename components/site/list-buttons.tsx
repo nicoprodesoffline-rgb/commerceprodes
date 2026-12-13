@@ -1,18 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { KEYS, LIMITS, toggleInList, useLocalList } from "@/components/site/local-list";
 
+/** `icon` : le cercle de 34 px des cartes (V5 .cx-fav), dans une cible de 44 px ; le nom reste écrit pour les lecteurs d'écran, l'état est dit par `aria-pressed`. */
+export type ListButtonVariant = "default" | "icon";
+
+const HEART = <path d="M20.8 8.3c0 3.8-8.8 9.5-8.8 9.5S3.2 12.1 3.2 8.3a4.5 4.5 0 0 1 8.8-1.1 4.5 4.5 0 0 1 8.8 1.1Z" />;
+const BARS = <path d="M4 19V9h5v10M10 19V5h5v14M16 19v-7h4v7M2 19h20" />;
+
+function RoundButton({ on, label, title, onClick, children }: { on: boolean; label: string; title: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} title={title} className="group inline-grid h-[44px] w-[44px] shrink-0 place-items-center" data-variant="icon">
+      <span aria-hidden="true" className={`grid h-[34px] w-[34px] place-items-center rounded-full border bg-white ${on ? "border-brand text-brand" : "border-line text-ink-2 group-hover:border-ink-3"}`}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" fillOpacity={on ? 0.08 : 0} stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
+      </span>
+      <span className="sr-only">{label}</span>
+    </button>
+  );
+}
+
 /** Cœur « Ma sélection » (favoris du navigateur). Bouton à bascule : l'état est dit par `aria-pressed` et par le texte, jamais par la couleur seule. */
-export function WishlistButton({ slug, name, compact = false }: { slug: string; name: string; compact?: boolean }) {
+export function WishlistButton({ slug, name, compact = false, variant = "default" }: { slug: string; name: string; compact?: boolean; variant?: ListButtonVariant }) {
   const list = useLocalList(KEYS.wishlist);
   const on = list.includes(slug);
+  const title = on ? "Retirer de ma sélection" : "Ajouter à ma sélection";
+  if (variant === "icon") return <RoundButton on={on} label={`Ma sélection : ${name}`} title={title} onClick={() => toggleInList(KEYS.wishlist, slug)}>{HEART}</RoundButton>;
   return (
     <button
       type="button"
       aria-pressed={on}
       onClick={() => toggleInList(KEYS.wishlist, slug)}
-      title={on ? "Retirer de ma sélection" : "Ajouter à ma sélection"}
+      title={title}
       className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-[9px] border px-2.5 text-xs font-medium ${on ? "border-signal bg-signal-subtle text-signal" : "border-line-strong bg-white text-ink-2 hover:bg-surface"}`}
     >
       <span aria-hidden="true">{on ? "♥" : "♡"}</span>
@@ -22,24 +41,38 @@ export function WishlistButton({ slug, name, compact = false }: { slug: string; 
   );
 }
 
-/** « Comparer » (au plus 4 familles). Quand la liste est pleine, le refus est dit à côté du bouton. */
-export function CompareButton({ slug, name }: { slug: string; name: string }) {
+/** « Comparer » (au plus 4 familles). Quand la liste est pleine, le refus est dit à côté du bouton (V5, 02 UX-C13), sans retirer un autre produit. */
+export function CompareButton({ slug, name, variant = "default" }: { slug: string; name: string; variant?: ListButtonVariant }) {
   const list = useLocalList(KEYS.compare);
   const [full, setFull] = useState(false);
   const on = list.includes(slug);
+  const toggle = () => setFull(toggleInList(KEYS.compare, slug) === "max");
+  const refusal = full && !on && (
+    <span role="alert" className={`mt-1 text-xs text-caution${variant === "icon" ? " absolute right-0 top-full z-10 w-max max-w-[16rem] rounded-[3px] border border-line bg-white p-2 shadow-lg" : ""}`}>
+      Maximum atteint : {LIMITS[KEYS.compare]} produits à comparer. Retirez-en un pour en ajouter un autre.
+    </span>
+  );
+  if (variant === "icon") {
+    return (
+      <span className="relative inline-flex">
+        <RoundButton on={on} label={`Comparer : ${name}`} title={on ? "Retirer du comparateur" : "Ajouter au comparateur"} onClick={toggle}>{BARS}</RoundButton>
+        {refusal}
+      </span>
+    );
+  }
   return (
     <span className="inline-flex flex-col">
       <button
         type="button"
         aria-pressed={on}
-        onClick={() => setFull(toggleInList(KEYS.compare, slug) === "max")}
+        onClick={toggle}
         className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-[9px] border px-2.5 text-xs font-medium ${on ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-ink-2 hover:bg-surface"}`}
       >
         <span aria-hidden="true">{on ? "✓" : "⊕"}</span>
         <span>{on ? "Comparé" : "Comparer"}</span>
         <span className="sr-only"> : {name}</span>
       </button>
-      {full && !on && <span role="alert" className="mt-1 text-xs text-caution">Maximum {LIMITS[KEYS.compare]} produits dans le comparateur.</span>}
+      {refusal}
     </span>
   );
 }
