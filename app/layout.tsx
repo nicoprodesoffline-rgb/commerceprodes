@@ -63,7 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <AnnouncementBanner shop={shop} />
             <MaintenanceBanner shop={shop} />
             <SiteHeader categories={roots} universe={universe} shop={shop} shopEntries={shopEntries} />
-            <main id="contenu" tabIndex={-1} className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-4 py-6 lg:px-8 lg:py-8">
+            <main id="contenu" tabIndex={-1} className="site-frame site-main flex-1">
               {children}
             </main>
             <SiteFooter meta={catalog?.meta ?? null} basis={catalog ? catalogBasis(catalog.families, catalog.meta.payload_sha256) : "NOT_DECLARED"} shop={shop} />
