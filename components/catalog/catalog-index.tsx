@@ -32,8 +32,8 @@ export function CatalogIndex({ cards, label }: { cards: CatalogCardData[]; label
             <CardPrice from={c.from} unpriced={c.unpriced} />
             <Link href={href} className="cx-action">Choisir le modèle <ArrowIcon /></Link>
             <div className="cx-mini-actions" data-testid="card-actions">
-              <WishlistButton slug={c.slug} name={c.name} compact />
-              <CompareButton slug={c.slug} name={c.name} />
+              <WishlistButton slug={c.slug} name={c.name} variant="icon" />
+              <CompareButton slug={c.slug} name={c.name} variant="icon" />
             </div>
           </article>
         );

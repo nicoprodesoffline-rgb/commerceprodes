@@ -92,8 +92,8 @@ export function CatalogCard({ card, eager = false }: { card: CatalogCardData; ea
         <div className="cx-img"><MediaImage sha256={card.imageSha} alt="" width={320} eager={eager} /></div>
       </Link>
       <div className="cx-fav" data-testid="card-actions">
-        <WishlistButton slug={card.slug} name={card.name} compact />
-        <CompareButton slug={card.slug} name={card.name} />
+        <WishlistButton slug={card.slug} name={card.name} variant="icon" />
+        <CompareButton slug={card.slug} name={card.name} variant="icon" />
       </div>
       {card.badge === "promo" && <span className="cx-offer" data-testid="promo-badge">Offre sur certains modèles</span>}
       {card.badge === "new" && <span className="cx-offer" data-testid="new-badge">Nouveau</span>}

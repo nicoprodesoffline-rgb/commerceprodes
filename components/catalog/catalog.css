@@ -105,12 +105,9 @@
 .cx-img > img, .cx-img > picture, .cx-img > div { position: absolute; inset: 8% 7%; width: 86%; height: 84%; max-width: none; max-height: none; object-fit: contain; object-position: center; }
 .cx-img img { mix-blend-mode: multiply; background: transparent; }
 .cx-img > [data-testid="media-missing"] { inset: 0; width: 100%; height: 100%; background: var(--cx-soft); font-size: 11px; }
-.cx-fav { position: absolute; right: 9px; top: 9px; display: flex; gap: 4px; z-index: 2; }
-.cx-fav > span { display: contents; }
-.cx-fav button { position: relative; display: grid; place-items: center; width: 34px; height: 34px; min-width: 34px; min-height: 34px; padding: 0; background: #fff; border: 1px solid #e8e8e8; border-radius: 50%; color: var(--cx-ink); font-size: 17px; line-height: 1; cursor: pointer; }
-.cx-fav button > span:not([aria-hidden="true"]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.cx-fav button[aria-pressed="true"] { color: var(--cx-red); border-color: var(--cx-red); background: #fff; }
-.cx-fav [role="alert"] { position: absolute; top: 40px; right: 0; width: 180px; background: #fff; border: 1px solid var(--cx-line); padding: 6px 8px; font-size: 11px; line-height: 1.3; color: var(--color-caution); }
+/* Sélection et comparaison : variante ronde de list-buttons (PRODUIT) — cercle de 34 px dans une cible de 44 px ; la boîte est décalée de 5 px pour que
+   le cercle tombe à 9 px du coin, comme la maquette. Le refus « Maximum atteint » est une bulle sous le bouton : rien ici ne la coupe. */
+.cx-fav { position: absolute; right: 4px; top: 4px; display: flex; gap: 0; z-index: 2; }
 .cx-offer { position: absolute; left: 11px; top: 12px; font-size: 10px; font-weight: 650; color: var(--cx-red); background: #fff; padding: 5px 7px; line-height: 1.2; max-width: calc(100% - 88px); z-index: 1; }
 .cx-note { position: absolute; bottom: 9px; left: 10px; font-size: 10px; line-height: 1.2; color: var(--cx-muted); background: #ffffffe0; padding: 3px 6px; }
 .cx-card-body { display: flex; flex-direction: column; flex: 1; padding: 13px 0 0; gap: 6px; min-width: 0; }
@@ -134,7 +131,7 @@
 
 /* Index G (vue liste) : sans la colonne « Matière » de la maquette (caractéristique réservée à la recherche), « Configuration » prend sa place */
 .cx-index { width: 100%; display: grid; border-top: 1px solid var(--cx-line); }
-.cx-indexhead, .cx-indexrow { display: grid; grid-template-columns: 76px minmax(0, 1.3fr) minmax(0, .82fr) 112px 119px 34px; align-items: center; gap: 10px; }
+.cx-indexhead, .cx-indexrow { display: grid; grid-template-columns: 76px minmax(0, 1.3fr) minmax(0, .82fr) 112px 119px 44px; align-items: center; gap: 10px; }
 .cx-indexhead { min-height: 43px; border-bottom: 1px solid var(--cx-line); font-size: 11px; color: var(--cx-muted); font-weight: 550; }
 .cx-indexrow { border-bottom: 1px solid var(--cx-line); padding: 11px 0; min-height: 96px; }
 .cx-indexrow > a:first-child { min-width: 0; display: block; }
@@ -149,23 +146,13 @@
 .cx-indexrow .cx-action { font-size: 11px; padding: 8px 7px; }
 .cx-indexrow .cx-offer-inline { font-size: 11px; font-weight: 650; color: var(--cx-red); margin-top: 4px; display: block; }
 .cx-indexrow .cx-own-inline { font-size: 11px; font-weight: 650; color: var(--cx-muted); margin-top: 4px; display: block; }
-.cx-mini-actions { display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 6px; position: relative; }
-.cx-mini-actions > span { display: contents; }
-.cx-mini-actions button { position: relative; display: grid; place-items: center; width: 34px; height: 34px; min-width: 34px; min-height: 34px; padding: 0; background: #fff; border: 1px solid var(--cx-line); border-radius: 50%; color: var(--cx-ink); font-size: 15px; line-height: 1; cursor: pointer; }
-.cx-mini-actions button > span:not([aria-hidden="true"]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.cx-mini-actions button[aria-pressed="true"] { color: var(--cx-red); border-color: var(--cx-red); }
-.cx-mini-actions [role="alert"] { position: absolute; top: 100%; right: 0; width: 180px; z-index: 2; background: #fff; border: 1px solid var(--cx-line); padding: 6px 8px; font-size: 11px; line-height: 1.3; color: var(--color-caution); }
-@media (pointer: coarse) {
-  .cx-mini-actions { gap: 10px; }
-  .cx-mini-actions button::after { content: ""; position: absolute; inset: -5px; }
-}
+.cx-mini-actions { display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 0; position: relative; }
 @media (max-width: 1250px) {
-  .cx-indexhead, .cx-indexrow { grid-template-columns: 65px minmax(0, 1.2fr) minmax(0, .8fr) 105px 100px 32px; }
-  .cx-mini-actions button { width: 30px; height: 30px; min-width: 30px; min-height: 30px; }
+  .cx-indexhead, .cx-indexrow { grid-template-columns: 65px minmax(0, 1.2fr) minmax(0, .8fr) 105px 100px 44px; }
 }
 @media (max-width: 1000px) {
   /* 01 §5.6 : nom, configuration, prix et action restent ; seules les colonnes secondaires se replient (ici, aucune : la Matière n'est pas montrée). */
-  .cx-indexhead, .cx-indexrow { grid-template-columns: 65px minmax(0, 1.1fr) minmax(0, .7fr) 102px 100px 30px; }
+  .cx-indexhead, .cx-indexrow { grid-template-columns: 65px minmax(0, 1.1fr) minmax(0, .7fr) 102px 100px 44px; }
 }
 @media (max-width: 760px) {
   .cx-indexhead { display: none; }
@@ -178,8 +165,7 @@
   .cx-indexrow .cx-price { grid-column: 2; align-self: center; }
   .cx-indexrow .cx-price strong { font-size: 17px; }
   .cx-indexrow .cx-action { grid-column: 3; align-self: center; min-height: 36px; font-size: 11px; max-width: 100px; }
-  .cx-mini-actions { grid-column: 2 / 4; flex-direction: row; justify-content: flex-start; }
-  .cx-mini-actions button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+  .cx-mini-actions { grid-column: 2 / 4; flex-direction: row; justify-content: flex-start; margin-left: -5px; }
 }
 
 /* Atlas D (catalogue.css .cx-atlas*, design-v5.css) */
@@ -269,10 +255,7 @@
 
 /* Écrans tactiles : cibles de 44 px par une zone élargie invisible, sans grossir le dessin (UX-C01, gardes existantes) */
 @media (pointer: coarse) {
-  .cx-fav { gap: 10px; }
-  .cx-fav button, .cx-card-price .cx-action { min-height: 34px; }
   .cx-card-price .cx-action { min-height: 37px; }
-  .cx-fav button::after { content: ""; position: absolute; inset: -5px; }
   .cx-card-price .cx-action::after { content: ""; position: absolute; inset: -4px; }
 }
 
@@ -313,8 +296,7 @@
   .cx-card-price { gap: 4px; }
   .cx-card-price .cx-action { width: 29px; height: 29px; min-width: 29px; min-height: 29px; }
   .cx-card-price .cx-action svg { width: 14px; height: 14px; }
-  .cx-fav { top: 6px; right: 6px; gap: 3px; }
-  .cx-fav button { width: 27px; height: 27px; min-width: 27px; min-height: 27px; font-size: 13px; }
+  .cx-fav { top: 1px; right: 1px; }
   .cx-offer { font-size: 9px; top: 7px; left: 6px; padding: 4px; max-width: calc(100% - 65px); }
   .cx-note { font-size: 9px; bottom: 5px; left: 5px; }
   .category-children { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 9px; }
@@ -325,14 +307,11 @@
   .cx-price strong { font-size: 16px; }
 }
 @media (max-width: 365px) {
-  .cx-fav button { width: 24px; height: 24px; min-width: 24px; min-height: 24px; }
   .cx-offer { max-width: calc(100% - 58px); }
   .cx-card-body h3 { font-size: 14px; }
   .cx-price strong { font-size: 15px; }
 }
 /* En dernier : sur écran tactile étroit, la cible de 44 px l'emporte sur les cercles réduits de la maquette. */
 @media (max-width: 760px) and (pointer: coarse) {
-  .cx-fav { gap: 10px; }
-  .cx-fav button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
   .cx-card-price .cx-action { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
 }

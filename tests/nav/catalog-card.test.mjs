@@ -122,3 +122,13 @@ test("les gestes sélection / comparer sont hors des liens vers la fiche (un cli
   for (const link of out.match(/<a [^>]*>.*?<\/a>/g) ?? []) assert.doesNotMatch(link, /<button/, link);
   assert.match(out, /data-testid="card-actions"/);
 });
+
+test("sélection et comparaison : la variante ronde partagée (cible de 44 px), sans contournement CSS des boutons", () => {
+  for (const file of ["components/catalog/catalog-card.tsx", "components/catalog/catalog-index.tsx"]) {
+    const source = fs.readFileSync(path.join(root, file), "utf8");
+    assert.match(source, /<WishlistButton [^>]*variant="icon" \/>/, file);
+    assert.match(source, /<CompareButton [^>]*variant="icon" \/>/, file);
+  }
+  const css = fs.readFileSync(path.join(root, "components/catalog/catalog.css"), "utf8");
+  assert.doesNotMatch(css, /\.cx-fav button|\.cx-mini-actions button/, "le dessin des boutons appartient à list-buttons");
+});
