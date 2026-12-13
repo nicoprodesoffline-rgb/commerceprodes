@@ -16,6 +16,7 @@ import { CartLines, PreviewProblem, StaleBanner } from "@/components/cart/cart-s
 import { TaxTotals, taxAmounts } from "@/components/cart/tax-totals";
 import { quoteAllowed, usePreview } from "@/components/cart/use-cart-preview";
 import { useQuoteDraft } from "@/components/checkout/quote-draft";
+import type { PreviewJson } from "@/lib/site-business/client-types";
 import { AddressFields, EMPTY_ADDRESS, type AddressDraft } from "@/components/checkout/address-fields";
 import { ContactFields, EMPTY_CONTACT, ErrorSummary, contactBody, validateContact, type Contact } from "@/components/checkout/contact-fields";
 import { useCommerce } from "@/components/checkout/use-commerce";
@@ -72,6 +73,11 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
   if (errors["f-payment-cheque"] !== undefined) { errors["payment-cheque"] = errors["f-payment-cheque"]; delete errors["f-payment-cheque"]; }
   if (errors["f-terms"] !== undefined) { errors["terms"] = errors["f-terms"]; delete errors["f-terms"]; }
   const preview = state.kind === "ready" ? state.preview : null;
+  // Dernier aperçu reçu : une fois le formulaire affiché, une nouvelle vérification (quantité modifiée) ne le démonte plus ; seule la zone de prix attend.
+  const seen = useRef<PreviewJson | null>(null);
+  if (preview) seen.current = preview;
+  else if (state.kind === "empty") seen.current = null;
+  const pending = !preview;
   // Empreinte de ce qui est confirmé : toute variation de l'aperçu (prix, lignes, génération) annule la confirmation.
   const fingerprint = useMemo(() => (preview ? JSON.stringify([preview.catalogue_sequence, preview.total_amount, ready?.sequence ?? null, option, preview.lines.map((l) => [l.public_item_key, l.quantity, l.selection?.rate_id, l.selection?.unit_amount])]) : null), [preview, ready, option]);
   const needsReview = stale || requiresReview || commerce.needsReconfirm;
@@ -83,7 +89,7 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
   }, [attempt]);
 
   if (outcome?.kind === "received") return <ResultPanel outcome={outcome} cartKept={mode === "quote" && quoteKept?.sameAsCart === true} cartOrderable={mode === "quote" ? quoteKept?.orderable === true : preview?.accepted === true} />;
-  if (!cartReady || state.kind === "loading" || commerce.state.kind === "loading") return <p role="status" className="text-ink-3">Vérification du panier…</p>;
+  if (!cartReady || (state.kind === "loading" && !seen.current) || commerce.state.kind === "loading") return <p role="status" className="text-ink-3">Vérification du panier…</p>;
   if (state.kind === "empty" && mode === "quote") {
     return <QuoteWithoutLines cartLines={cart.lines.length} onCopyCart={() => quote.copyCart(cart.lines, cart.ackSequence)} />;
   }
@@ -95,11 +101,12 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
       </div>
     );
   }
-  if (state.kind !== "ready") {
+  if (state.kind !== "ready" && state.kind !== "loading" && !seen.current) {
     return <PreviewProblem kind={state.kind} codes={state.kind === "unavailable" ? [state.code] : state.kind === "refused" ? state.codes : ["NETWORK"]} onRetry={refresh} />;
   }
 
-  if (!preview) return null;
+  const shown = preview ?? seen.current;
+  if (!shown) return null;
   if (commerce.state.kind !== "ready") {
     return (
       <div role="alert" className="rounded-[14px] border-2 border-caution bg-white p-5" data-testid="shop-not-ready">
@@ -110,9 +117,9 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
     );
   }
   const shop = commerce.state.commerce;
-  const allowed = mode === "order" ? preview.accepted : quoteAllowed(preview);
-  const computed = taxAmounts(preview, shop, mode === "order" ? option : DELIVERY_INCLUDED);
-  const total = preview.total_amount ? `${money(computed.amounts.total_ttc)} TTC` : null;
+  const allowed = !!preview && (mode === "order" ? preview.accepted : quoteAllowed(preview));
+  const computed = taxAmounts(shown, shop, mode === "order" ? option : DELIVERY_INCLUDED);
+  const total = preview?.total_amount ? `${money(computed.amounts.total_ttc)} TTC` : null;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -191,7 +198,7 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
           : "Indiquez vos coordonnées et les précisions utiles à votre demande de devis."}
       </p>
       {outcome && <ResultPanel outcome={outcome} onRetry={outcome.kind === "network" ? undefined : () => setOutcome(null)} />}
-      {needsReview && <StaleBanner from={ackSequence ?? preview.catalogue_sequence} to={preview.catalogue_sequence} onAck={() => { acknowledge(preview.catalogue_sequence); setRequiresReview(false); setOutcome(null); }} />}
+      {needsReview && preview && <StaleBanner from={ackSequence ?? preview.catalogue_sequence} to={preview.catalogue_sequence} onAck={() => { acknowledge(preview.catalogue_sequence); setRequiresReview(false); setOutcome(null); }} />}
 
       <section aria-labelledby="recap-h" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -203,9 +210,14 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
           )}
         </div>
         {mode === "quote" && <p className="text-sm text-ink-2" data-testid="quote-draft-note">Ces lignes sont une copie pour votre demande : les modifier ou les retirer ne change pas votre panier.</p>}
-        <CartLines lines={lines} preview={preview} loading={false} editable={mode === "quote"} onQuantity={mode === "quote" ? quote.setQuantity : undefined} onRemove={mode === "quote" ? quote.removeLine : undefined} />
-        <div className="overflow-hidden rounded-[14px] border border-line"><TaxTotals preview={preview} commerce={shop} option={mode === "order" ? option : DELIVERY_INCLUDED} /></div>
-        {!allowed && (
+        {state.kind !== "ready" && state.kind !== "loading" && <PreviewProblem kind={state.kind} codes={state.kind === "unavailable" ? [state.code] : state.kind === "refused" ? state.codes : ["NETWORK"]} onRetry={refresh} />}
+        <CartLines lines={lines} preview={preview} loading={state.kind === "loading"} editable={mode === "quote"} onQuantity={mode === "quote" ? quote.setQuantity : undefined} onRemove={mode === "quote" ? quote.removeLine : undefined} />
+        {preview ? (
+          <div className="overflow-hidden rounded-[14px] border border-line"><TaxTotals preview={preview} commerce={shop} option={mode === "order" ? option : DELIVERY_INCLUDED} /></div>
+        ) : (
+          <p role="status" className="text-sm text-ink-3" data-testid="flow-checking">Vérification des prix…</p>
+        )}
+        {!pending && !allowed && (
           <p role="alert" className="rounded-[9px] border-2 border-signal bg-white p-3 text-sm" data-testid="flow-blocked">
             {mode === "order"
               ? "Commande impossible : au moins une ligne n'a pas de prix applicable ou est refusée. Retirez-la du panier ou demandez un devis."
@@ -325,14 +337,14 @@ export function CheckoutFlow({ mode, book: bookEnabled = false }: { mode: "quote
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={sending || needsReview || !allowed || (mode === "order" && !confirmed)}
+          disabled={sending || pending || needsReview || !allowed || (mode === "order" && !confirmed)}
           className="min-h-[44px] rounded-[9px] bg-brand hover:bg-brand-dark px-6 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           data-testid="submit"
         >
           {sending ? "Envoi en cours…" : mode === "order" ? "Confirmer la commande" : "Envoyer la demande de devis"}
         </button>
         <p role="status" className="text-sm text-ink-2" aria-live="polite" data-testid="submit-status">
-          {sending ? "Envoi en cours…" : needsReview ? "Envoi bloqué : vérifiez d'abord les nouveaux prix." : mode === "order" && allowed && !confirmed ? "Cochez la confirmation pour activer l'envoi." : ""}
+          {sending ? "Envoi en cours…" : pending ? "Vérification des prix…" : needsReview ? "Envoi bloqué : vérifiez d'abord les nouveaux prix." : mode === "order" && allowed && !confirmed ? "Cochez la confirmation pour activer l'envoi." : ""}
         </p>
       </div>
     </form>
@@ -347,7 +359,7 @@ function sameLines(a: readonly DraftLine[], b: readonly DraftLine[]): boolean {
 }
 
 /** « Reprendre mon panier » (V5 quote-copy-cart) : copie explicite ; une ligne déjà présente n'est ni additionnée ni écrasée, et le compte rendu le dit. */
-function CopyCartButton({ onCopy }: { onCopy: () => { added: number; skipped: number } }) {
+function CopyCartButton({ onCopy }: { onCopy: () => { added: number; skipped: number; tooMany?: boolean } }) {
   const [said, setSaid] = useState("");
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -355,7 +367,7 @@ function CopyCartButton({ onCopy }: { onCopy: () => { added: number; skipped: nu
         type="button"
         onClick={() => {
           const r = onCopy();
-          setSaid(r.added === 0 ? "Toutes les lignes du panier sont déjà dans la demande." : `${r.added} ligne${r.added > 1 ? "s" : ""} reprise${r.added > 1 ? "s" : ""} du panier${r.skipped > 0 ? ` ; ${r.skipped} déjà présente${r.skipped > 1 ? "s" : ""}, quantité inchangée` : ""}.`);
+          setSaid(r.tooMany ? "Rien n'a été repris : une demande compte 200 lignes au plus." : r.added === 0 ? "Toutes les lignes du panier sont déjà dans la demande." : `${r.added} ligne${r.added > 1 ? "s" : ""} reprise${r.added > 1 ? "s" : ""} du panier${r.skipped > 0 ? ` ; ${r.skipped} déjà présente${r.skipped > 1 ? "s" : ""}, quantité inchangée` : ""}.`);
         }}
         className="inline-flex min-h-[44px] items-center rounded-[9px] border border-line-strong bg-white px-3 text-sm font-medium hover:bg-surface"
         data-testid="quote-copy-cart"
@@ -371,7 +383,7 @@ function CopyCartButton({ onCopy }: { onCopy: () => { added: number; skipped: nu
  * Brouillon sans ligne exacte (03 UX-C16, réserve 04) : la demande libre ou par références indicatives n'a pas de canal au contrat
  * (quote.requested exige au moins une ligne) : l'envoi en ligne est BLOQUÉ, sans faux succès ; le panier peut être repris explicitement, le contact reste ouvert.
  */
-function QuoteWithoutLines({ cartLines, onCopyCart }: { cartLines: number; onCopyCart: () => { added: number; skipped: number } }) {
+function QuoteWithoutLines({ cartLines, onCopyCart }: { cartLines: number; onCopyCart: () => { added: number; skipped: number; tooMany?: boolean } }) {
   return (
     <div className="space-y-4 rounded-[14px] border border-line bg-white p-6" data-testid="quote-empty">
       <h2 className="text-lg font-semibold">Références</h2>

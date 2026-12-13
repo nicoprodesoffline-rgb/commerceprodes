@@ -162,3 +162,54 @@ test("après un devis reçu (brouillon vidé), « commander ce panier » n'est p
     if (kept) assert.equal(panel.cartOrderable, true, "commandable selon l'aperçu figé au moment de l'envoi, pas l'aperçu du brouillon vidé");
   }
 });
+
+test("BLOQUANT f0d97c4f : changer une quantité sur /devis garde le formulaire monté (focus, saisie de « 12 ») ; seule la zone de prix attend, l'envoi est suspendu", async () => {
+  const h = hooks();
+  const draft = { lines: [line("PI-00000000B", "vert", 5)] };
+  let mode = "ready";
+  const typed = [];
+  const props = { lines: null };
+  const mod = load("components/checkout/checkout-flow.tsx", {
+    react: h.react,
+    "next/link": "a",
+    "@/components/cart/cart-provider": { useCart: () => ({ ready: true, lines: CART, ackSequence: 9, acknowledge() {}, clear() {} }) },
+    "@/components/checkout/quote-draft": { useQuoteDraft: () => ({ draft: { ack_sequence: 9, lines: draft.lines, refs: [] }, acknowledge() {}, removeLine() {}, clear() {}, copyCart: () => ({ added: 0, skipped: 0 }),
+      setQuantity: (i, q) => { typed.push(q); draft.lines = draft.lines.map((l, j) => (j === i ? { ...l, quantity: q } : l)); mode = "loading"; return true; } }) },
+    "@/components/cart/use-cart-preview": {
+      quoteAllowed: () => true,
+      usePreview: (lines) => ({ state: mode === "loading" ? { kind: "loading" } : { kind: "ready", preview: { persistence: "NONE", catalogue_sequence: 9, instant_utc: "x", accepted: true, outcome: "SELECTED", error_codes: [], lines: lines.map(pl), currency: "EUR", total_amount: "10.00" } }, lines, stale: false, refresh() {} }),
+    },
+    "@/components/cart/cart-summary": { CartLines: function CartLines(p) { props.lines = p; return null; }, PreviewProblem: () => null, StaleBanner: () => null },
+    "@/components/cart/tax-totals": { TaxTotals: () => null, taxAmounts: () => ({ amounts: { total_ttc: "12.00" } }) },
+    "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "ready", commerce: SHOP }, needsReconfirm: false, refresh() {} }) },
+    "@/components/checkout/contact-fields": { EMPTY_CONTACT: {}, ContactFields: () => null, ErrorSummary: () => null, validateContact: () => ({}), contactBody: () => ({}) },
+    "@/components/checkout/account-book-prefill": { BookPicker: () => null, useAccountBook: () => null },
+    "@/components/site/use-opening-metrics": { useOpeningMetrics() {} },
+    "@/components/checkout/result-panel": { ResultPanel: () => null },
+    "@/components/checkout/submit": { RECONFIRM: new Set(), Submitter: class { send() { return assert.fail("aucun envoi pendant la vérification"); } } },
+  });
+  const render = () => { h.reset(); return mod.CheckoutFlow({ mode: "quote" }); };
+  const cartLinesOf = (t) => nodes(t, (n) => typeof n.type === "function" && n.type.name === "CartLines")[0];
+  let tree = render();
+  let table = cartLinesOf(tree);
+  assert.ok(table, "récapitulatif affiché");
+  // Le champ quantité (dans CartLines) reçoit « 1 » puis « 2 » au clavier : entre les deux, l'aperçu est en cours.
+  table.props.onQuantity(0, 1);
+  tree = render();
+  assert.equal(nodes(tree, (n) => n.type === "form").length, 1, "le formulaire reste en place pendant la vérification");
+  table = cartLinesOf(tree);
+  assert.ok(table, "le tableau des lignes, et donc le champ et son focus, restent montés");
+  assert.equal(table.props.loading, true, "seule la zone de prix montre l'attente");
+  assert.equal(table.props.preview, null, "aucun ancien prix montré comme confirmé");
+  table.props.onQuantity(0, 12);
+  assert.deepEqual(typed, [1, 12]);
+  assert.equal(draft.lines[0].quantity, 12, "« 12 » saisi");
+  tree = render();
+  const submit = nodes(tree, (n) => n.props?.["data-testid"] === "submit")[0];
+  assert.equal(submit.props.disabled, true, "envoi suspendu tant que l'aperçu n'est pas revenu");
+  const form = nodes(tree, (n) => n.type === "form")[0];
+  await form.props.onSubmit({ preventDefault() {} });
+  mode = "ready";
+  tree = render();
+  assert.equal(nodes(tree, (n) => n.props?.["data-testid"] === "submit")[0].props.disabled, false, "aperçu revenu : envoi possible");
+});
