@@ -168,3 +168,17 @@ test("rail grand format sans titre publié : ni h2 ni surtitre, aucun titre écr
   assert.doesNotMatch(block, /<h2|Chaque espace|Sélection pour vos projets/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, "app/page.tsx"), "utf8"), /Chaque espace a ses besoins/);
 });
+
+test("P2 : le prix des offres est le rendu des cartes E (seuil, conditionnement, minimum), pas une copie", () => {
+  const source = fs.readFileSync(path.join(root, "components/home/home-v5.tsx"), "utf8");
+  assert.match(source, /import \{ CardPrice \} from "@\/components\/catalog\/catalog-card";/);
+  assert.match(source, /<CardPrice from=\{d\.from\} unpriced=\{d\.unpriced\} \/>/);
+  assert.doesNotMatch(source, /DealPrice|À partir de \{money/);
+});
+
+test("P3 : le hero a une hauteur minimale, jamais fixe ; un titre long se replie sans être coupé", () => {
+  const css = fs.readFileSync(path.join(root, "components/home/home.css"), "utf8");
+  assert.doesNotMatch(css, /\.hero\.full \{ height:/);
+  assert.match(css, /\.mag-home \.hero\.full \{ min-height: 360px;/);
+  assert.match(css, /\.hero-copy \{ position: relative; min-height: inherit;/);
+});

@@ -23,10 +23,11 @@
 .mag-home .mag-section { margin-top: var(--home-gap); }
 
 /* 1. Hero */
-.mag-home .hero.full { height: 360px; overflow: hidden; position: relative; display: block; isolation: isolate; color: #fff; background: #2c3032; }
+/* P3 (01 C01, rien d'essentiel tronqué) : hauteur minimale de la maquette ; un titre long se replie et le hero grandit, jamais coupé. */
+.mag-home .hero.full { min-height: 360px; overflow: hidden; position: relative; display: block; isolation: isolate; color: #fff; background: #2c3032; }
 .mag-home .hero.full > .hero-image { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 58% 52%; background: transparent; }
 .mag-home .hero.full::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(0,0,0,.76) 0%, rgba(0,0,0,.5) 34%, rgba(0,0,0,0) 74%); }
-.mag-home .hero.full .hero-copy { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 32px 48px 56px; gap: 16px; min-width: 0; }
+.mag-home .hero.full .hero-copy { position: relative; min-height: inherit; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 32px 48px 56px; gap: 16px; min-width: 0; }
 .mag-home .hero h1 { font-size: 44px; font-weight: 650; color: #fff; letter-spacing: -.035em; line-height: 1.06; max-width: 16ch; overflow-wrap: anywhere; }
 .mag-home .hero.full .hero-copy p { font-size: 15px; line-height: 1.5; color: #f4f4f4; max-width: 38ch; }
 .mag-home .btn.primary { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 10px 13px; border-radius: 2px; font-size: 13px; font-weight: 600; background: var(--h-red); color: #fff; border: 1px solid var(--h-red); }
@@ -109,8 +110,11 @@
 .mag-home .deal-text { padding: 5px 8px 0; display: flex; flex-direction: column; gap: 5px; flex: 1; }
 .mag-home .deal-text strong { font-size: 12px; line-height: 1.3; font-weight: 620; min-height: 2.6em; overflow-wrap: anywhere; }
 .mag-home .deal-note { font-size: 10px; color: var(--h-muted); }
-.mag-home .deal-price { margin-top: auto; font-size: 12px; font-weight: 690; letter-spacing: -.02em; color: var(--h-red); line-height: 1.2; font-variant-numeric: tabular-nums; }
-.mag-home .deal-price small { font-weight: 500; font-size: 10px; color: #6b625e; }
+/* Prix des offres : le rendu des cartes E (CardPrice : seuil, conditionnement, minimum), à la taille du rail compact. */
+.mag-home .deal-text .cx-price { margin-top: auto; }
+.mag-home .deal-text .cx-price strong { font-size: 15px; min-height: 0; color: var(--h-red); }
+.mag-home .deal-text .cx-price strong.cx-text { font-size: 13px; }
+.mag-home .deal-text .cx-price .cx-pre, .mag-home .deal-text .cx-price .cx-detail { font-size: 10px; }
 
 /* 5. Index des univers */
 .mag-home .universe-index { margin-top: var(--home-gap); padding: 0; }
@@ -151,7 +155,7 @@
 }
 
 @media (min-width: 1650px) {
-  .mag-home .hero.full { height: 400px; }
+  .mag-home .hero.full { min-height: 400px; }
   .mag-home .campaign .cover { min-height: 465px; }
   .mag-home .campaign-detail { min-height: 228px; }
   .mag-home .campaign-range { min-height: 215px; }
@@ -182,7 +186,7 @@
 }
 @media (max-width: 700px) {
   .mag-home { --home-gap: 20px; --panel-gap: 10px; --heading-gap: 12px; --inset: 16px; }
-  .mag-home .hero.full { height: 365px; }
+  .mag-home .hero.full { min-height: 365px; }
   .mag-home .hero.full .hero-copy { padding: 24px 20px 60px; }
   .mag-home .hero .hero-control { left: 20px; bottom: 14px; }
   .mag-home .hero.full > .hero-image { object-position: 60% 50%; }

@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { CardPrice } from "@/components/catalog/catalog-card";
 import { RailArrows } from "@/components/home/rail-arrows";
-import { basisLabel, count, money } from "@/components/site/format";
+import { count } from "@/components/site/format";
 import { MediaImage } from "@/components/site/media-image";
 import type { FamilyPrice } from "@/lib/site-catalog/listing";
 
@@ -90,12 +91,6 @@ export function Campaign({ title, families, total }: { title: string; families: 
   );
 }
 
-function DealPrice({ from, unpriced }: { from: FamilyPrice; unpriced: "QUOTE_ONLY" | "UNAVAILABLE" | null }) {
-  if (from === null) return <span className="deal-price">{unpriced === "UNAVAILABLE" ? "Prix non disponible" : "Sur devis"}</span>;
-  const basis = basisLabel(from.basis);
-  return <span className="deal-price">À partir de {money(from.amount)}{basis && <> <small>{basis}</small></>}</span>;
-}
-
 /** Offres du moment (§4) : bande à gauche, rail compact de cartes à droite ; « offre sur certains modèles », jamais une remise calculée. */
 export function OffersBelt({ title, deals }: { title: string; deals: (HomeFamily & { from: FamilyPrice; unpriced: "QUOTE_ONLY" | "UNAVAILABLE" | null })[] }) {
   if (deals.length === 0) return null;
@@ -113,7 +108,7 @@ export function OffersBelt({ title, deals }: { title: string; deals: (HomeFamily
           {deals.map((d) => (
             <Link key={d.slug} className="deal-card" href={`/famille/${d.slug}`}>
               <div className="deal-photo"><MediaImage sha256={d.imageSha} alt="" width={320} /></div>
-              <div className="deal-text"><strong>{d.name}</strong><span className="deal-note">Offre sur certains modèles</span><DealPrice from={d.from} unpriced={d.unpriced} /></div>
+              <div className="deal-text"><strong>{d.name}</strong><span className="deal-note">Offre sur certains modèles</span><CardPrice from={d.from} unpriced={d.unpriced} /></div>
             </Link>
           ))}
         </div>
