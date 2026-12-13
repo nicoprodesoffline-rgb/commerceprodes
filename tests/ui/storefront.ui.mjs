@@ -125,6 +125,15 @@ async function assertNoHScroll(page, label) {
 }
 
 /** Tab jusqu'à un élément ; renvoie la séquence de focus (nom accessible approché) pour la preuve clavier. */
+/**
+ * V5, 02 §9.1 : « À q=1 et aucun accessoire sélectionné, PAS de total ligne redondant ; à q>1 sous-total lisible ». À 1, la région « qty-price » est donc vide,
+ * et masquée (`empty:hidden`) : la réponse de l'aperçu pour la quantité affichée se lit sur son marqueur, posé par la fiche à l'arrivée de la ligne du serveur
+ * (data-quote-state="line", data-quote-quantity = la quantité). Même garde que l'ancienne attente « Pour 1 : » (une ligne du serveur pour 1), jamais un délai fixe.
+ */
+function quoted(page, quantity = 1) {
+  return page.locator(`[data-testid="qty-price"][data-quote-state="line"][data-quote-quantity="${quantity}"]`).waitFor({ state: "attached" });
+}
+
 async function tabTo(page, matcher, max = 80) {
   const seq = [];
   for (let i = 0; i < max; i++) {
@@ -218,7 +227,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       await assertNoHScroll(page, `catégorie ${vp}`);
       await shot(page, `U2-categorie-${vp}`);
       await page.goto(BASE + "/famille/gmce-demo");
-      await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+      await quoted(page);
       await assertNoHScroll(page, `fiche ${vp}`);
       await shot(page, `U2-fiche-gmce-${vp}`);
       await page.context().close();
@@ -226,7 +235,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
 
     const page = await newPage();
     await page.goto(BASE + "/famille/gmce-demo");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     // Génération de test : la galerie présente un état neutre, aucun média synthétique n'est affiché.
     const gallery = page.getByRole("group", { name: /^Photos de / });
     await gallery.getByTestId("media-missing").getByText("Visuel non disponible", { exact: true }).waitFor();
@@ -273,7 +282,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
   test("U3 — parcours devis complet au clavier sur la génération ACTIVE → « Demande de devis reçue », ligne en base, reçu consultable", async () => {
     const page = await newPage();
     await page.goto(BASE + "/famille/gmce-demo?article=PI-00000037S");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/panier");
@@ -343,7 +352,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     const page = await newPage(VIEWPORTS.mobile);
     await page.goto(BASE + "/famille/chaise-demo");
     // V5, 02 §9.1 (accord EC du 13/12) : le prix unitaire est le grand prix ; à 1, pas de total redondant ; à 2, le sous-total du serveur.
-    await page.locator('[data-testid="qty-price"][data-quote-state="line"][data-quote-quantity="1"]').waitFor();
+    await quoted(page);
     await page.getByRole("button", { name: "Augmenter la quantité" }).click();
     await page.getByTestId("qty-price").getByText(/Pour 2 : 77,00\s€ HT/).waitFor();
     assert.match((await page.getByTestId("product-price").innerText()).replace(/\s+/g, " ").trim(), /^38,50 ?€ ?HT$/);
@@ -374,7 +383,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await scene("F_IDENTITY.activate_gen_a");
     const page = await newPage();
     await page.goto(BASE + "/famille/chaise-pliante?article=PI-000000JVF");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/commande");
@@ -416,7 +425,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
   test("U6 — Item retiré/supplanté dans le panier, média manquant, aperçu 503 sur /panier (catalogue devenu UNSAFE)", async () => {
     const page = await newPage();
     await page.goto(BASE + "/famille/chaise-pliante?article=PI-000000JW3");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await activateOverHttp(BASE, "F_IDENTITY.activate_gen_c_tombstones");
@@ -449,14 +458,15 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await scene("F_GMCE_VARIANTS.activate");
     const page = await newPage();
     await page.goto(BASE + "/");
-    const seq = await tabTo(page, (i) => i.tag === "button" && /Catégories/.test(i.label), 16);
-    assertFocusVisible(seq, "menu Catégories");
+    // V5 (01 UX-C02, en-tête du socle, 9c6f64d3) : le bouton du menu s'appelle « Catalogue » ; ouvert, il montre la liste des univers (des boutons, plus des liens).
+    const seq = await tabTo(page, (i) => i.tag === "button" && /^Catalogue$/.test(i.label), 16);
+    assertFocusVisible(seq, "menu Catalogue");
     await page.keyboard.press("Enter");
-    await page.getByRole("link", { name: "STAGING_FIXTURE Signalétique" }).first().waitFor({ state: "visible" });
-    assert.equal(await page.getByRole("button", { name: /Catégories/ }).getAttribute("aria-expanded"), "true");
+    await page.getByRole("list", { name: "Univers produits" }).getByRole("button", { name: /^STAGING_FIXTURE Signalétique/ }).waitFor({ state: "visible" });
+    assert.equal(await page.getByRole("button", { name: "Catalogue", exact: true }).getAttribute("aria-expanded"), "true");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Escape");
-    assert.equal(await page.getByRole("button", { name: /Catégories/ }).getAttribute("aria-expanded"), "false");
+    assert.equal(await page.getByRole("button", { name: "Catalogue", exact: true }).getAttribute("aria-expanded"), "false");
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-expanded")), "false", "focus rendu au bouton");
     note(`menu : Entrée ouvre, Échap ferme, focus rendu au bouton (${seq.length} Tab depuis le haut)`);
 
@@ -468,7 +478,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       await assertNoHScroll(zoom, `zoom 200 % ${p}`);
     }
     await zoom.goto(BASE + "/famille/gmce-demo");
-    await zoom.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(zoom);
     await shot(zoom, "U7-zoom200-fiche");
     await zoom.context().close();
 
@@ -480,7 +490,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     results.accueil = await runAxe(audit, "accueil");
     sizes.accueil = await targetSizes(audit);
     await audit.goto(BASE + "/famille/gmce-demo");
-    await audit.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(audit);
     results.fiche = await runAxe(audit, "fiche");
     sizes.fiche = await targetSizes(audit);
     await audit.getByRole("button", { name: "Ajouter au panier" }).click();
@@ -530,7 +540,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.getByTestId("article-notice").getByText(/retirée du catalogue/).waitFor();
     await shot(page, "U9-avertissement-reference-retiree-laptop");
     await page.goto(BASE + "/famille/chaise-pliante?article=PI-000000JVF");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/devis");
@@ -576,14 +586,17 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       }
     });
     await page.goto(BASE + "/famille/gmce-demo?article=PI-000000358");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
-    // Trace de CHAQUE mutation de la région aria-live, avec la valeur du champ au même instant.
+    await quoted(page);
+    // Trace de CHAQUE mutation de l'encadré d'achat : région aria-live ET grand prix (V5, 02 §9.1 : le prix unitaire est le grand prix, la région ne dit que le
+    // sous-total au-delà de 1), avec la valeur du champ au même instant.
     await page.evaluate(() => {
+      const box = document.querySelector("[data-testid=purchase-box]");
       const el = document.querySelector("[data-testid=qty-price]");
       const input = document.querySelector("#qty-gmce-demo");
       const trace = (window.__qtyTrace = []);
-      const rec = () => trace.push({ t: Math.round(performance.now()), input: input.value, state: el.dataset.quoteState ?? null, quote_quantity: el.dataset.quoteQuantity ?? null, busy: el.getAttribute("aria-busy"), text: el.textContent.replace(/\s+/g, " ").trim() });
-      new MutationObserver(rec).observe(el, { subtree: true, childList: true, characterData: true, attributes: true });
+      const flat = (node) => (node ? node.textContent.replace(/\s+/g, " ").trim() : null);
+      const rec = () => trace.push({ t: Math.round(performance.now()), input: input.value, state: el.dataset.quoteState ?? null, quote_quantity: el.dataset.quoteQuantity ?? null, busy: el.getAttribute("aria-busy"), text: flat(el), head: flat(document.querySelector("[data-testid=product-price]")) });
+      new MutationObserver(rec).observe(box, { subtree: true, childList: true, characterData: true, attributes: true });
       rec();
     });
     const qty = page.getByLabel("Quantité", { exact: true });
@@ -592,33 +605,38 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await qty.fill("10");
     await page.waitForTimeout(400);
     await qty.fill("7");
-    await page.getByTestId("qty-price").getByText(/^Pour 7 : .*pour la ligne/).waitFor();
+    await page.getByTestId("qty-price").getByText(/^Pour 7 : [\d\s,]+\s€/).waitFor();
     await page.getByRole("button", { name: "Augmenter la quantité" }).click();
     await page.getByRole("button", { name: "Augmenter la quantité" }).click();
-    await page.getByTestId("qty-price").getByText(/^Pour 9 : .*pour la ligne/).waitFor();
+    await page.getByTestId("qty-price").getByText(/^Pour 9 : [\d\s,]+\s€/).waitFor();
     const trace = await page.evaluate(() => window.__qtyTrace);
     writeFileSync(path.join(OUT, "U10-trace-quantite-prix.json"), JSON.stringify(trace, null, 1));
     const cents = (s) => Number(s.replace(/[^\d]/g, ""));
     let priced = 0;
     let checking = 0;
     const incoherent = [];
-    const PRICED = /^Pour (\d+) : ([\d\s,]+)\s€(?: HT)? l['’]unité, soit ([\d\s,]+)\s€(?: HT)? pour la ligne\.$/;
+    // V5 (02 §9.1) : la région dit « Pour N : <sous-total> » au-delà de 1 ; le prix unitaire est le grand prix (« product-price »), affiché au même instant.
+    const PRICED = /^Pour (\d+) : ([\d\s,]+)\s€(?: HT)?$/;
+    const HEAD = /^([\d\s,]+)\s€(?: HT)?$/;
     const CHECKING = /^Prix pour (\d+) : vérification…$/;
     // 1. Ce que voit et entend l'utilisateur. Oracle de TEST seulement (aucun calcul de ce genre côté boutique) :
-    //    quantité affichée = quantité saisie, et total de ligne = quantité × prix unitaire affiché.
+    //    quantité affichée = quantité saisie, et sous-total = quantité × grand prix affiché au même instant.
     for (const r of trace) {
       const m = PRICED.exec(r.text);
+      const unit = r.head === null ? null : HEAD.exec(r.head);
       if (CHECKING.test(r.text)) checking += 1;
       if (r.text.includes("€")) assert.match(r.text, PRICED, `prix non vérifié : ${JSON.stringify(r)}`);
-      if (!m) continue;
+      if (r.head !== null) assert.match(r.head, HEAD, `grand prix non vérifié : ${JSON.stringify(r)}`);
+      if (!m && !unit) continue;
       priced += 1;
+      if (!m) continue;
       const n = Number(m[1]);
-      if (String(n) !== r.input || cents(m[3]) !== n * cents(m[2])) incoherent.push(r);
+      if (String(n) !== r.input || !unit || cents(m[2]) !== n * cents(unit[1])) incoherent.push(r);
     }
-    assert.deepEqual(incoherent, [], "prix ou total d'une autre quantité affiché dans la région aria-live");
-    // 2. Marquage : tout prix affiché provient de la réponse à la quantité courante ; « vérification… » est aria-busy.
+    assert.deepEqual(incoherent, [], "prix ou sous-total d'une autre quantité affiché dans la région aria-live ou le grand prix");
+    // 2. Marquage : tout prix affiché (sous-total ou grand prix) provient de la réponse à la quantité courante ; « vérification… » est aria-busy.
     for (const r of trace) {
-      if (PRICED.test(r.text)) {
+      if (PRICED.test(r.text) || r.head !== null) {
         assert.equal(r.state, "line", `prix sans réponse serveur : ${JSON.stringify(r)}`);
         assert.equal(r.quote_quantity, r.input, `réponse serveur d'une autre quantité : ${JSON.stringify(r)}`);
       }
@@ -639,7 +657,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await scene("F_GMCE_VARIANTS.activate");
     const page = await newPage();
     await page.goto(BASE + "/famille/gmce-demo?article=PI-00000037S");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/devis");
@@ -744,21 +762,30 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     const bytes = Buffer.from(JSON.stringify({ contract_version: "site_content.v1", generation: 1, publication_id: publicationId, catalogue_sequence: null, pages: [], merchandising: relations }, null, 2) + "\n");
     writeFileSync(path.join(CONTENT_DIR, file), bytes);
     writeFileSync(path.join(CONTENT_DIR, file.replace(/\.json$/, ".ready.json")), JSON.stringify({ contract_version: "site_content.v1", generation: 1, publication_id: publicationId, file, sha256: createHash("sha256").update(bytes).digest("hex") }));
+    // Titres V5, 02 UX-C11 §11.2 (accord EC du 13/12). « Produits similaires » est un SECOURS (Owner, 53e série ; 02 §11.2 : « S'il n'y a pas d'upsell validé,
+    // fallback jusqu'à 8 similaires ») : absent de la fiche qui a 8 « autres gammes » validées ; ses 8 cartes se vérifient sur une fiche sans relation (un clone
+    // de la même rubrique). Même règle de largeur sur les deux fiches.
+    const pages = [
+      ["panneau-paliers", [["Produits complémentaires", "related-h"], ["Autres gammes à découvrir", "upsell-h"]], "8-cartes"],
+      [clones.at(-1).slug, [["Produits similaires", "similar-h"]], "8-similaires"],
+    ];
     for (const [vp, size] of [["desktop", VIEWPORTS.desktop], ["mobile", VIEWPORTS.mobile]]) {
       const page = await newPage(size);
-      await page.goto(BASE + "/famille/panneau-paliers");
-      // Titres V5, 02 UX-C11 §11.2 (accord EC du 13/12) : les titres seulement, la règle et l'état « test faux connu » restent.
-      for (const [heading, id] of [["Produits complémentaires", "related-h"], ["Autres gammes à découvrir", "upsell-h"], ["Produits similaires", "similar-h"]]) {
-        const sectionOf = page.locator(`section[aria-labelledby="${id}"]`);
-        await sectionOf.waitFor();
-        assert.equal(await sectionOf.getByRole("heading", { name: heading }).count(), 1, `${heading} (${vp})`);
-        assert.equal(await sectionOf.locator("[role=region] ul > li").count(), 8, `${heading} : 8 cartes (${vp})`);
-        const inner = await sectionOf.locator("[role=region]").evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
-        assert.ok(inner.scroll > inner.client, `${heading} : la rangée défile DANS son cadre (${inner.scroll} > ${inner.client}) (${vp})`);
+      for (const [slug, rails, label] of pages) {
+        await page.goto(BASE + `/famille/${slug}`);
+        for (const [heading, id] of rails) {
+          const sectionOf = page.locator(`section[aria-labelledby="${id}"]`);
+          await sectionOf.waitFor();
+          assert.equal(await sectionOf.getByRole("heading", { name: heading }).count(), 1, `${heading} (${slug}, ${vp})`);
+          assert.equal(await sectionOf.locator("[role=region] ul > li").count(), 8, `${heading} : 8 cartes (${slug}, ${vp})`);
+          const inner = await sectionOf.locator("[role=region]").evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
+          assert.ok(inner.scroll > inner.client, `${heading} : la rangée défile DANS son cadre (${inner.scroll} > ${inner.client}) (${slug}, ${vp})`);
+        }
+        if (slug === "panneau-paliers") assert.equal(await page.locator('section[aria-labelledby="similar-h"]').count(), 0, `« Produits similaires » absent quand des « autres gammes » sont validées (${vp})`);
+        const widths = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
+        assert.ok(widths.doc <= widths.inner, `la page ne défile pas en largeur (${widths.doc} px pour ${widths.inner}) (${slug}, ${vp})`);
+        await shot(page, `U14-fiche-${label}-${vp}`);
       }
-      const widths = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
-      assert.ok(widths.doc <= widths.inner, `la page ne défile pas en largeur (${widths.doc} px pour ${widths.inner}) (${vp})`);
-      await shot(page, `U14-fiche-8-cartes-${vp}`);
       await page.context().close();
     }
   });
@@ -855,7 +882,9 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       await shot(page, `U17b-${names.length}-coche-1440`);
       // Sous le minimum de commande de l'accessoire : la ligne le dit, le bouton est grisé, jamais « Sur devis » (relectures -25 et r2).
       await qty.fill("0");
-      await rows.first().getByTestId("accessory-minimum").getByText(`Quantité minimale : ${q}`).waitFor();
+      // Message de la lecture commune des quantités (minimum-quantity.ts, relecture PARCOURS P3) : « Quantité minimale : N » quand le minimum dépasse 1, sinon
+      // « entière » (02 UX-C10 : « Minimum : N » seulement si >1). La garde reste : la ligne le dit, le bouton est grisé, jamais « Sur devis ».
+      await rows.first().getByTestId("accessory-minimum").getByText(Number(q) > 1 ? `Quantité minimale : ${q}` : /^Saisissez une quantité entière entre 1 et 1\s000\s000\.$/).waitFor();
       assert.equal(await page.getByRole("button", { name: /Ajouter au panier/ }).isDisabled(), true);
       assert.equal((await page.getByTestId("order-summary").innerText()).includes("Sur devis"), false);
       await qty.fill(q);
@@ -958,7 +987,8 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.locator("input[id^=qty-]").fill("2");
     await page.getByTestId("qty-price").getByText(/Pour 2 × Lot de 11/).waitFor();
     // V5, 02 §9.1 (accord EC du 13/12, cette assertion seulement) : sous la quantité, le sous-total du serveur ; le prix du lot reste le grand prix, avec « Lot de 11 ».
-    assert.match(flat(await page.getByTestId("qty-price").innerText()), /Pour 2 × Lot de 11 : 220,00 € HT/);
+    // Base fiscale de la fixture gmce-demo : « UNQUALIFIED », donc aucune base écrite (ni « HT »), comme le grand prix ; le montant du serveur au centime reste vérifié.
+    assert.match(flat(await page.getByTestId("qty-price").innerText()), /Pour 2 × Lot de 11 : 220,00 €\s*$/);
     assert.match(flat(await page.getByTestId("product-price").innerText()), /110,00.*Lot de 11/);
     assert.equal(flat(await page.locator("main").innerText()).includes("Prix unitaire"), false, "la grille ne dit pas « Prix unitaire »");
     await shot(page, "U19-lot-de-10-quantite-2");

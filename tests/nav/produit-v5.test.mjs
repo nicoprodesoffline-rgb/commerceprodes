@@ -666,3 +666,48 @@ test("D3 (EC, 13/12) : dès qu'une réponse arrive elle fait foi ; une nouvelle 
     globalThis.setTimeout = savedTimeout;
   }
 });
+
+// Contrat lu par tests/ui/storefront.ui.mjs (EC, 13/12, test:ui du PC) : à 1, après la réponse, « qty-price » porte data-quote-state="line" et
+// data-quote-quantity="1" et reste VIDE (masqué par empty:hidden, d'où l'attente « attached ») ; à 2 d'un lot sans base publiée (« UNQUALIFIED »),
+// « Pour 2 × Lot de 11 : 220,00 € », sans « HT » (U19).
+test("storefront.ui (EC, 13/12) : marqueur de réponse sur le sous-total vide à 1 ; « Pour 2 × Lot de 11 : 220,00 € » sans base publiée", async () => {
+  const effects = [];
+  const timers = [];
+  const h = hooks();
+  const react = { ...h.react, useEffect(fn) { effects.push(fn); } };
+  let reply;
+  const { FamilyBuyBox } = load("components/product/family-buy-box.tsx", common(react, {
+    "@/components/site/api": { previewCart: async () => ({ status: 200, json: { accepted: true, catalogue_sequence: 1, lines: [reply] } }) },
+    "@/components/product/price-grid": { PriceGrid: () => null },
+    "@/components/product/variant-selector": { VariantSelector: function VariantSelector() { return null; } },
+    "@/components/product/accessory-picker": { AccessoryPicker: function AccessoryPicker() { return null; }, firstTierPrice: () => null },
+  }));
+  const lot = { ...tier(1, "110.00"), tax_basis_or_status: "UNQUALIFIED" };
+  const props = { familyName: "Gamme inventée", familySlug: "gamme-inventee", schema: [], items: [{ public_item_key: "PI-L11", variant_axes: { conditionnement: "Lot de 11" }, axes: [], image_sha256: null, rows: [lot] }] };
+  const line = (quantity, total) => ({ ...accepted("PI-L11", quantity, "110.00", total), variant_axes: { conditionnement: "Lot de 11" }, selection: { rate_id: "r1", unit_amount: "110.00", currency: "EUR", tax_basis_or_status: "UNQUALIFIED", valid_until_utc: null } });
+  let tree;
+  const render = () => { h.reset(); effects.length = 0; tree = FamilyBuyBox(props); return tree; };
+  const ask = async () => { effects.find((fn) => String(fn).includes("previewCart"))(); render(); await timers.shift()(); render(); };
+  const region = () => byTestId(tree, "qty-price")[0];
+  const flat = (s) => s.replace(/\s+/g, " ").trim();
+  const savedTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => { timers.push(fn); return 0; };
+  try {
+    render();
+    reply = line(1, "110.00");
+    await ask();
+    assert.equal(region().props["data-quote-state"], "line");
+    assert.equal(region().props["data-quote-quantity"], 1);
+    assert.equal(text(region()), "", "à 1 : rien dans la région (02 §9.1), elle est masquée : le test navigateur attend « attached »");
+    assert.match(region().props.className, /\bempty:hidden\b/);
+    h.setters[1]("2");
+    render();
+    reply = line(2, "220.00");
+    await ask();
+    assert.equal(region().props["data-quote-quantity"], 2);
+    assert.equal(flat(text(region())), "Pour 2 × Lot de 11 : 220,00 €", "U19 : montant du serveur au centime, aucune base écrite pour « UNQUALIFIED »");
+    assert.match(flat(text(byTestId(tree, "product-price")[0])), /^110,00 €Lot de 11$/);
+  } finally {
+    globalThis.setTimeout = savedTimeout;
+  }
+});
