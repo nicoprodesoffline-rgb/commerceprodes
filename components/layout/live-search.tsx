@@ -43,7 +43,8 @@ export function LiveSearch() {
     const timer = setTimeout(async () => {
       try {
         const r = await fetch(`/api/site/search?q=${encodeURIComponent(value.trim())}`, { signal: controller.signal, credentials: "same-origin" });
-        if (!r.ok) throw new Error(String(r.status));
+        // Corps lu même en erreur : laissé en plan, le navigateur garde la requête ouverte (escape.ui du 14/12).
+        if (!r.ok) { await r.arrayBuffer().catch(() => undefined); if (controller.signal.aborted) return; throw new Error(String(r.status)); }
         setAnswer((await r.json()) as Answer);
         setFailed(false); setActive(-1); setOpen(document.activeElement === input.current);
       } catch (e) {

@@ -83,6 +83,8 @@ export function isDraftLine(x: unknown): x is DraftLine {
   );
 }
 
+/** Corps d'une réponse laissée de côté (erreur, demande périmée) : lu jusqu'au bout sans attendre, sinon le navigateur garde la requête ouverte (escape.ui du 14/12). */
+function drain(r: Response): void { void r.arrayBuffer().catch(() => undefined); }
 function store(): Storage | null { try { return window.localStorage; } catch { return null; } }
 function hint(st = store()): string | null { try { return st?.getItem(HINT_KEY) ?? null; } catch { return null; } }
 function draft(st: Storage): { lines: DraftLine[]; ack: number | null } {
@@ -260,9 +262,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setAccountSync((prev) => ({ status: "saving", notice: prev.notice }));
     try {
       const r = await fetch("/api/compte/panier", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ owner: session.owner, base_revision: base, ack_sequence: ack, lines: toSend }) });
-      if (!current()) return;
-      if (r.status === 401) return finish(true);
-      if (r.status === 404) return finish(false);
+      if (!current()) return drain(r);
+      if (r.status === 401) { drain(r); return finish(true); }
+      if (r.status === 404) { drain(r); return finish(false); }
       const data = await r.json().catch(() => null);
       if (!current()) return;
       if (r.status === 409 && data?.owner_changed === true) {
@@ -309,10 +311,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     void (async () => {
       try {
         const r = await fetch("/api/compte/panier", { credentials: "same-origin", cache: "no-store" });
-        if (!current()) return;
-        if (r.status === 401) return finish(true);
-        if (r.status === 404) return finish(false);
-        if (!r.ok) return loadFailed(r.status, r.headers.get("retry-after"), current);
+        if (!current()) return drain(r);
+        if (r.status === 401) { drain(r); return finish(true); }
+        if (r.status === 404) { drain(r); return finish(false); }
+        if (!r.ok) { drain(r); return loadFailed(r.status, r.headers.get("retry-after"), current); }
         const server = toServer(await r.json().catch(() => null));
         if (!current()) return;
         if (!server) return loadFailed(500, null, current);
