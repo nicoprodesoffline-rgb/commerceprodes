@@ -104,8 +104,9 @@ export function fingerprint(input: PdfInput, photoShas: readonly string[]): stri
     price: has("prix") && input.price ? printableText(input.price) : null,
     day: has("prix") && input.price ? input.priceDay : null,
     // V1 : tout ce que la mise en page imprime en plus (fil, site, résumé, variantes, conditions).
-    v1: [input.crumbs ?? [], input.site ?? null, has("description") ? input.summary ?? "" : null,
-      has("prix") ? [input.variants ?? [], input.unpriced ?? null, input.delivery ?? null] : null],
+    // Les variantes y entrent toujours : prix masqué, leur nombre et la référence d'une variante unique restent imprimés (P2-2 PARCOURS).
+    v1: [input.crumbs ?? [], input.site ?? null, has("description") ? input.summary ?? "" : null, input.variants ?? [],
+      has("prix") ? [input.unpriced ?? null, input.delivery ?? null] : null],
   };
   return createHash("sha256").update(JSON.stringify(printed)).digest("hex");
 }

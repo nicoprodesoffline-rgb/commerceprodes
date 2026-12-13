@@ -16,6 +16,7 @@ const PAGE_W = 595.28, PAGE_H = 841.89, M = 32, CW = PAGE_W - 2 * M;
 const HEADER_H = 74, FOOTER_H = 40, TOP = HEADER_H + 18, BOTTOM = FOOTER_H + 16;
 const LIMIT = PAGE_H - BOTTOM;
 const RED = "#CC1818", INK = "#1D252B", INK_2 = "#657078", RULE = "#DDE1E3", PAPER = "#F4F5F5", WHITE = "#FFFFFF";
+const SUMMARY_MAX = 140;
 const VISUAL_W = 302, MAIN_H = 183, THUMB_H = 66, GAP = 18, THUMB_W = (VISUAL_W - GAP) / 2;
 const SIDE_X = M + VISUAL_W + GAP, SIDE_W = PAGE_W - M - SIDE_X;
 const FONT = "Helvetica", BOLD = "Helvetica-Bold";
@@ -124,7 +125,8 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
     doc.fillColor(INK).font(BOLD).fontSize(24).text(T(input.name), M, y, { width: CW });
     y = doc.y + 2;
     const variants = input.variants ?? [];
-    const sub = variants.length === 1 ? `Référence ${variants[0]!.reference}` : variants.length > 1 ? `${variants.length} variantes · références dans le tableau des prix` : "";
+    // Le renvoi au tableau n'est écrit que si le tableau est imprimé (bloc prix affiché).
+    const sub = variants.length === 1 ? `Référence ${variants[0]!.reference}` : variants.length > 1 ? `${variants.length} variantes${has("prix") ? " · références dans le tableau des prix" : ""}` : "";
     if (sub) { doc.fillColor(INK_2).font(FONT).fontSize(10).text(T(sub), M, y, { width: CW }); y = doc.y; }
     y += 14;
 
@@ -150,27 +152,39 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
       await setImmediate();
     }
 
-    // Bloc essentiel : résumé, prix public, caractéristiques clés — chacun seulement si son bloc est affiché.
+    // Bloc essentiel : résumé, prix public, caractéristiques clés — chacun seulement si son bloc est affiché. Il ne se pagine jamais :
+    // un résumé plus haut que SUMMARY_MAX passe en section « Présentation » (paginée) ; le cadre du prix (libellé + montant) est insécable
+    // et, s'il ne tient pas sous le reste, il ouvre le corps ; une caractéristique clé qui ne tient pas est omise (toutes sont dans la section).
     const sx = visual ? SIDE_X : M, sw = visual ? SIDE_W : CW;
     let sy = top;
-    if (has("description") && input.summary) {
-      doc.fillColor(INK).font(FONT).fontSize(10).text(T(input.summary), sx, sy, { width: sw, lineGap: 1.5 });
+    const summary = has("description") && input.summary ? input.summary : "";
+    doc.font(FONT).fontSize(10);
+    const summaryInBlock = summary !== "" && doc.heightOfString(T(summary), { width: sw, lineGap: 1.5 }) <= SUMMARY_MAX;
+    if (summaryInBlock) {
+      doc.fillColor(INK).font(FONT).fontSize(10).text(T(summary), sx, sy, { width: sw, lineGap: 1.5 });
       sy = doc.y + 12;
     }
-    if (has("prix")) {
-      const unpriced = input.unpriced === "QUOTE_ONLY" ? "Sur devis" : input.unpriced === "UNAVAILABLE" ? "Sur demande" : null;
-      const main = input.price ?? unpriced;
-      if (main) {
-        doc.font(BOLD).fontSize(15);
-        const h = doc.heightOfString(T(main), { width: sw - 20 }) + 34;
-        doc.rect(sx, sy, sw, h).fill(PAPER);
-        doc.fillColor(INK_2).font(FONT).fontSize(8).text("PRIX PUBLIC", sx + 10, sy + 9, { width: sw - 20, characterSpacing: 0.6 });
-        doc.fillColor(INK).font(BOLD).fontSize(15).text(T(main), sx + 10, sy + 22, { width: sw - 20 });
-        sy += h + 12;
-      }
+    const unpriced = input.unpriced === "QUOTE_ONLY" ? "Sur devis" : input.unpriced === "UNAVAILABLE" ? "Sur demande" : null;
+    const main = has("prix") ? input.price ?? unpriced : null;
+    const priceBox = (x: number, y: number, w: number) => {
+      doc.font(BOLD).fontSize(15);
+      const h = doc.heightOfString(T(main!), { width: w - 20 }) + 34;
+      doc.rect(x, y, w, h).fill(PAPER);
+      doc.fillColor(INK_2).font(FONT).fontSize(8).text("PRIX PUBLIC", x + 10, y + 9, { width: w - 20, characterSpacing: 0.6 });
+      doc.fillColor(INK).font(BOLD).fontSize(15).text(T(main!), x + 10, y + 22, { width: w - 20 });
+      return h;
+    };
+    const priceHeight = (w: number) => { doc.font(BOLD).fontSize(15); return doc.heightOfString(T(main!), { width: w - 20 }) + 34; };
+    let priceDeferred = false;
+    if (main) {
+      if (sy + priceHeight(sw) <= LIMIT) sy += priceBox(sx, sy, sw) + 12;
+      else priceDeferred = true;
     }
-    if (has("caracteristiques") && input.characteristics.length > 0) {
+    if (has("caracteristiques") && input.characteristics.length > 0 && !priceDeferred) {
       for (const c of input.characteristics.slice(0, 4)) {
+        doc.font(FONT).fontSize(8); const a = doc.heightOfString(T(c.label), { width: sw });
+        doc.font(FONT).fontSize(10); const b = doc.heightOfString(T(c.value), { width: sw });
+        if (sy + a + 1 + b > LIMIT) break;
         doc.fillColor(INK_2).font(FONT).fontSize(8).text(T(c.label), sx, sy, { width: sw });
         doc.fillColor(INK).font(FONT).fontSize(10).text(T(c.value), sx, doc.y + 1, { width: sw });
         sy = doc.y + 7;
@@ -179,6 +193,7 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
     doc.x = M;
     doc.y = Math.max(leftBottom, sy, top) + 10;
     if (doc.y > LIMIT) doc.addPage();
+    if (priceDeferred) { room(priceHeight(CW)); const y0 = doc.y; doc.y = y0 + priceBox(M, y0, CW) + 12; doc.x = M; }
 
     for (const block of input.layout.blocks) {
       if (exceeded) break;
@@ -192,7 +207,13 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
           doc.x = M; doc.y = y + h + GAP;
           await setImmediate();
         }
-      } else if (block === "description" && input.description) {
+      } else if (block === "description" && (input.description || (summary !== "" && !summaryInBlock))) {
+        if (summary !== "" && !summaryInBlock) {
+          sectionTitle("Présentation", 30);
+          doc.fillColor(INK).font(FONT).fontSize(10).text(T(summary), M, doc.y, { width: CW, lineGap: 1.5 });
+          doc.x = M; doc.y += 6;
+        }
+        if (!input.description) continue;
         sectionTitle("Description", 30);
         doc.fillColor(INK).font(FONT).fontSize(10).text(T(input.description), M, doc.y, { width: CW, lineGap: 1.5, paragraphGap: 6 });
         doc.x = M; doc.y += 6;
@@ -266,7 +287,8 @@ function priceTable(doc: Doc, variants: PdfVariant[]) {
   for (const v of variants) {
     const label = [v.label, v.offer ? `Offre : ${v.offer}` : ""].filter(Boolean).join("\n") || "-";
     v.rows.forEach((r, n) => {
-      const unit = r.amount === null ? r.status ?? "" : v.pack ? r.amount : `${r.amount} / unité`;
+      // Un lot (axe de conditionnement ou offre X+Y publiée) a le prix du lot : jamais « / unité ».
+      const unit = r.amount === null ? r.status ?? "" : v.pack || v.offer ? r.amount : `${r.amount} / unité`;
       // La référence et la variante sont imprimées sur la première ligne de la variante et redites en haut de page : la hauteur en tient compte.
       const height = (withLabel: boolean) => {
         doc.font(FONT).fontSize(9);

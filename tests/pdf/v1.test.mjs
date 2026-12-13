@@ -162,3 +162,38 @@ test('variante coupée par un saut de page : libellé redit en entier en haut de
   assert.ok(quantities.length >= 2);
   assert.ok(quantities[1].top > end.bottom, `palier suivant à ${quantities[1].top}, libellé jusqu’à ${end.bottom}`);
 });
+
+// Relecture PARCOURS de 2eb848f0 (P2-1 à P2-3).
+test('P2-1 : un lot X+Y sans axe de conditionnement n’est jamais « / unité »', async () => {
+  const d = v1(); d.variants = [pdfVariant(view(8, [row(1, null, '321.00')]), null, { paid_units: 3, free_units: 1 })];
+  const out = flat(text((await buildFamilyPdf(d)).bytes));
+  assert.ok(out.includes('321,00 € HT'), out); assert.ok(!out.includes('321,00 € HT / unité'));
+  assert.ok(out.includes('Offre : 3 achetés + 1 offert'));
+});
+
+test('P2-2 : prix masqué, « N variantes » sans renvoi au tableau ; l’empreinte suit les variantes quel que soit le masquage', async () => {
+  const { fingerprint } = await import('../../lib/site-pdf/model.ts');
+  const d = v1(); d.layout.blocks = d.layout.blocks.filter(b => b !== 'prix');
+  d.variants = [1, 2, 3].map(n => pdfVariant(view(n, [row(1, null, '10.00')]), null));
+  const out = text((await buildFamilyPdf(d)).bytes);
+  assert.match(out, /3 variantes/); assert.doesNotMatch(out, /tableau des prix/);
+  const fewer = structuredClone({ ...d, photos: [] }); fewer.variants = fewer.variants.slice(0, 2);
+  assert.notEqual(fingerprint(fewer, []), fingerprint({ ...d, photos: [] }, []));
+});
+
+test('P2-3 : résumé long (45 lignes, 935 caractères) en section paginée ; libellé et montant du prix toujours ensemble', async () => {
+  const d = v1(); d.photos = [{ sha256: 'v', mime: 'image/png', size: 1, load: async () => png(60, 40) }];
+  d.summary = Array.from({ length: 45 }, (_, i) => `Ligne ${String(i + 1).padStart(2, '0')} Exemple`).join('\n').padEnd(934, '.') + 'Z';
+  assert.equal(d.summary.length, 935);
+  const { bytes } = await buildFamilyPdf(d);
+  const count = pages(bytes);
+  let pricePage = 0;
+  for (let p = 1; p <= count; p++) {
+    const t = flat(pageText(bytes, p));
+    if (t.includes('PRIX PUBLIC')) { pricePage = p; assert.ok(t.includes('À partir de 123,45'), `montant séparé du libellé, page ${p}`); }
+  }
+  assert.equal(pricePage, 1);
+  const all = text(bytes);
+  assert.match(all, /Présentation/); assert.match(all, /Ligne 45 Exemple/);
+  for (let p = 1; p < count; p++) assert.ok(pageText(bytes, p).split('\n').filter(l => l.trim()).length > 12, `page ${p} presque vide`);
+});
