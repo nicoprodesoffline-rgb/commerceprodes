@@ -168,6 +168,17 @@ test("pied V5 : tous les liens des quatre colonnes sont des liens de liste, à 2
   assert.match(read("app/globals.css"), /\.site-footer li a \{ display: inline-block; min-height: 24px; line-height: 24px;/);
 });
 
+test("barre utilitaire V5 : ses liens sont dans .site-utility-links, à 24 px de haut au moins dans une rangée de 32 px (WCAG 2.5.8)", () => {
+  const { UtilityBar } = load("components/layout/utility-bar.tsx", stubs);
+  const html = renderToStaticMarkup(React.createElement(UtilityBar, {}));
+  const nav = html.match(/<nav aria-label="Liens utiles" class="site-utility-links">(.*?)<\/nav>/);
+  assert.ok(nav, "liens utiles rendus dans .site-utility-links");
+  for (const href of ["/contact", "/faq"]) assert.match(nav[1], new RegExp(`<a href="${href}"`));
+  const css = read("app/globals.css");
+  assert.match(css, /\.site-utility-links a \{ display: inline-flex; align-items: center; min-height: 24px; \}/);
+  assert.match(css, /\.site-utility-row \{ height: 32px;/);
+});
+
 test("FAQ : question fiscale seulement quand les prix sont déclarés HT", async () => {
   for (const basis of ["NOT_DECLARED", "HT"]) {
     const Page = load("app/faq/page.tsx", {
