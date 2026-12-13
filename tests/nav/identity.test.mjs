@@ -176,8 +176,9 @@ test("accueil vide : pas de section produits ou catégories vide, ni image de re
     "@/lib/site-catalog/clock": { serverNowUtc: () => "" },
     "@/lib/site-catalog/listing-price": { familyPrice: () => null },
     "@/lib/site-catalog/basis": { catalogBasis: () => "NOT_DECLARED" },
+    "@/components/home/home.css": {},
   }).default;
   const html = renderToStaticMarkup(await Home());
   assert.doesNotMatch(html, /id="categories"|id="familles"|trust-bar|<img|media-missing/);
-  assert.match(html, /quote-banner/);
+  assert.match(html, /data-testid="service-quote"/); // V5, 01 UX-C03 §2 : le devis passe par le service « Devis sur mesure » (décision EC D)
 });

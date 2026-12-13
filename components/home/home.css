@@ -1,0 +1,224 @@
+/*
+ * Accueil V5, composition F (spec 01 UX-C03). Valeurs transcrites des règles GAGNANTES de la maquette figée, dans l'ordre de la cascade :
+ * da.css (hero, services), editorial.css, editorial-e.css (palette minérale), editorial-f.css (rythme), v1/design-v5.css. Couleurs de marque et de
+ * texte par les jetons existants (lot SOCLE) ; les fonds éditoriaux (sable, minéral, bordeaux) sont ceux de la maquette.
+ * Adaptation dite : la maquette pose des photos de mise en scène ; le catalogue ne publie que des photos de produit (E2). Elles sont donc posées
+ * entières (contain) sur des fonds clairs, jamais recadrées, et le panneau « détail » passe d'un fond sombre à un fond minéral clair.
+ */
+.mag-home {
+  --home-gap: 24px; --panel-gap: 12px; --heading-gap: 16px; --inset: 24px;
+  --h-red: var(--color-brand); --h-ink: var(--color-ink); --h-muted: var(--color-ink-2); --h-line: var(--color-line);
+  padding-top: 24px;
+}
+.mag-home h2, .mag-home h3 { margin: 0; }
+.mag-home a:focus-visible, .mag-home button:focus-visible, .mag-home [tabindex="0"]:focus-visible { outline: 2px solid var(--h-red); outline-offset: 3px; }
+.mag-home .eyebrow { font-size: 11px; line-height: 1.3; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; }
+.mag-home .ed-link { display: inline-flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 650; line-height: 1.2; }
+.mag-home .ed-link svg { flex: none; }
+.mag-home .ed-link.light { color: #fff; }
+.mag-home .ed-link .arr { display: inline-grid; place-items: center; width: 27px; height: 27px; border: 1px solid currentColor; border-radius: 50%; }
+.mag-home .mag-section { margin-top: var(--home-gap); }
+
+/* 1. Hero */
+.mag-home .hero.full { height: 360px; overflow: hidden; position: relative; display: block; isolation: isolate; color: #fff; background: #2c3032; }
+.mag-home .hero.full > .hero-image { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 58% 52%; background: transparent; }
+.mag-home .hero.full::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(0,0,0,.76) 0%, rgba(0,0,0,.5) 34%, rgba(0,0,0,0) 74%); }
+.mag-home .hero.full .hero-copy { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 32px 48px 56px; gap: 16px; min-width: 0; }
+.mag-home .hero h1 { font-size: 44px; font-weight: 650; color: #fff; letter-spacing: -.035em; line-height: 1.06; max-width: 16ch; overflow-wrap: anywhere; }
+.mag-home .hero.full .hero-copy p { font-size: 15px; line-height: 1.5; color: #f4f4f4; max-width: 38ch; }
+.mag-home .btn.primary { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 10px 13px; border-radius: 2px; font-size: 13px; font-weight: 600; background: var(--h-red); color: #fff; border: 1px solid var(--h-red); }
+.mag-home .btn.primary:hover { background: var(--color-brand-dark); }
+.mag-home .hero .hero-control { position: absolute; bottom: 20px; left: 48px; display: flex; align-items: center; gap: 12px; font-size: 12px; color: #fff; }
+.mag-home .hero-control .circle { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid #ffffff80; color: #fff; background: #0002; cursor: pointer; position: relative; }
+.mag-home .hero-control .hero-pause { font-size: 11px; color: #fff; background: #0002; border: 1px solid #fff9; border-radius: 20px; min-height: 32px; padding: 5px 12px; cursor: pointer; position: relative; }
+.mag-home .hero-control button:hover { background: #ffffff30; }
+.mag-home .dots { display: flex; align-items: center; gap: 5px; }
+.mag-home .dot { width: 6px; height: 6px; border-radius: 20px; background: #ffffff80; }
+.mag-home .dot.on { width: 18px; background: #fff; }
+@media (pointer: coarse) {
+  .mag-home .hero-control .circle::after, .mag-home .hero-control .hero-pause::after { content: ""; position: absolute; inset: -6px; }
+  .mag-home .hero-control .circle, .mag-home .hero-control .hero-pause { min-height: 32px; }
+}
+
+/* 2. Services */
+.mag-home .services-wrap { min-height: calc(104px + var(--home-gap)); padding-block: 32px; }
+.mag-home .services { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 0; }
+.mag-home .services:has(> :only-child) { grid-template-columns: 1fr; }
+.mag-home .service { display: flex; align-items: center; justify-content: center; gap: 17px; text-align: left; color: var(--h-ink); min-height: 64px; }
+.mag-home .service + .service { border-left: 1px solid var(--h-line); }
+.mag-home .service > svg:first-child { width: 34px; height: 34px; color: var(--h-red); flex: none; }
+.mag-home .service > svg:last-child:not(:first-child) { width: 18px; height: 18px; color: var(--h-ink); margin-left: 8px; flex: none; }
+.mag-home .service h3 { font-size: 21px; font-weight: 640; letter-spacing: -.02em; line-height: 1.2; }
+.mag-home .service p { font-size: 13px; color: var(--h-muted); margin-top: 4px; }
+.mag-home a.service:hover h3 { color: var(--h-red); }
+.mag-home .services-facts { list-style: none; margin: 18px 0 0; padding: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 22px; font-size: 12px; color: var(--h-muted); }
+.mag-home .services-facts li { font-variant-numeric: tabular-nums; }
+
+/* 3. Campagne PRO-INTENS */
+.mag-home .campaign { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--panel-gap); align-items: stretch; }
+.mag-home .services-wrap + .campaign { margin-top: 0; }
+.mag-home .campaign .cover { grid-column: span 7; position: relative; min-height: 426px; overflow: hidden; background: radial-gradient(ellipse at 70% 82%, #f7f5f1 0%, #ece7df 63%, #ddd5c8 115%); isolation: isolate; text-align: center; padding: 24px 24px 0; }
+.mag-home .campaign .cover.alone { grid-column: 1 / -1; }
+.mag-home .cover .cover-copy { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.mag-home .cover .eyebrow { color: #74695b; }
+.mag-home .cover h2 { font-size: 56px; letter-spacing: -.055em; line-height: 1.16; font-weight: 750; color: #292824; overflow-wrap: anywhere; }
+.mag-home .cover p { font-size: clamp(17px, 1.7vw, 23px); font-weight: 550; letter-spacing: -.027em; color: #292824; }
+.mag-home .cover .ed-link { color: var(--h-red); margin-top: 3px; }
+.mag-home .cover-visual { position: absolute; z-index: -1; left: 2%; bottom: 1%; width: 96%; height: 63%; pointer-events: none; }
+.mag-home .cover-visual > img, .mag-home .cover-visual > div, .mag-home .detail-visual > img, .mag-home .detail-visual > div,
+.mag-home .range-objects img, .mag-home .range-objects [data-testid="media-missing"], .mag-home .big-visual > img, .mag-home .big-visual > div,
+.mag-home .deal-photo > img, .mag-home .deal-photo > div { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+.mag-home .cover-visual img, .mag-home .detail-visual img, .mag-home .range-objects img, .mag-home .big-visual img { mix-blend-mode: multiply; }
+.mag-home .campaign .campaign-side { grid-column: span 5; display: grid; grid-template-rows: 1.05fr .95fr; gap: var(--panel-gap); min-width: 0; }
+.mag-home .campaign-side:has(> :only-child) { grid-template-rows: 1fr; }
+.mag-home .campaign-detail { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 12px; min-height: 200px; isolation: isolate; overflow: hidden; background: linear-gradient(120deg, #e7ebe7, #f1f3ef 65%, #e0e6df); color: #293a32; padding: 22px var(--inset); }
+.mag-home .campaign-detail .detail-visual { order: 2; height: 100%; min-height: 150px; }
+.mag-home .campaign-detail .detail-copy { display: grid; gap: 8px; max-width: 22ch; min-width: 0; }
+.mag-home .campaign-detail .eyebrow { color: #4d5b53; }
+.mag-home .campaign-detail h3 { font-size: 30px; letter-spacing: -.038em; line-height: 1.16; font-weight: 650; overflow-wrap: anywhere; }
+.mag-home .campaign-detail .ed-link { margin-top: 4px; color: var(--h-red); }
+.mag-home .campaign-range { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr); align-items: center; gap: 8px; min-height: 190px; background: #eeece7; padding: 17px var(--inset); overflow: hidden; color: #293a32; }
+.mag-home .campaign .range-copy { background: none; padding: 0; min-width: 0; display: grid; align-content: center; gap: 8px; }
+.mag-home .campaign-range h3 { font-size: clamp(20px, 1.95vw, 29px); font-weight: 670; letter-spacing: -.04em; line-height: 1.16; overflow-wrap: normal; word-break: normal; hyphens: auto; }
+.mag-home .campaign-range .ed-link { color: var(--h-red); }
+.mag-home .campaign-range .range-objects { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; align-items: end; min-width: 0; }
+.mag-home .range-objects > a { display: grid; gap: 2px; min-width: 0; align-items: end; text-align: center; }
+.mag-home .range-objects img, .mag-home .range-objects [data-testid="media-missing"], .mag-home .range-empty { height: 115px; display: block; }
+.mag-home .range-objects span:not(.range-empty) { font-size: 11px; line-height: 1.15; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+
+/* 4. Offres du moment */
+.mag-home .feature-belt { display: grid; grid-template-columns: minmax(0, 2.8fr) minmax(0, 9.2fr); min-height: 226px; background: #f3f2f0; gap: 0; overflow: hidden; }
+.mag-home .belt-copy { color: #fff; background: #8c292b; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; padding: 24px var(--inset); }
+.mag-home .belt-copy .eyebrow { color: #f6ddd9; }
+.mag-home .belt-copy h2 { font-size: clamp(29px, 3vw, 44px); line-height: 1.02; letter-spacing: -.05em; font-weight: 680; overflow-wrap: anywhere; }
+.mag-home .belt-copy p { font-size: 12px; color: #f8e9e7; line-height: 1.4; max-width: 24ch; }
+.mag-home .belt-copy .ed-link { margin-top: 6px; }
+.mag-home .belt-main { padding: 12px 0 12px var(--panel-gap); min-width: 0; display: grid; gap: 7px; align-content: center; }
+.mag-home .belt-bar { padding-right: var(--panel-gap); display: flex; justify-content: flex-end; gap: 7px; align-items: center; min-height: 29px; }
+.mag-home .belt-bar .count { margin-right: auto; font-size: 10px; color: #726d69; }
+.mag-home .rail-nav { display: flex; gap: 7px; flex: none; }
+.mag-home .rail-control { display: inline-grid; place-items: center; width: 29px; height: 29px; border: 1px solid #c9c7c3; background: transparent; color: #4f4b46; border-radius: 50%; cursor: pointer; position: relative; }
+.mag-home .deal-rail { display: flex; gap: var(--panel-gap); overflow-x: auto; scrollbar-width: thin; scrollbar-color: #b9b8b4 transparent; padding: 0 var(--panel-gap) 6px 0; scroll-snap-type: x proximity; align-items: stretch; }
+.mag-home .deal-card { flex: 0 0 calc((100% - 45px) / 5.5); min-width: 140px; padding: 0 0 8px; display: flex; flex-direction: column; background: #fff; scroll-snap-align: start; color: var(--h-ink); }
+.mag-home .deal-card:first-child:nth-last-child(2), .mag-home .deal-card:first-child:nth-last-child(2) ~ .deal-card { flex-basis: calc((100% - 12px) / 2); display: grid; grid-template-columns: 1fr 1.1fr; align-items: center; padding: 8px; min-height: 150px; }
+.mag-home .deal-card:hover, .mag-home .big-card:hover { box-shadow: inset 0 0 0 1px #999; }
+.mag-home .deal-photo { height: 110px; padding: 7px; background: #fff; display: grid; place-items: center; min-height: 0; }
+.mag-home .deal-text { padding: 5px 8px 0; display: flex; flex-direction: column; gap: 5px; flex: 1; }
+.mag-home .deal-text strong { font-size: 12px; line-height: 1.3; font-weight: 620; min-height: 2.6em; overflow-wrap: anywhere; }
+.mag-home .deal-note { font-size: 10px; color: var(--h-muted); }
+.mag-home .deal-price { margin-top: auto; font-size: 12px; font-weight: 690; letter-spacing: -.02em; color: var(--h-red); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.mag-home .deal-price small { font-weight: 500; font-size: 10px; color: #6b625e; }
+
+/* 5. Index des univers */
+.mag-home .universe-index { margin-top: var(--home-gap); padding: 0; }
+.mag-home .universe-head { display: flex; justify-content: space-between; gap: 20px; margin-bottom: var(--heading-gap); align-items: flex-end; }
+.mag-home .universe-head h2 { font-size: 28px; line-height: 1.12; letter-spacing: -.03em; }
+.mag-home .universe-head .ed-link { color: var(--h-red); flex: none; padding-bottom: 2px; }
+.mag-home .universe-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; border-top: 1px solid var(--h-line); border-left: 1px solid var(--h-line); }
+.mag-home .universe-cell { display: grid; grid-template-columns: 18px minmax(0, 1fr) 15px; align-items: center; gap: 10px; min-height: 47px; border-right: 1px solid var(--h-line); border-bottom: 1px solid var(--h-line); padding: 10px 12px; font-size: 13px; font-weight: 560; line-height: 1.3; color: var(--h-ink); }
+.mag-home .universe-cell small { font-size: 10px; min-width: 18px; color: #85878b; }
+.mag-home .universe-cell b { font-weight: 560; overflow-wrap: break-word; }
+.mag-home .universe-cell svg { color: #9a3834; justify-self: end; }
+.mag-home .universe-cell:hover b { color: var(--h-red); }
+
+/* 6 et 7. Rails grand format */
+.mag-home .large-rail-section { margin-top: var(--home-gap); }
+.mag-home .dated-section { margin: 24px 0; }
+.mag-home .large-rail-heading { display: flex; justify-content: space-between; gap: 24px; margin-bottom: var(--heading-gap); align-items: flex-end; }
+.mag-home .large-rail-heading .eyebrow { color: var(--h-red); margin-bottom: 8px; line-height: 1.3; }
+.mag-home .large-rail-heading h2 { font-size: clamp(29px, 3.3vw, 44px); letter-spacing: -.045em; line-height: 1.06; font-weight: 660; overflow-wrap: anywhere; }
+.mag-home .large-rail-heading .rail-control { width: 36px; height: 36px; border-color: #c4c6c7; color: var(--h-ink); }
+.mag-home .large-rail { display: flex; gap: var(--panel-gap); overflow-x: auto; scrollbar-width: thin; scrollbar-color: #c1c4c3 transparent; padding-bottom: 0; scroll-snap-type: x proximity; }
+.mag-home .big-card { --card-title-size: clamp(23px, 2.1vw, 30px); flex: 0 0 calc((100% - 36px) / 3.35); min-width: 255px; position: relative; isolation: isolate; min-height: 320px; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 4px; align-items: start; padding: 21px var(--inset) 14px; scroll-snap-align: start; color: var(--h-ink); }
+.mag-home .big-card.blue, .mag-home .big-card.green { background: radial-gradient(ellipse at 70% 80%, #f8f9f7, #e9eeeb); color: #242b28; }
+.mag-home .big-card.gold, .mag-home .big-card.rose { background: radial-gradient(ellipse at 70% 80%, #faf9f7, #eeeae3); color: #2b2926; }
+.mag-home .big-card .big-title { position: relative; z-index: 2; max-width: 100%; width: 100%; display: grid; gap: 6px; align-content: start; }
+.mag-home .big-title .eyebrow { letter-spacing: .08em; font-size: 10px; color: #686c66; }
+.mag-home .big-title h3 { font-size: var(--card-title-size); line-height: 1.12; min-height: 2.24em; font-weight: 680; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.mag-home .big-card .big-visual { position: relative; min-height: 0; margin: 0 auto; width: 100%; align-self: stretch; }
+.mag-home .big-card .big-visual > img, .mag-home .big-card .big-visual > div { position: absolute; inset: 0; }
+.mag-home .big-card .ed-link { position: relative; justify-self: end; align-self: end; background: #ffffffdf; color: #343a36; padding: 7px 8px 7px 12px; border-radius: 30px; font-size: 11px; gap: 7px; }
+.mag-home .big-card .ed-link .arr { color: #555c56; }
+@media (pointer: coarse) {
+  .mag-home .rail-control::after { content: ""; position: absolute; inset: -8px; }
+  .mag-home .rail-nav { gap: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mag-home .hero-control button, .mag-home .universe-cell, .mag-home .service h3 { transition: background-color .15s, color .15s, border-color .15s; }
+}
+
+@media (min-width: 1650px) {
+  .mag-home .hero.full { height: 400px; }
+  .mag-home .campaign .cover { min-height: 465px; }
+  .mag-home .campaign-detail { min-height: 228px; }
+  .mag-home .campaign-range { min-height: 215px; }
+  .mag-home .range-objects img, .mag-home .range-empty { height: 140px; }
+  .mag-home .big-card { min-height: 350px; }
+  .mag-home .deal-photo { height: 125px; }
+}
+@media (max-width: 1050px) {
+  .mag-home { --inset: 16px; }
+  .mag-home .hero .hero-control { left: 26px; }
+  .mag-home .hero.full .hero-copy { padding: 32px 26px 56px; }
+  .mag-home .services .service { gap: 10px; }
+  .mag-home .campaign .cover { min-height: 380px; padding: 20px 15px 0; }
+  .mag-home .campaign-detail { padding: 17px; min-height: 175px; }
+  .mag-home .campaign-range { padding: 15px 12px; grid-template-columns: 1fr 1.3fr; min-height: 175px; }
+  .mag-home .range-objects img, .mag-home .range-empty { height: 100px; }
+  .mag-home .belt-copy { padding: 20px 18px; }
+  .mag-home .deal-card { flex-basis: calc((100% - 36px) / 4.3); min-width: 120px; }
+  .mag-home .big-card { min-width: 230px; min-height: 300px; }
+}
+@media (max-width: 760px) {
+  .mag-home { padding-top: 16px; }
+  .mag-home .hero h1 { font-size: 34px; }
+  .mag-home .cover h2 { font-size: 43px; }
+  .mag-home .campaign-detail h3 { font-size: 26px; }
+  .mag-home .deal-card:first-child:nth-last-child(2), .mag-home .deal-card:first-child:nth-last-child(2) ~ .deal-card { flex-basis: 70%; grid-template-columns: 1fr; min-height: 165px; }
+  .mag-home .hero-control { gap: 8px; }
+}
+@media (max-width: 700px) {
+  .mag-home { --home-gap: 20px; --panel-gap: 10px; --heading-gap: 12px; --inset: 16px; }
+  .mag-home .hero.full { height: 365px; }
+  .mag-home .hero.full .hero-copy { padding: 24px 20px 60px; }
+  .mag-home .hero .hero-control { left: 20px; bottom: 14px; }
+  .mag-home .hero.full > .hero-image { object-position: 60% 50%; }
+  .mag-home .hero.full::before { background: linear-gradient(90deg, #000a, #0002); }
+  .mag-home .services-wrap { padding-block: 22px; min-height: 0; }
+  .mag-home .services { grid-template-columns: 1fr; gap: 12px; }
+  .mag-home .service { justify-content: flex-start; padding: 0 8px; }
+  .mag-home .service + .service { border-left: 0; border-top: 1px solid var(--h-line); padding-top: 12px; }
+  .mag-home .service h3 { font-size: 18px; }
+  .mag-home .service p { font-size: 12px; }
+  .mag-home .service > svg:first-child { width: 28px; height: 28px; }
+  .mag-home .services-facts { justify-content: flex-start; padding: 0 8px; }
+  .mag-home .campaign { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .mag-home .campaign .cover, .mag-home .campaign .campaign-side { grid-column: 1 / -1; }
+  .mag-home .campaign .cover { min-height: 355px; padding: 21px 12px 0; }
+  .mag-home .cover p { font-size: 18px; max-width: 22ch; }
+  .mag-home .cover-visual { height: 62%; }
+  .mag-home .campaign .campaign-side { grid-template-rows: auto auto; gap: 10px; }
+  .mag-home .campaign-detail { min-height: 173px; padding: 20px; }
+  .mag-home .campaign-range { min-height: 170px; padding: 17px 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mag-home .campaign-range h3 { font-size: 21px; }
+  .mag-home .range-objects img, .mag-home .range-empty { height: 107px; }
+  .mag-home .feature-belt { grid-template-columns: minmax(0, 1fr); }
+  .mag-home .belt-copy { padding: 20px; gap: 6px; }
+  .mag-home .belt-copy h2 { font-size: 33px; }
+  .mag-home .belt-copy p { max-width: none; }
+  .mag-home .belt-main { padding: 11px 0 8px 10px; }
+  .mag-home .deal-card { flex: 0 0 calc((100% - 18px) / 2.45); min-width: 115px; }
+  .mag-home .deal-card .deal-photo { height: 101px; }
+  .mag-home .universe-head h2 { font-size: 23px; }
+  .mag-home .universe-head { gap: 8px; align-items: baseline; }
+  .mag-home .universe-head .ed-link { padding-bottom: 0; font-size: 11px; }
+  .mag-home .universe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mag-home .universe-cell { grid-template-columns: minmax(0, 1fr) 15px; padding: 10px 9px; gap: 6px; min-height: 48px; font-size: 12px; }
+  .mag-home .universe-cell small { display: none; }
+  .mag-home .large-rail-section { margin-top: 28px; }
+  .mag-home .large-rail-heading { gap: 10px; }
+  .mag-home .large-rail-heading h2 { font-size: 31px; }
+  .mag-home .large-rail-heading .rail-control { width: 30px; height: 30px; }
+  .mag-home .big-card { --card-title-size: 27px; flex: 0 0 79%; min-width: 0; min-height: 290px; padding: 18px; }
+  .mag-home .dated-section .big-card { flex-basis: 79%; }
+}
