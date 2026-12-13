@@ -3,7 +3,8 @@ import type { Family } from "./catalog";
 import type { FamilyPrice } from "./listing";
 
 export const SUGGEST_MIN = 2;
-export const SUGGEST_MAX = 8;
+/** Familles suggérées au plus (V5, 01 §2.3 : « produits (jusqu'à 6 exemples) »). */
+export const SUGGEST_MAX = 6;
 /** Catégories suggérées au plus (V5, 01 §2.3 : « jusqu'à 5 exemples ») ; le nombre total trouvé est aussi rendu. */
 export const CATEGORY_SUGGEST_MAX = 5;
 

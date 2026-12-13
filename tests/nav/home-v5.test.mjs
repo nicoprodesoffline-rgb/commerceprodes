@@ -160,3 +160,11 @@ test("Y : le défilement du hero s'arrête quand le méga-menu ou le tiroir du p
   const drawer = fs.readFileSync(path.join(root, "components/cart/cart-drawer.tsx"), "utf8");
   assert.match(drawer, /<dialog[\s\S]{0,1200}?data-testid="cart-drawer"/, "le tiroir est un <dialog> repérable");
 });
+
+test("rail grand format sans titre publié : ni h2 ni surtitre, aucun titre écrit en dur (décision EC 2)", async () => {
+  const html = await render([{ type: "product_carousel", data: { families: [key(1)] } }]);
+  const at = html.indexOf('data-testid="home-rail"');
+  const block = html.slice(html.lastIndexOf("<section", at), html.indexOf("</section>", at));
+  assert.doesNotMatch(block, /<h2|Chaque espace|Sélection pour vos projets/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, "app/page.tsx"), "utf8"), /Chaque espace a ses besoins/);
+});

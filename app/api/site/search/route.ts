@@ -13,7 +13,7 @@ const limiter = createLimiter({ limit: 120, windowMs: 60_000, maxKeys: 10_000 })
 export const dynamic = "force-dynamic";
 
 /**
- * Recherche instantanée (lecture seule, GET) : jusqu'à 8 Familles publiées dont le nom (ou la référence `PI-…`) correspond, avec leur image, leur catégorie et leur
+ * Recherche instantanée (lecture seule, GET) : jusqu'à 6 Familles publiées (V5, 01 §2.3) dont le nom (ou la référence `PI-…`) correspond, avec leur image, leur catégorie et leur
  * prix « à partir de » TEL QUE LE SERVEUR LE RETIENT ; une référence exacte publiée mène à la fiche ouverte sur CET article. Et (V5, 01 §2.3) jusqu'à 5
  * rubriques du menu publié dont le chemin contient tous les mots, avec le total (`categories`, `categoriesTotal`) ; aucune pour une référence.
  * Aucune écriture, aucune donnée hors catalogue publié. Catalogue indisponible : 503, jamais une liste vide.

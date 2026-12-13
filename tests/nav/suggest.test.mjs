@@ -6,11 +6,11 @@ import { suggestionsOf, SUGGEST_MAX, SUGGEST_MIN } from "../../lib/site-catalog/
 const fam = (n) => ({ slug: `f${n}`, name: `Famille ${n}`, image_main_sha256: n % 2 ? "a".repeat(64) : "" });
 const text = (p) => (p === null ? "Sur devis" : `À partir de ${p.amount} ${p.basis}`);
 
-test("au plus 8 suggestions, dans l'ordre reçu", () => {
+test("au plus 6 suggestions (V5, 01 §2.3), dans l'ordre reçu", () => {
   const out = suggestionsOf(Array.from({ length: 20 }, (_, i) => fam(i)), text, () => "Cat", () => null);
-  assert.equal(SUGGEST_MAX, 8);
-  assert.equal(out.length, 8);
-  assert.deepEqual(out.map((s) => s.slug), ["f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7"]);
+  assert.equal(SUGGEST_MAX, 6);
+  assert.equal(out.length, 6);
+  assert.deepEqual(out.map((s) => s.slug), ["f0", "f1", "f2", "f3", "f4", "f5"]);
 });
 
 test("le texte de prix vient du serveur ; sans prix retenu : « Sur devis »", () => {

@@ -118,7 +118,7 @@ export default async function HomePage() {
       <OffersBelt title={promoBlock?.data.title || "Les offres du moment"} deals={deals} />
       <UniverseIndex title={gridBlock?.data.title || "Explorer le catalogue"} universes={universes} />
       {dated.map((s, i) => <BigRail key={`d${i}`} id={`home-dated-${i}`} title={s.data.title ?? ""} families={resolve(selectionFamilies(s, now)).map(home)} dated />)}
-      {carousels.map((s, i) => <BigRail key={`c${i}`} id={`home-rail-${i}`} eyebrow="Sélection pour vos projets" title={s.data.title || "Chaque espace a ses besoins"} families={resolve(s.data.families).map(home)} />)}
+      {carousels.map((s, i) => <BigRail key={`c${i}`} id={`home-rail-${i}`} title={s.data.title ?? ""} families={resolve(s.data.families).map(home)} />)}
       {fallback.length > 0 && <section id="familles" aria-labelledby="fam-h" className="mag-section cx-main">
         <div className="cx-sectionhead"><h2 id="fam-h">À découvrir au catalogue</h2></div>
         <CatalogCards label="Produits à découvrir" cards={fallback.map((f) => catalogCardData(f, { catalog, nav, now, novelties, price: familyPrice(catalog, f, now) }))} />
