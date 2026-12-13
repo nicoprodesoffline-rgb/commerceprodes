@@ -57,9 +57,9 @@ export function LiveSearch() {
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    const onDown = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", onDown); // iPhone : un toucher n'émet pas toujours mousedown
+    return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
 
   const results = answer?.results ?? [];

@@ -51,15 +51,16 @@ export function CategoryMenu({ categories }: { categories: MenuCategory[] }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
-    const onClick = (e: MouseEvent) => {
+    const onClick = (e: PointerEvent) => {
       const t = e.target as Node;
       if (!panel.current?.contains(t) && !button.current?.contains(t)) close(false);
     };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onClick);
+    // pointerdown plutôt que mousedown : sur iPhone, un toucher hors du menu n'émet pas toujours mousedown (SOURCES).
+    document.addEventListener("pointerdown", onClick);
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("pointerdown", onClick);
     };
   }, [open]);
 
@@ -113,7 +114,7 @@ export function CategoryMenu({ categories }: { categories: MenuCategory[] }) {
       onBlur={(e) => {
         // Seul un focus qui part VERS un autre élément hors du menu (Tab) le ferme. Un blur sans destinataire n'est pas une sortie : Safari et iOS
         // ne focalisent pas un lien ou un bouton touché (le menu se fermerait avant le clic, sans naviguer), et un contrôle masqué par le changement
-        // de vue mobile perd aussi son focus. Le clic ou le toucher à l'extérieur est traité par l'écouteur `mousedown` ci-dessus.
+        // de vue mobile perd aussi son focus. Le clic ou le toucher à l'extérieur est traité par l'écouteur `pointerdown` ci-dessus.
         if (!open || e.relatedTarget === null || e.currentTarget.contains(e.relatedTarget as Node)) return;
         close(false);
       }}
