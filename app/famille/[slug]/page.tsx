@@ -19,7 +19,8 @@ import { categoryCrumbs, familyCard, navigationOf } from "@/components/site/cata
 import { CompareButton, WishlistButton } from "@/components/site/list-buttons";
 import { RecentlyViewed } from "@/components/site/selection-views";
 import { CarouselRow } from "@/components/site/carousel-row";
-import { axesText, shownAxes } from "@/components/site/format";
+import { axesText } from "@/components/site/format";
+import { buyBoxItem } from "@/lib/site-catalog/family-lookup";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
 import { familyPrice } from "@/lib/site-catalog/listing-price";
 import { catalogForPage } from "@/lib/site-catalog/page";
@@ -67,17 +68,9 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
   }
   const pdfLayout = pdfLayoutFromContent(await getActiveContentV2());
   const instant = serverNowUtc();
-  const labels = new Map(family.axes.map((a) => [a.axis_key, a.label]));
-  const items = family.items.map((i) => ({
-    public_item_key: i.public_item_key,
-    variant_axes: i.variant_axes,
-    axes: shownAxes(family.axes.map((a) => ({ label: labels.get(a.axis_key) ?? a.axis_key, value: i.variant_axes[a.axis_key] ?? "" }))), // sans « pas de valeur » (option, accessoire)
-    image_sha256: i.public_media_refs[0] ?? null,
-    // 3.6 : l'image propre de la variante (celle qui n'est pas la vue principale de la famille), affichée quand on la choisit.
-    own_image_sha256: i.public_media_refs.find((sha) => sha !== family.image_main_sha256) ?? null,
-    rows: priceRows(catalog.c0Generation, i, instant),
-    ...drawnOf(i, family), // la nuance (et la teinte fine) viennent de la Factory ; le site ne devine rien
-  }));
+  // Axes montrés sans « pas de valeur » (option, accessoire), image propre de la variante (3.6), paliers à l'instant serveur, pastille de la Factory : la même
+  // projection que la lecture des articles du comparateur et du studio (E7, /api/site/families/items).
+  const items = family.items.map((i) => buyBoxItem(family, i, { rowsOf: (x) => priceRows(catalog.c0Generation, x, instant), drawnOf: (x) => drawnOf(x, family) }));
   const preselected = typeof article === "string" && items.some((i) => i.public_item_key === article) ? article : undefined;
   const schema = selectorAxes(family);
   // Revue BC3 F-06 : une référence demandée mais non portée par cette Famille n'est jamais remplacée en silence.
