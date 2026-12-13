@@ -205,3 +205,19 @@ test("B05 fiche : la quantité du produit n'est jamais transformée (« 1,5 » r
   assert.equal(input().props["aria-invalid"], true);
   assert.match(text(byTestId(b.tree(), "qty-price")[0]), /entière/);
 });
+
+test("P0-2 produit sur devis : « Commander seulement les accessoires » laisse ajouter les accessoires chiffrés au panier", () => {
+  const b = buyBox({ productAmount: null });
+  let tree = b.set("picked", { "PI-A0": "5" });
+  assert.equal(b.addButton(), undefined, "le produit sur devis est dans la configuration : pas d'achat, le devis est l'action principale");
+  assert.match(b.quoteButton().props.className, /bg-\[color:var\(--color-brand/);
+  tree = b.set("qty", "0");
+  assert.ok(b.addButton(), "accessoires seuls : le bouton d'ajout revient");
+  assert.equal(b.addButton().props.disabled, false);
+  assert.match(text(b.addButton()), /1 article/);
+  assert.match(b.quoteButton().props.className, /bg-white/, "le devis redevient l'action secondaire");
+  assert.equal(byTestId(tree, "accessories-only-hint").length, 0);
+  tree = b.set("picked", {});
+  assert.equal(text(byTestId(tree, "accessories-only-hint")[0]), "Cochez au moins un accessoire.", "accessoires seuls sans case cochée : l'invitation le dit");
+  assert.equal(b.addButton().props.disabled, true);
+});

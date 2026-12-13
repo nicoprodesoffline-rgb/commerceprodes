@@ -284,6 +284,9 @@ export function FamilyBuyBox({
   const quoteOnly =
     ((item.rows ?? []).length > 0 && (item.rows ?? []).every((r) => !r.selected && r.error_codes?.length === 1 && r.error_codes[0] === "QUOTE_ONLY")) ||
     (current?.state === "line" && current.line.error_codes?.length === 1 && current.line.error_codes[0] === "QUOTE_ONLY");
+  // Le produit sur devis ne s'achète pas : quand il est dans la configuration, le devis est l'action principale. En « accessoires seuls », il n'y est plus : les
+  // accessoires chiffrés restent achetables (02 UX-C10, V5).
+  const quoteFirst = quoteOnly && !productOff;
 
   /**
    * Ajoute au panier toutes les lignes voulues (le produit, puis les accessoires cochés) en UN geste, après un aperçu serveur de toutes : si une seule est
@@ -357,7 +360,7 @@ export function FamilyBuyBox({
   );
   const addButtons = (
     <>
-            {!quoteOnly && (hasAccessories ? (
+            {!quoteFirst && (hasAccessories ? (
             <div className="fixed inset-x-4 bottom-[72px] z-30 flex items-center gap-3 rounded-[3px] border border-line bg-white p-2 shadow-lg md:bottom-4 lg:static lg:z-auto lg:contents" data-testid="add-bar">
               <p className="tabular text-sm lg:hidden"><span className="text-ink-2">Total</span> <strong>{totalText}</strong></p>
               {addButton}
@@ -367,7 +370,7 @@ export function FamilyBuyBox({
               type="button"
               onClick={() => onAdd(true)}
               disabled={busy || !addable}
-              className={quoteOnly
+              className={quoteFirst
                 ? "min-h-[48px] w-full rounded-[3px] bg-[color:var(--color-brand,#a71c19)] px-5 py-3 font-semibold text-white hover:bg-[color:var(--color-brand-dark,#8f1815)] disabled:cursor-not-allowed disabled:opacity-50 lg:flex-1"
                 : `min-h-[48px] w-full rounded-[3px] border border-[color:var(--color-brand,#a71c19)] bg-white px-5 py-3 font-semibold text-[color:var(--color-brand,#a71c19)] hover:bg-[color:var(--color-brand-subtle,#f6e9e8)] disabled:cursor-not-allowed disabled:opacity-50${hasAccessories ? " lg:w-auto" : ""}`}
               data-testid="quote-from-family"
@@ -477,6 +480,7 @@ export function FamilyBuyBox({
                   <span className="tabular">{totalText}</span>
                 </p>
                 {comboFailed && <p role="status" className="text-xs text-caution" data-testid="summary-unavailable">Les prix ne peuvent pas être vérifiés pour le moment.</p>}
+                {productOff && pickedRows.length === 0 && <p className="text-ink-2" data-testid="accessories-only-hint">Cochez au moins un accessoire.</p>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 {addButtons}
