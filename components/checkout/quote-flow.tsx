@@ -147,7 +147,7 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
             {state.kind !== "ready" && state.kind !== "loading" && state.kind !== "empty" && <PreviewProblem kind={state.kind} codes={state.kind === "unavailable" ? [state.code] : state.kind === "refused" ? state.codes : ["NETWORK"]} onRetry={refresh} />}
             <QuoteLines lines={lines} state={state} onRemove={quote.removeLine} />
             {preview && shop && <div className="mb-2 overflow-hidden border border-line"><TaxTotals preview={preview} commerce={shop} option={DELIVERY_INCLUDED} /></div>}
-            {preview && !allowed && <p role="alert" className="form-error" data-testid="flow-blocked">Demande impossible : au moins un article est refusé ou sous le minimum de commande (voir sa ligne). Retirez-le ou corrigez la quantité depuis le panier.</p>}
+            {preview && !allowed && <p role="alert" className="form-error" data-testid="flow-blocked">Demande impossible : au moins un article est refusé ou sous le minimum de commande (voir sa ligne). Retirez la ligne, corrigez la quantité dans votre panier, puis « Reprendre les articles de mon panier ».</p>}
           </>
         )}
         {cart.lines.length > 0 && <CopyCartButton count={cart.lines.length} onCopy={() => quote.copyCart(cart.lines, cart.ackSequence)} />}
@@ -176,9 +176,14 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
         <label>Ne pas remplir<input type="text" name="website" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} /></label>
       </div>
 
+      {commerce.state.kind === "network" && (
+        <div role="alert" className="mt-4 text-sm" data-testid="shop-network">
+          <button type="button" onClick={commerce.refresh} className="outline-v4">Réessayer</button>
+        </div>
+      )}
       <div className="form-bottom">
         <small role="status" aria-live="polite" data-testid="submit-status">
-          {statusText({ sending, state, hasLines, blocked, needsReview, shopReady: !!shop })}
+          {statusText({ sending, state, hasLines, blocked, needsReview, shop: commerce.state.kind })}
           {blocked === "free" && <> <Link href="/contact" className="underline" data-testid="quote-free-blocked">Nous écrire depuis la page contact</Link>.</>}
         </small>
         <button type="submit" className="v4-primary" disabled={!canSend} data-testid="submit">
@@ -189,11 +194,14 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
   );
 }
 
-function statusText(s: { sending: boolean; state: PreviewState; hasLines: boolean; blocked: "free" | "refs" | null; needsReview: boolean; shopReady: boolean }): string {
+function statusText(s: { sending: boolean; state: PreviewState; hasLines: boolean; blocked: "free" | "refs" | null; needsReview: boolean; shop: "loading" | "ready" | "not_ready" | "network" }): string {
   if (s.sending) return "Envoi en cours…";
   if (s.blocked === "free") return "La demande de devis sans article précis n'est pas encore ouverte en ligne : ajoutez un article depuis le catalogue ou votre panier, ou";
   if (s.blocked === "refs") return "Les exemples ajoutés à titre indicatif ne peuvent pas encore être transmis en ligne : retirez-les ou citez-les dans votre besoin.";
-  if (!s.shopReady) return "La demande en ligne n'est pas encore ouverte : les conditions de vente ne sont pas publiées. Rien n'a été enregistré.";
+  // Conditions de vente : chargement, panne (avec « Réessayer ») et vraiment non publiées sont trois états distincts (relecture SOURCES « BB »).
+  if (s.shop === "loading") return "Chargement des conditions de vente…";
+  if (s.shop === "network") return "Les conditions de vente ne se chargent pas pour le moment : rien n'a été envoyé.";
+  if (s.shop === "not_ready") return "La demande en ligne n'est pas encore ouverte : les conditions de vente ne sont pas publiées. Rien n'a été enregistré.";
   if (s.state.kind === "loading") return "Vérification des prix…";
   if (s.state.kind !== "ready") return "Envoi suspendu : les prix ne peuvent pas être vérifiés pour le moment.";
   if (s.needsReview) return "Envoi bloqué : vérifiez d'abord les nouveaux prix.";

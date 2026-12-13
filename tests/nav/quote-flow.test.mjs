@@ -231,3 +231,49 @@ test("recherche d'exemples : serveur existant (/api/site/search), cinq résultat
     globalThis.fetch = before;
   }
 });
+
+test("BB : conditions de vente en chargement, en panne (avec Réessayer) ou non publiées : trois messages distincts, envoi impossible", () => {
+  const seen = {};
+  for (const kind of ["loading", "network", "not_ready"]) {
+    const h = hooks();
+    let refreshed = 0;
+    const real = load("components/cart/use-cart-preview.ts", { "@/components/cart/cart-provider": { useCart() {} }, "@/components/site/api": { previewCart() {} } });
+    const mod = load("components/checkout/quote-flow.tsx", {
+      react: h.react, "next/link": "a",
+      "@/components/cart/cart-provider": { useCart: () => ({ ready: true, lines: CART, ackSequence: 9, acknowledge() {}, clear() {} }) },
+      "@/components/checkout/quote-draft": { useQuoteDraft: () => ({ draft: { ack_sequence: 9, lines: DRAFT, refs: [] }, acknowledge() {}, removeLine() {}, clear() {}, copyCart() {}, addRef() {}, removeRef() {} }) },
+      "@/components/cart/use-cart-preview": { quoteAllowed: real.quoteAllowed, belowMinimum: real.belowMinimum, usePreview: (lines) => ({ state: { kind: "ready", preview: { catalogue_sequence: 9, accepted: true, lines: lines.map((l) => pl(l)), total_amount: "10.00" } }, lines, stale: false, refresh() {} }) },
+      "@/components/cart/cart-summary": { PreviewProblem: stub(() => null), StaleBanner: stub(() => null) },
+      "@/components/cart/tax-totals": { TaxTotals: stub(() => null), taxAmounts: () => ({ amounts: { total_ttc: "12.00" } }) },
+      "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind }, needsReconfirm: false, refresh: () => { refreshed += 1; } }) },
+      "@/components/checkout/contact-fields": { EMPTY_CONTACT: {}, ContactFields: stub(() => null), ErrorSummary: stub(() => null), validateContact: () => ({}), contactBody: () => ({}) },
+      "@/components/checkout/account-book-prefill": { useAccountBook: () => null },
+      "@/components/site/use-opening-metrics": { useOpeningMetrics() {} },
+      "@/components/checkout/result-panel": { ResultPanel: stub(() => null) },
+      "@/components/checkout/submit": { RECONFIRM: new Set(), Submitter: class { send() { return assert.fail("aucun envoi"); } } },
+    });
+    h.reset();
+    const t = mod.QuoteFlow({});
+    seen[kind] = text(expand(t, (n) => n.props?.["data-testid"] === "submit-status")[0]);
+    assert.equal(submitBtn(t).props.disabled, true, kind);
+    const retry = expand(t, (n) => n.props?.["data-testid"] === "shop-network");
+    assert.equal(retry.length, kind === "network" ? 1 : 0, `Réessayer seulement en panne (${kind})`);
+    if (kind === "network") { nodes(retry[0], (n) => n.type === "button")[0].props.onClick(); assert.equal(refreshed, 1); }
+  }
+  assert.match(seen.loading, /Chargement des conditions de vente/);
+  assert.match(seen.network, /ne se chargent pas/);
+  assert.match(seen.not_ready, /ne sont pas publiées/);
+  assert.doesNotMatch(seen.loading + seen.network, /ne sont pas publiées/);
+});
+
+test("CC : le motif de blocage indique un chemin qui marche ; « Reprendre » rajoute bien une ligne retirée du brouillon", () => {
+  const t = flow({ draftLines: [line("PI-00000000B", "vert", 3)], codes: ["PRICE_WINDOW_UNAVAILABLE"], minimum: 5 }).render();
+  assert.match(text(t), /Retirez la ligne, corrigez la quantité dans votre panier, puis « Reprendre les articles de mon panier »/);
+  const Q = load("components/checkout/quote-draft.ts", {});
+  const A = line("PI-00000000A", "rouge", 3);
+  const draft = Q.replacedWith([A], 9);
+  const removed = { ...draft, lines: [] };
+  const again = Q.withCartCopied(removed, [{ ...A, quantity: 7 }], 9);
+  assert.equal(again.added, 1);
+  assert.equal(again.draft.lines[0].quantity, 7, "la quantité corrigée du panier");
+});

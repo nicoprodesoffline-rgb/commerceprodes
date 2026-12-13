@@ -32,7 +32,7 @@ export default async function QuotePage() {
             <span className="overline">Votre conseiller</span>
             <h2 id="conseiller-h">On s&apos;occupe de la recherche.</h2>
             <ol>
-              <li><b>01</b><div><strong>Décrivez votre besoin</strong><p>Même sans référence précise.</p></div></li>
+              <li><b>01</b><div><strong>Décrivez votre besoin</strong><p>Avec un article du catalogue ou de votre panier. Un besoin sans référence ? <Link href="/contact" className="underline">Écrivez-nous</Link>.</p></div></li>
               <li><b>02</b><div><strong>Nous recherchons pour vous</strong><p>Des solutions adaptées à votre projet.</p></div></li>
               <li><b>03</b><div><strong>Recevez une proposition</strong><p>Un devis sur mesure, sans obligation d&apos;achat.</p></div></li>
             </ol>
