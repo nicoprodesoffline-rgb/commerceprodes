@@ -51,7 +51,7 @@ export function ListingControls({ formId, action, query, hidden, filters, choice
                       <input type="checkbox" name={g.param} value={o.value} defaultChecked={(choice?.[g.param] ?? []).includes(o.value)} />
                       {tint && <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-full border border-line-strong" style={tint} />}
                       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{o.text ?? o.value}</span>
-                      <span className="text-ink-3">({o.families})</span>
+                      <span className="text-ink-3">{o.families}</span>
                     </label>
                   </li>
                 );
