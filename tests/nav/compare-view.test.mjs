@@ -174,7 +174,9 @@ test("UX-C13 : la barre compte les configurations (jamais « 3 produits » pour 
   const bar = (slots) => {
     const { CompareBar } = load("components/site/compare-bar.tsx", {
       "next/link": "a",
-      "@/components/site/local-list": { KEYS: { compare: "c" }, LIMITS: { c: 4 }, clearList() {}, useCompareSlots: () => slots },
+      "@/components/site/local-list": { KEYS: { compare: "c" }, LIMITS: { c: 4 }, clearList() {}, useCompareSlots: () => slots, removeCompareSlot() {} },
+      "@/components/site/use-families": { useFamilies: () => ({ status: "loading" }) },
+      "@/components/site/media-image": { MediaImage: () => null },
     });
     return CompareBar();
   };
@@ -222,4 +224,34 @@ test("B16 (décision de l'Owner du 13/12) : caractéristiques publiques alignée
   assert.deepEqual(rows("table-concorde"), ["MatièreChêne", "Assise—"], "même lignes, tiret si absente");
   assert.deepEqual(rows("banc-rivage~1"), ["Matière—", "Assise—"]);
   assert.equal(v.col("banc-rivage").props.style.gridRow, "span 11", "8 lignes fixes + 2 caractéristiques + délai : sous-grille alignée");
+});
+
+test("UX-C13 (finition V5) : une miniature par configuration, image de la famille relue au serveur, « × » qui retire CETTE configuration seulement", () => {
+  const removed = [], asked = [];
+  const bar = (slots, state) => {
+    const { CompareBar } = load("components/site/compare-bar.tsx", {
+      "next/link": "a",
+      "@/components/site/local-list": { KEYS: { compare: "c" }, LIMITS: { c: 4 }, clearList() {}, useCompareSlots: () => slots, removeCompareSlot: (id) => removed.push(id) },
+      "@/components/site/use-families": { useFamilies: (slugs) => { asked.push(slugs); return state; } },
+      "@/components/site/media-image": { MediaImage: function MediaImage() { return null; } },
+    });
+    return CompareBar();
+  };
+  const ready = { status: "ready", missing: [], families: [{ slug: "banc-rivage", name: "Banc Rivage", imageSha: "a".repeat(64) }, { slug: "table-concorde", name: "Table Concorde", imageSha: null }] };
+  let tree = bar(THREE, ready);
+  assert.deepEqual(asked.at(-1), ["banc-rivage", "table-concorde"], "une lecture par famille, pas par copie");
+  const minis = byTestId(tree, "compare-mini");
+  assert.deepEqual(minis.map((m) => m.props["data-slot"]), THREE.map((s) => s.id), "une miniature par configuration, dans l'ordre des colonnes");
+  const image = (m) => nodes(m, (n) => typeof n.type === "function" && n.type.name === "MediaImage")[0].props;
+  assert.equal(image(minis[0]).sha256, "a".repeat(64));
+  assert.equal(image(minis[1]).sha256, null, "sans image publiée : case neutre");
+  const remove = (m) => nodes(m, (n) => n.type === "button")[0];
+  assert.deepEqual(minis.map((m) => remove(m).props["aria-label"]), ["Retirer Banc Rivage (configuration 1) du comparateur", "Retirer Table Concorde du comparateur", "Retirer Banc Rivage (configuration 2) du comparateur"]);
+  remove(minis[2]).props.onClick();
+  assert.deepEqual(removed, ["banc-rivage~1"], "le × retire cette configuration, pas la famille entière");
+  // Familles pas encore relues (ou lecture en panne) : les miniatures restent, neutres, avec un libellé sans adresse technique.
+  tree = bar(THREE.slice(0, 1), { status: "unavailable" });
+  const mini = byTestId(tree, "compare-mini")[0];
+  assert.equal(image(mini).sha256, null);
+  assert.equal(remove(mini).props["aria-label"], "Retirer ce produit du comparateur");
 });

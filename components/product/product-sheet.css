@@ -9,7 +9,13 @@
   }
 }
 
-/* La barre du comparateur (fixe, en bas) ne recouvre jamais la dernière ligne de la fiche (01 UX-C01). */
+/* La barre du comparateur (fixe, en bas, miniatures comprises) ne recouvre jamais la dernière ligne de la fiche (01 UX-C01) : sur mobile elle est posée
+   au-dessus de la navigation basse (56 px) et peut tenir sur deux rangées. */
 body:has([data-testid="compare-bar"]) [data-testid="product-page"] ~ :last-child {
-  margin-bottom: 7rem;
+  margin-bottom: 10rem;
+}
+@media (min-width: 768px) {
+  body:has([data-testid="compare-bar"]) [data-testid="product-page"] ~ :last-child {
+    margin-bottom: 7rem;
+  }
 }
