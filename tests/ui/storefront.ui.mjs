@@ -997,26 +997,28 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.waitForFunction(() => document.querySelector("[data-testid=top-categories]")?.getAttribute("data-more-right") === "false");
     await page.context().close();
 
-    // Mobile : la catégorie « Mobilier » a une sous-catégorie ; une seule rangée de pastilles (Tout · courante · sous-catégories · autres), pas de seconde rangée.
+    // V5 (spec 01 §5.1) : la liste de l'univers « Mobilier » (une racine : son adresse seule montre l'atlas, sa liste est à ?produits=1). Mobile : UNE seule
+    // rangée, la barre des univers (« Tous les produits » · univers…), où la sous-catégorie suit l'univers courant ; la grille des sous-catégories est masquée.
     await scene("F_SIMPLE_READY.activate_first");
     const mobile = await newPage(VIEWPORTS.mobile);
-    await mobile.goto(BASE + "/categorie/mobilier");
-    const pills = mobile.getByTestId("category-pills");
-    await pills.waitFor();
-    const labels = await pills.locator("a").allInnerTexts();
-    assert.equal(labels[0], "Tout");
-    assert.match(labels[1] ?? "", /Mobilier/, "la catégorie courante vient juste après « Tout »");
-    assert.match(labels[2] ?? "", /Chaises/, "puis sa sous-catégorie");
+    await mobile.goto(BASE + "/categorie/mobilier?produits=1");
+    const strip = mobile.getByTestId("catstrip");
+    await strip.waitFor();
+    const labels = await strip.locator("a").allInnerTexts();
+    assert.equal(labels[0], "Tous les produits");
+    assert.match(labels[1] ?? "", /Mobilier/, "l'univers courant, dans l'ordre publié");
+    assert.match(labels[2] ?? "", /Chaises/, "puis sa sous-catégorie, dans la même rangée");
     assert.equal(await mobile.getByTestId("subcategory-pill").count(), 1);
     assert.equal(await mobile.locator('nav[aria-label="Sous-catégories"]').isVisible(), false, "plus de seconde rangée de sous-catégories sur mobile");
-    assert.equal(await mobile.getByTestId("category-sidebar").isVisible(), false);
+    assert.equal(await mobile.getByTestId("category-sidebar").count(), 0, "plus de barre latérale des catégories (V5)");
     await shot(mobile, "U16-categorie-mobile-une-rangee");
     assert.ok((await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)));
     await mobile.context().close();
-    // Ordinateur : les sous-catégories restent affichées en pastilles sous le titre.
+    // Ordinateur : les sous-catégories restent en liens sous le titre ; la barre des univers ne les répète pas.
     const desktop = await newPage(VIEWPORTS.desktop);
-    await desktop.goto(BASE + "/categorie/mobilier");
+    await desktop.goto(BASE + "/categorie/mobilier?produits=1");
     assert.equal(await desktop.locator('nav[aria-label="Sous-catégories"]').isVisible(), true);
+    assert.equal(await desktop.getByTestId("subcategory-pill").isVisible(), false);
     await desktop.context().close();
   });
 

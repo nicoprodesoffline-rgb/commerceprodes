@@ -38,7 +38,7 @@ function load(file) {
   return read(path.join(root, file));
 }
 const { CatalogIndex } = load("components/catalog/catalog-index.tsx");
-const { viewHref } = load("components/catalog/listing-layout.tsx");
+const { viewHref, CatStrip } = load("components/catalog/listing-layout.tsx");
 
 const fam = (slug, name, date) => ({ slug, name, items: [], ...(date ? { first_published_at_utc: date } : {}) });
 const FAMILIES = [fam("a", "Banc", "2026-10-01T00:00:00Z"), fam("b", "Armoire"), fam("c", "Table", "2026-12-01T00:00:00Z"), fam("d", "Chaise", "2026-11-01T00:00:00Z")];
@@ -78,4 +78,15 @@ test("index G : une ligne par famille, configuration et prix du produit, « Choi
   assert.match(out, /Sur devis/);
   assert.match(out, />—</, "configuration absente : un tiret, jamais une case vide");
   assert.doesNotMatch(out, /Matière/);
+});
+
+test("barre des univers : une seule rangée ; les sous-catégories de la rubrique suivent l'univers courant (affichées sur mobile seulement)", () => {
+  const out = renderToStaticMarkup(React.createElement(CatStrip, { roots: [{ key: "mobilier", name: "Mobilier" }, { key: "signaletique", name: "Signalétique" }], current: "mobilier", subcategories: [{ key: "chaises", name: "Chaises" }] }));
+  const links = [...out.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1]);
+  assert.deepEqual(links, ["Tous les produits", "Mobilier", "Chaises", "Signalétique"]);
+  assert.match(out, /href="\/categorie\/mobilier" aria-current="true"/);
+  assert.match(out, /href="\/categorie\/chaises" class="cx-strip-sub" data-testid="subcategory-pill"/);
+  const css = fs.readFileSync(path.join(root, "components/catalog/catalog.css"), "utf8");
+  assert.match(css, /\.cx-catstrip a\.cx-strip-sub \{ display: none; \}/, "masquées sur ordinateur (la grille des sous-catégories y est)");
+  assert.match(css, /@media \(max-width: 760px\) \{[^}]*\}[\s\S]*?\.cx-catstrip a\.cx-strip-sub \{ display: flex; \}\n  \.category-children \{ display: none; \}/, "sur mobile : dans la barre, et la grille masquée");
 });

@@ -104,7 +104,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
           {record?.intro_text && <p className="whitespace-pre-line [overflow-wrap:anywhere]">{record.intro_text}</p>}
         </div>
       )}
-      <CatStrip roots={nav.menu.map((n) => ({ key: n.key, name: n.name }))} current={rootKey} />
+      <CatStrip roots={nav.menu.map((n) => ({ key: n.key, name: n.name }))} current={rootKey} subcategories={children.map((c) => ({ key: c.key, name: c.name }))} />
       <FilterLayout
         filters={<>
           {allFamilies.length > 0 && <ListingControls formId="category-filters" action={`/categorie/${key}`} query={query} filters={groups} choice={choice} basis={catalogBasis(allFamilies)} hidden={{ ...context, ...(query.view === "liste" ? { vue: "liste" } : {}) }} />}
