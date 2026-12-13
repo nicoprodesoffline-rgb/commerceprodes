@@ -131,6 +131,7 @@ test("panier : « Demander un devis » copie les lignes du panier dans le brouil
   const started = [];
   const cartCalls = [];
   const mod = load("components/cart/cart-view.tsx", {
+    react: hooks().react,
     "next/link": "a",
     "@/components/cart/account-cart-notice": { AccountCartNotice: () => null },
     "@/components/cart/cart-provider": { useCart: () => ({ ready: true, ackSequence: 9, acknowledge: () => cartCalls.push("ack"), setQuantity: () => cartCalls.push("qty"), remove: () => cartCalls.push("remove"), accountSync: { status: "off" } }) },
@@ -139,7 +140,7 @@ test("panier : « Demander un devis » copie les lignes du panier dans le brouil
     "@/components/cart/tax-totals": { TaxTotals: () => null },
     "@/components/cart/use-cart-preview": { quoteAllowed: () => true, useCartPreview: () => ({ state: { kind: "ready", preview: { catalogue_sequence: 10, accepted: false, lines: CART.map(pl) } }, lines: CART, stale: false, refresh() {} }) },
     "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "loading" }, needsReconfirm: false }) },
-    "@/components/checkout/quote-draft": { startQuote: (l, s) => { started.push([l, s]); return true; } },
+    "@/components/checkout/quote-draft": { QUOTE_REFUSED: "refus", startQuote: (l, s) => { started.push([l, s]); return true; } },
   });
   const tree = mod.CartView();
   const go = byTestId(tree, "go-quote");

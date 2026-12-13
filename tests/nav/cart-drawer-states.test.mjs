@@ -70,6 +70,7 @@ const realPreview = load("components/cart/use-cart-preview.ts", {
 function drawer(state, lines = [A, B], stale = false) {
   let refreshed = 0;
   const mod = load("components/cart/cart-drawer.tsx", {
+    react: { ...React, useEffect() {}, useRef: (current) => ({ current }), useState: (initial) => [typeof initial === "function" ? initial() : initial, () => {}] },
     "next/link": "a",
     "next/navigation": { usePathname: () => "/" },
     "@/components/cart/cart-provider": { CART_ADDED_EVENT: "x", CartCount: () => null, MAX_QUANTITY: 1000000, useCart: () => ({ setQuantity() {}, remove() {}, add() {} }) },

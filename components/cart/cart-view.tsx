@@ -6,6 +6,7 @@
  * « Passer commande » si toutes les lignes sont chiffrées, sinon « Demander un devis » seulement.
  */
 import Link from "next/link";
+import { useState } from "react";
 import { AccountCartNotice } from "@/components/cart/account-cart-notice";
 import { useCart } from "@/components/cart/cart-provider";
 import { cartScreen } from "@/lib/site-accounts/cart-sync";
@@ -13,12 +14,13 @@ import { CartLines, PreviewProblem, StaleBanner } from "@/components/cart/cart-s
 import { TaxTotals } from "@/components/cart/tax-totals";
 import { quoteAllowed, useCartPreview } from "@/components/cart/use-cart-preview";
 import { useCommerce } from "@/components/checkout/use-commerce";
-import { startQuote } from "@/components/checkout/quote-draft";
+import { QUOTE_REFUSED, startQuote } from "@/components/checkout/quote-draft";
 
 export function CartView() {
   const { ready, ackSequence, acknowledge, setQuantity, remove, accountSync } = useCart();
   const { state, lines, refresh, stale } = useCartPreview();
   const commerce = useCommerce();
+  const [quoteRefused, setQuoteRefused] = useState(false);
 
   if (!ready || (state.kind === "loading" && lines.length === 0)) return <p className="text-ink-3" role="status">Chargement du panier…</p>;
   const screen = cartScreen(accountSync.status, lines.length);
@@ -43,7 +45,12 @@ export function CartView() {
   const canOrder = !!preview && !stale && preview.accepted && !commerce.needsReconfirm;
   const canQuote = !!preview && !stale && quoteAllowed(preview);
   // 03 UX-C15/C16 : « Demander un devis » copie les lignes du panier dans le brouillon de devis (le panier ne change pas), puis ouvre /devis.
-  const toQuote = () => { if (preview) startQuote(lines, ackSequence ?? preview.catalogue_sequence); };
+  // Copie refusée (plus de 200 lignes) : pas de navigation vers /devis sur un ancien brouillon ; le refus est dit ici.
+  const toQuote = (e: React.MouseEvent) => {
+    if (preview && startQuote(lines, ackSequence ?? preview.catalogue_sequence)) return;
+    e.preventDefault();
+    setQuoteRefused(true);
+  };
 
   return (
     <div className="space-y-6">
@@ -80,6 +87,7 @@ export function CartView() {
         )}
         <Link href="/" className="inline-flex h-[44px] items-center px-2 text-ink-2 underline">Continuer mes achats</Link>
       </div>
+      {quoteRefused && <p role="alert" className="text-sm text-signal" data-testid="quote-refused">{QUOTE_REFUSED}</p>}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { CART_ADDED_EVENT, CartCount, MAX_QUANTITY, useCart, type CartRecall } f
 import { totalWithBasis } from "@/components/cart/cart-summary";
 import { quoteAllowed, useCartPreview, type PreviewState } from "@/components/cart/use-cart-preview";
 import { previewCart } from "@/components/site/api";
-import { startQuote } from "@/components/checkout/quote-draft";
+import { QUOTE_REFUSED, startQuote } from "@/components/checkout/quote-draft";
 import { codeMessage, codesMessage } from "@/components/site/codes";
 import { MediaImage } from "@/components/site/media-image";
 import { isUnpricedOnly, QUOTE_ONLY_CODE } from "@/lib/site-catalog/quote-only";
@@ -113,6 +113,7 @@ const CELL: Record<DrawerLineState["kind"], string> = { checking: "Vérification
 
 export function DrawerBody({ onClose }: { onClose: () => void }) {
   const { setQuantity, remove, ackSequence } = useCart();
+  const [quoteRefused, setQuoteRefused] = useState(false);
   const { state, lines, stale, refresh } = useCartPreview();
   const preview = state.kind === "ready" ? state.preview : null;
   const order = lines.map((l, i) => ({ l, i })).sort((a, b) => a.l.family_name.localeCompare(b.l.family_name, "fr", { sensitivity: "base" }) || a.i - b.i);
@@ -182,10 +183,11 @@ export function DrawerBody({ onClose }: { onClose: () => void }) {
               {canOrder ? (
                 <Link href="/commande" onClick={onClose} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-order">Finaliser la commande →</Link>
               ) : canQuote ? (
-                <Link href="/devis" onClick={() => { if (preview) startQuote(lines, ackSequence ?? preview.catalogue_sequence); onClose(); }} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-quote">Demander un devis →</Link>
+                <Link href="/devis" onClick={(e) => { if (preview && startQuote(lines, ackSequence ?? preview.catalogue_sequence)) { onClose(); return; } e.preventDefault(); setQuoteRefused(true); }} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-quote">Demander un devis →</Link>
               ) : null}
               <Link href="/panier" onClick={onClose} className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[9px] border border-line-strong bg-white px-4 font-medium hover:bg-surface">Voir le panier complet</Link>
             </div>
+            {quoteRefused && <p role="alert" className="text-xs text-signal" data-testid="quote-refused">{QUOTE_REFUSED}</p>}
           </div>
         </>
       )}
@@ -196,6 +198,7 @@ export function DrawerBody({ onClose }: { onClose: () => void }) {
 /** DA6 : « Ajouté au panier », la ligne ajoutée, les accessoires à ajouter aussi, puis les deux suites. Un accessoire passe par l'aperçu serveur avant d'entrer. */
 export function RecallBody({ recall, onClose }: { recall: CartRecall; onClose: () => void }) {
   const { add, ackSequence } = useCart();
+  const [quoteRefused, setQuoteRefused] = useState(false);
   const { state, lines, stale } = useCartPreview();
   const preview = state.kind === "ready" ? state.preview : null;
   const canOrder = !!preview && !stale && preview.accepted;
@@ -266,8 +269,9 @@ export function RecallBody({ recall, onClose }: { recall: CartRecall; onClose: (
         {canOrder ? (
           <Link href="/commande" onClick={onClose} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-order">Finaliser la commande →</Link>
         ) : canQuote ? (
-          <Link href="/devis" onClick={() => { if (preview) startQuote(lines, ackSequence ?? preview.catalogue_sequence); onClose(); }} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-quote">Demander un devis →</Link>
+          <Link href="/devis" onClick={(e) => { if (preview && startQuote(lines, ackSequence ?? preview.catalogue_sequence)) { onClose(); return; } e.preventDefault(); setQuoteRefused(true); }} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-quote">Demander un devis →</Link>
         ) : null}
+        {quoteRefused && <p role="alert" className="basis-full text-xs text-signal" data-testid="quote-refused">{QUOTE_REFUSED}</p>}
       </div>
     </div>
   );

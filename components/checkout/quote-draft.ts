@@ -181,6 +181,9 @@ export function startQuote(lines: readonly DraftLine[], catalogueSequence: numbe
   return true;
 }
 
+/** Ce que disent le panier et le tiroir quand `startQuote` refuse : aucune navigation vers /devis. */
+export const QUOTE_REFUSED = "Rien n’a été envoyé au devis : une demande compte 200 lignes au plus. Votre panier n’a pas changé.";
+
 export type QuoteDraftApi = {
   draft: QuoteDraft;
   copyCart: (cart: readonly DraftLine[], cartAck: number | null) => { added: number; skipped: number; tooMany: boolean };
