@@ -5,6 +5,7 @@ import "@/components/catalog/catalog.css";
 import { CatalogCards, catalogCardData } from "@/components/catalog/catalog-card";
 import { CatStrip, CategoryChildren, FilterLayout, ViewToggle } from "@/components/catalog/listing-layout";
 import { CatalogIndex } from "@/components/catalog/catalog-index";
+import { Atlas } from "@/components/catalog/atlas";
 import { ListingControls } from "@/components/catalog/listing-controls";
 import { ListingSort } from "@/components/catalog/listing-sort";
 import { Pager } from "@/components/catalog/pager";
@@ -55,15 +56,19 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const nav = navigationOf(catalog);
   const cat = nav.node(key);
   if (!cat) notFound();
+  const now = serverNowUtc();
+  const shop = await getShopSettings();
+  const noveltySlugs = new Set(novelFamilies(catalog.families, now, shop.noveltyDays, shop.noveltyCount).map((f) => f.slug));
+  // Atlas D (spec 01 UX-C04) : un univers (racine) se parcourt d'abord ; sa liste de familles est à ?produits=1. Les autres rubriques sont des listes.
+  const productsView = typeof sp["produits"] === "string";
+  if (cat.parentKey === null && !productsView) return <Atlas catalog={catalog} nav={nav} root={cat} now={now} novelties={noveltySlugs} />;
+  const context: Record<string, string> = cat.parentKey === null ? { produits: "1" } : {};
   const children = nav.visibleChildren(cat.key);
   const slugs = new Set(nav.familySlugs(cat.key));
   // Ordre par défaut = celui que la Factory a donné à la rubrique (cercle 3, 3.21) ; le tri choisi par le visiteur reste possible.
   const bySlug = new Map(catalog.families.map((f) => [f.slug, f]));
   const record = catalog.categories.find((c) => c.category_key === key);
-  const now = serverNowUtc();
   // CA-5 : l'ordre par défaut de la rubrique (gamme propre, promotions, nouveautés, le reste ; le rangement à la main joue à l'intérieur de chaque groupe), à l'instant servi.
-  const shop = await getShopSettings();
-  const noveltySlugs = new Set(novelFamilies(catalog.families, now, shop.noveltyDays, shop.noveltyCount).map((f) => f.slug));
   const allFamilies = orderRubric(nav.familySlugs(cat.key).flatMap((slug) => { const f = bySlug.get(slug); return f && slugs.has(slug) ? [f] : []; }), key, now, noveltySlugs);
   // CA-6 a : l'image choisie dans la Factory, sinon celle de la première famille dans l'ordre de la rubrique (avant les filtres et le tri du visiteur).
   const image = rubricImage(record?.image_sha256, allFamilies);
@@ -71,7 +76,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const groups = filtersOf(allFamilies);
   const families = applyFilters(allFamilies, groups, choice);
   const listing = listFamilies(families, query, (f) => familyPrice(catalog, f, now));
-  const pageParams: Record<string, string> = {};
+  const pageParams: Record<string, string> = { ...context };
   if (query.minRaw.trim() !== "") pageParams["prix_min"] = query.minRaw;
   if (query.maxRaw.trim() !== "") pageParams["prix_max"] = query.maxRaw;
   if (query.sort !== "pertinence") pageParams["tri"] = query.sort;
@@ -102,7 +107,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       <CatStrip roots={nav.menu.map((n) => ({ key: n.key, name: n.name }))} current={rootKey} />
       <FilterLayout
         filters={<>
-          {allFamilies.length > 0 && <ListingControls formId="category-filters" action={`/categorie/${key}`} query={query} filters={groups} choice={choice} basis={catalogBasis(allFamilies)} {...(query.view === "liste" ? { hidden: { vue: "liste" } } : {})} />}
+          {allFamilies.length > 0 && <ListingControls formId="category-filters" action={`/categorie/${key}`} query={query} filters={groups} choice={choice} basis={catalogBasis(allFamilies)} hidden={{ ...context, ...(query.view === "liste" ? { vue: "liste" } : {}) }} />}
           <div className="mt-4 hidden lg:block"><QuickOrder /></div>
         </>}
         toolbar={<>

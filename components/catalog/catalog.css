@@ -180,6 +180,66 @@
   .cx-mini-actions button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
 }
 
+/* Atlas D (catalogue.css .cx-atlas*, design-v5.css) */
+.cx-mobile-only { display: none; }
+.cx-atlas { display: grid; grid-template-columns: 255px minmax(0, 1fr); gap: 26px; align-items: start; }
+.cx-atlas aside { min-width: 0; }
+.cx-atlas aside ul { list-style: none; margin: 0; padding: 0; }
+.cx-atlas-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0 14px; border-bottom: 1px solid var(--cx-line); }
+.cx-atlas-heading h2 { font-size: 14px; font-weight: 640; letter-spacing: 0; margin: 0; }
+.cx-atlas-heading span { font-size: 11px; color: var(--cx-muted); }
+.cx-root { display: grid; grid-template-columns: 26px minmax(0, 1fr) 16px; align-items: center; gap: 8px; padding: 12px 8px; border-bottom: 1px solid var(--cx-line); min-height: 45px; }
+.cx-root span { font-size: 13px; font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; }
+.cx-root small { color: var(--cx-muted); font-size: 10px; font-weight: 550; }
+.cx-root:hover span { color: var(--cx-red); }
+.cx-root.on { background: var(--cx-soft); border-left: 2px solid var(--cx-red); padding-left: 6px; }
+.cx-root.on span { font-weight: 650; }
+.cx-root.on svg { color: var(--cx-red); }
+.cx-atlas-feature { display: grid; grid-template-columns: 1fr 1.15fr; min-height: 195px; background: #f0eee9; }
+.cx-atlas-copy { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 12px; padding: 25px 28px; min-width: 0; }
+.cx-atlas-copy h2 { font-size: 34px; letter-spacing: -.04em; margin: 0; overflow-wrap: anywhere; }
+.cx-atlas-copy p { color: var(--cx-muted); font-size: 13px; max-width: 34ch; }
+.cx-atlas-media { min-width: 0; position: relative; min-height: 195px; }
+.cx-atlas-media > img, .cx-atlas-media > div { position: absolute; inset: 0; width: 100%; height: 100%; max-height: 250px; object-fit: cover; background: transparent; }
+.cx-atlas-neutral { background: #e2dfd8; display: flex; justify-content: center; align-items: center; padding: 24px; font-size: 24px; color: var(--cx-muted); text-align: center; overflow-wrap: anywhere; }
+.cx-category-panel { padding-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; }
+.cx-atlas-cat { min-width: 0; }
+.cx-category { padding: 11px 0; border-bottom: 1px solid var(--cx-line); display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; }
+.cx-category b { font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
+.cx-category:hover b { color: var(--cx-red); }
+.cx-category svg { color: var(--cx-red); flex: none; }
+.cx-atlas-sub { display: flex; flex-direction: column; gap: 5px; padding: 6px 0 10px; font-size: 12px; color: var(--cx-muted); }
+.cx-atlas-sub a { overflow-wrap: anywhere; }
+.cx-atlas-sub a:hover { color: var(--cx-red); }
+.cx-atlas-products { margin-top: 26px; }
+.cx-sectionhead { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 13px; }
+.cx-sectionhead h2 { font-size: 22px; margin: 0; }
+@media (pointer: coarse) {
+  .cx-atlas-sub { gap: 0; }
+  .cx-atlas-sub a { min-height: 44px; display: flex; align-items: center; }
+}
+@media (max-width: 1100px) {
+  .cx-atlas { grid-template-columns: 210px minmax(0, 1fr); gap: 20px; }
+  .cx-atlas-products .cx-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cx-category-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .cx-mobile-only { display: flex; gap: 8px; align-items: stretch; margin-bottom: 14px; }
+  .cx-mobile-only select { width: 100%; max-width: 100%; min-height: 40px; padding: 8px; border: 1px solid var(--cx-line); background: #fff; }
+  .cx-atlas { grid-template-columns: 1fr; gap: 14px; }
+  .cx-atlas aside { display: none; }
+  .cx-atlas-feature { grid-template-columns: 1fr; min-height: 0; }
+  .cx-atlas-media { order: -1; min-height: 150px; }
+  .cx-atlas-media > img, .cx-atlas-media > div { max-height: none; }
+  .cx-atlas-neutral { min-height: 0; }
+  .cx-atlas-copy { padding: 19px; gap: 8px; }
+  .cx-atlas-copy h2 { font-size: 28px; }
+  .cx-category-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; padding-top: 8px; }
+  .cx-category { padding: 9px 0; }
+  .cx-category b { font-size: 12px; }
+  .cx-atlas-products .cx-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Écrans tactiles : cibles de 44 px par une zone élargie invisible, sans grossir le dessin (UX-C01, gardes existantes) */
 @media (pointer: coarse) {
   .cx-fav { gap: 10px; }
