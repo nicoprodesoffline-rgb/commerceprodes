@@ -3,6 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buyBoxItem, familyItems, lookUpItems, parseItemsSlugs, publicCharacteristics, ITEMS_LOOKUP_MAX } from "../../lib/site-catalog/family-lookup.ts";
+import { load } from "./load-ts.mjs";
+
+// Le parseur C0 tel que le site le lit (fixture-source.ts) ; chargé par transpilation (il porte des propriétés de paramètre).
+const { parseBytes, utf8 } = load("c0/ts/src/jsonc.ts");
 
 const reserved = (label) => label.startsWith("Filtre : ") || ["pastille", "teinte", "reflet"].includes(label.trim().toLowerCase());
 const item = (key, axes, extra = {}) => ({
@@ -45,6 +49,30 @@ test("E7 B16 : caractéristiques publiques = famille puis article qui l'emporte 
   ]);
   assert.deepEqual(publicCharacteristics(family, family.items[1], reserved), [{ label: "Matière", value: "Acier" }, { label: "Poids", value: "20 kg" }]);
   assert.deepEqual(publicCharacteristics({ ...family, characteristics: undefined }, item("PI-X", {}), reserved), [], "catalogue v1 : aucune caractéristique, jamais une erreur");
+});
+
+/** La règle de React pour les props d'un composant client (isSimpleObject) : tout objet a Object.prototype ; un prototype nul fait échouer la page entière. */
+function plainProps(value, where) {
+  if (Array.isArray(value)) return value.forEach((v, n) => plainProps(v, `${where}[${n}]`));
+  if (value === null || typeof value !== "object") return;
+  assert.equal(Object.getPrototypeOf(value), Object.prototype, `${where} : objet ordinaire attendu (React refuse un prototype nul en props d'un composant client)`);
+  for (const [key, v] of Object.entries(value)) plainProps(v, `${where}.${key}`);
+}
+
+test("P0 (EC, 13/12, digest 4021152921) : lu par le parseur C0 (objets à prototype nul), le catalogue sort de la projection de la fiche et de E7 en objets ordinaires", () => {
+  const parsed = parseBytes(utf8(JSON.stringify(family)), 1 << 20);
+  assert.equal(Object.getPrototypeOf(parsed.characteristics[0]), null, "le parseur C0 rend bien des objets à prototype nul (la cause)");
+  assert.equal(Object.getPrototypeOf(parsed.items[0].variant_axes), null);
+  for (const it of parsed.items) {
+    const characteristics = publicCharacteristics(parsed, it, reserved);
+    assert.ok(characteristics.every((c) => Object.getPrototypeOf(c) === Object.prototype), `${it.public_item_key} : caractéristiques copiées`);
+    // Même assemblage que la page famille (app/famille/[slug]/page.tsx) : projection de la fiche, puis caractéristiques publiques.
+    plainProps({ ...buyBoxItem(parsed, it, projection), characteristics }, `items[${it.public_item_key}]`);
+  }
+  assert.deepEqual(publicCharacteristics(parsed, parsed.items[0], reserved), [
+    { label: "Matière", value: "Acier" }, { label: "Poids", value: "18 kg" }, { label: "Assise", value: "Bois" },
+  ], "même contenu qu'avec des objets ordinaires");
+  plainProps(familyItems(parsed, { ...projection, schema: [], openingKey: undefined }), "E7");
 });
 
 test("E7 : la famille lue porte son schéma, son ouverture déterministe, son délai, et chaque article son lot X+Y ; ses caractéristiques seulement si la règle des libellés réservés est donnée", () => {

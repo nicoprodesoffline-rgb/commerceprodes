@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const root = new URL("../../", import.meta.url);
@@ -592,5 +593,76 @@ test("R05 (EC, 13/12) : « ?quantite= » est lu une fois puis retiré de l'adres
     assert.deepEqual(replaced, [], "adresse déjà propre : aucune réécriture");
   } finally {
     globalThis.window = saved;
+  }
+});
+
+// Décision EC du 13/12 (storefront:297-298) : la page servie porte le grand prix du palier retenu par selectPrice au serveur pour la quantité affichée,
+// avec data-rate-id et data-tier, qu'il y ait une grille ou non. Rendu serveur réel (React, sans effet ni aperçu).
+test("storefront:297-298 (EC, 13/12) : rendu serveur — grand prix du palier serveur, data-rate-id et data-tier, sans grille pour un prix unique", () => {
+  const { FamilyBuyBox } = load("components/product/family-buy-box.tsx", common(React, {
+    "@/components/product/variant-selector": { VariantSelector: () => null },
+    "@/components/product/accessory-picker": { AccessoryPicker: () => null, firstTierPrice: () => null },
+  }));
+  const html = renderToStaticMarkup(React.createElement(FamilyBuyBox, {
+    familyName: "Chaise inventée", familySlug: "chaise-inventee", schema: [],
+    items: [{ public_item_key: "PI-00000001R", variant_axes: {}, axes: [], image_sha256: null, rows: [{ ...tier(1, "38.50"), rate_id: "R-SIMPLE-1" }] }],
+  }));
+  assert.match(html, /data-testid="product-price" data-rate-id="R-SIMPLE-1" data-tier="1"/, "même marqueur que storefront.test.mjs:297, sur le grand prix");
+  assert.match(html, /38,50/);
+  assert.doesNotMatch(html, /Prix selon la quantité/, "prix unique sans prix barré : pas de grille (02 §9.1)");
+  const two = renderToStaticMarkup(React.createElement(FamilyBuyBox, {
+    familyName: "Chaise inventée", familySlug: "chaise-inventee", schema: [], initialQuantity: "3",
+    items: [{ public_item_key: "PI-00000001R", variant_axes: {}, axes: [], image_sha256: null, rows: [tier(1, "38.50"), tier(5, "30.00")] }],
+  }));
+  assert.doesNotMatch(two, /data-testid="product-price"/, "quantité affichée sans palier exact : aucun prix avant la réponse");
+  // Grille affichée (deux paliers) : c'est elle qui porte le marqueur ; le grand prix montre le palier sans le répéter (EC, 13/12 : un seul marqueur par palier).
+  const grid = renderToStaticMarkup(React.createElement(FamilyBuyBox, {
+    familyName: "Chaise inventée", familySlug: "chaise-inventee", schema: [],
+    items: [{ public_item_key: "PI-00000001R", variant_axes: {}, axes: [], image_sha256: null, rows: [tier(1, "38.50"), tier(5, "30.00")] }],
+  }));
+  assert.match(grid, /data-testid="product-price">38,50/);
+  assert.deepEqual([...grid.matchAll(/data-rate-id="([^"]+)" data-tier="(\d+)"/g)].map((m) => [m[1], Number(m[2])]), [["r1", 1], ["r5", 5]], "un seul marqueur par palier, celui de la grille");
+});
+
+test("D3 (EC, 13/12) : dès qu'une réponse arrive elle fait foi ; une nouvelle demande n'affiche plus le palier serveur, même exact", async () => {
+  const effects = [];
+  const timers = [];
+  const h = hooks();
+  const react = { ...h.react, useEffect(fn) { effects.push(fn); } };
+  const answer = { ...accepted("PI-1", 1, "38.50", "38.50"), selection: { ...accepted("PI-1", 1, "38.50", "38.50").selection, rate_id: "r1" } };
+  const { FamilyBuyBox } = load("components/product/family-buy-box.tsx", common(react, {
+    "@/components/site/api": { previewCart: async () => ({ status: 200, json: { accepted: true, catalogue_sequence: 1, lines: [answer] } }) },
+    "@/components/product/price-grid": { PriceGrid: () => null },
+    "@/components/product/variant-selector": { VariantSelector: function VariantSelector() { return null; } },
+    "@/components/product/accessory-picker": { AccessoryPicker: function AccessoryPicker() { return null; }, firstTierPrice: () => null },
+  }));
+  const props = { familyName: "Banc inventé", familySlug: "banc-invente", schema: [], items: [{ public_item_key: "PI-1", variant_axes: {}, axes: [], image_sha256: null, rows: [tier(1, "38.50"), tier(5, "30.00")] }] };
+  let tree;
+  const render = () => { h.reset(); effects.length = 0; tree = FamilyBuyBox(props); return tree; };
+  const head = () => byTestId(tree, "product-price")[0];
+  const ask = () => effects.find((fn) => String(fn).includes("previewCart"))();
+  const savedTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => { timers.push(fn); return 0; };
+  try {
+    render();
+    assert.match(text(head()), /38,50/, "avant toute réponse : le palier serveur de la quantité affichée");
+    assert.equal(head().props["data-rate-id"], undefined, "grille affichée : c'est elle qui porte le marqueur");
+    ask();
+    render();
+    assert.match(text(head()), /38,50/, "la première demande en cours le garde");
+    await timers.shift()();
+    props.items[0].rows.pop();
+    render();
+    assert.match(text(head()), /38,50/, "la réponse fait foi");
+    assert.equal(head().props["data-rate-id"], "r1", "grille masquée (un seul prix) : le grand prix porte le marqueur de la réponse");
+    assert.equal(head().props["data-tier"], 1, "data-tier : le palier qui porte le tarif de la réponse");
+    props.items[0].rows.push(tier(5, "30.00"));
+    h.setters[1]("5");
+    render();
+    ask();
+    render();
+    assert.equal(head(), undefined, "après une réponse, une nouvelle demande n'affiche aucun prix, même pour un palier exact (règles D3)");
+  } finally {
+    globalThis.setTimeout = savedTimeout;
   }
 });

@@ -114,7 +114,7 @@ const shownOf = (family: Family, item: Item): Shown[] =>
 export function buyBoxItem<Row>(family: Family, item: Item, p: Pick<ItemProjection<Row>, "rowsOf" | "drawnOf">): FamilyItemView<Row> {
   return {
     public_item_key: item.public_item_key,
-    variant_axes: item.variant_axes,
+    variant_axes: { ...item.variant_axes }, // copie ordinaire (props d'un composant client), même si le catalogue en fait déjà une
     axes: shownOf(family, item),
     image_sha256: item.public_media_refs[0] ?? null,
     // L'image propre de la variante (celle qui n'est pas la vue principale de la famille), affichée quand on la choisit.
@@ -124,9 +124,12 @@ export function buyBoxItem<Row>(family: Family, item: Item, p: Pick<ItemProjecti
   };
 }
 
-/** Caractéristiques publiques d'un article : celles de la famille, l'article l'emportant à libellé égal, puis les siennes ; sans libellé réservé ni valeur vide (B16). */
+/**
+ * Caractéristiques publiques d'un article : celles de la famille, l'article l'emportant à libellé égal, puis les siennes ; sans libellé réservé ni valeur vide (B16).
+ * Copies ordinaires : le parseur C0 rend des objets à prototype nul, que React refuse en props d'un composant client (P0 du 13/12, digest 4021152921).
+ */
 export function publicCharacteristics(family: Family, item: Item, reserved: (label: string) => boolean): Shown[] {
-  const keep = (list: readonly Shown[] | undefined) => (list ?? []).filter((c) => !reserved(c.label) && c.value.trim() !== "");
+  const keep = (list: readonly Shown[] | undefined) => (list ?? []).filter((c) => !reserved(c.label) && c.value.trim() !== "").map((c) => ({ label: c.label, value: c.value }));
   const own = keep(item.characteristics);
   const out = keep(family.characteristics).map((c) => own.find((o) => o.label === c.label) ?? c);
   for (const c of own) if (!out.some((o) => o.label === c.label)) out.push(c);

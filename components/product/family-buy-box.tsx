@@ -181,6 +181,8 @@ export function FamilyBuyBox({
   // Relecture PARCOURS (02 UX-C10) : la quantité du produit avant « Commander seulement les accessoires », rendue au retour si elle est encore valide.
   const [savedQty, setSavedQty] = useState<string | null>(null);
   const [qtyNote, setQtyNote] = useState<string | null>(() => startQuantity(initialQuantity, minimumQuantity(items.find((i) => i.public_item_key === selectedKey)?.rows ?? [])).note);
+  // Une réponse de l'aperçu est arrivée (ligne ou erreur) : dès lors elle seule donne le grand prix (décision EC du 13/12, storefront:297-298).
+  const [answered, setAnswered] = useState(false);
 
   function setQuantity(raw: string) {
     setQtyNote(null);
@@ -238,6 +240,7 @@ export function FamilyBuyBox({
       try {
         const r = await previewCart([{ public_item_key: item.public_item_key, variant_axes: item.variant_axes, quantity }], ctrl.signal);
         if (ctrl.signal.aborted) return; // demande remplacée entre-temps : réponse obsolète
+        setAnswered(true);
         const line = r.json?.lines?.[0];
         if (r.status === 200 && line && r.json) setQuote({ state: "line", line, sequence: r.json.catalogue_sequence, ...asked });
         else if (r.network) setQuote({ state: "error", text: codeMessage("NETWORK"), codes: ["NETWORK"], ...asked });
@@ -319,6 +322,13 @@ export function FamilyBuyBox({
         : null
       : null;
   const priced = current?.state === "line" && current.line.accepted && current.line.selection ? current.line : null;
+  // Décision EC du 13/12 (storefront:297-298) : avant la première réponse, le grand prix est le palier que selectPrice a retenu au serveur pour la quantité
+  // affichée EXACTEMENT, pour l'article affiché (même source que la grille, aucun calcul local) ; sinon aucun prix. Dès qu'une réponse arrive, elle fait foi (D3).
+  // Marqueur `data-rate-id` / `data-tier` : sur la grille quand elle est affichée, sinon sur le grand prix ; un seul marqueur par palier dans la page.
+  const opening =
+    !answered && item && quantity !== null && (quote.state === "idle" || (quote.state === "loading" && quote.key === item.public_item_key && quote.quantity === quantity))
+      ? item.rows.find((r) => r.selected && r.rate_id !== null && r.unit_amount !== null && r.tier_quantity === quantity) ?? null
+      : null;
   useEffect(() => {
     if (belowMinimum || quantity === null) return;
     if (current?.state === "error") reportCodes("family-price", current.codes);
@@ -499,11 +509,18 @@ export function FamilyBuyBox({
                   <>
                     <span className="block text-xs text-ink-2">{isPack ? "Prix du conditionnement" : "Prix unitaire"}</span>
                     {quoteOnly && <p className="text-2xl font-semibold text-ink" data-testid="product-price-quote">Prix sur devis</p>}
-                    {priced?.selection && (
-                      <p className="tabular text-[30px] font-[650] leading-tight tracking-[-0.035em] text-ink lg:text-[40px]" data-testid="product-price">
+                    {priced?.selection ? (
+                      <p className="tabular text-[30px] font-[650] leading-tight tracking-[-0.035em] text-ink lg:text-[40px]" data-testid="product-price" data-rate-id={showGrid ? undefined : priced.selection.rate_id} data-tier={showGrid ? undefined : item.rows.find((r) => r.rate_id === priced.selection!.rate_id)?.tier_quantity}>
                         {money(priced.selection.unit_amount)}
                         {basisLabel(priced.selection.tax_basis_or_status) && <span className="ml-[5px] text-[13px] font-normal tracking-normal text-ink-2" data-testid="price-basis">{basisLabel(priced.selection.tax_basis_or_status)}</span>}
                         {/* V5 : le prix est dit pour le conditionnement, dans le bloc du prix. */}
+                        {isPack && <span className="mt-1 block text-sm font-normal tracking-normal text-ink-2" data-testid="price-pack">{pack}</span>}
+                      </p>
+                    ) : opening && (
+                      // Avant la première réponse : le palier du serveur pour la quantité affichée (décision EC du 13/12, storefront:297-298).
+                      <p className="tabular text-[30px] font-[650] leading-tight tracking-[-0.035em] text-ink lg:text-[40px]" data-testid="product-price" data-rate-id={showGrid ? undefined : opening.rate_id!} data-tier={showGrid ? undefined : opening.tier_quantity}>
+                        {money(opening.unit_amount!)}
+                        {basisLabel(opening.tax_basis_or_status) && <span className="ml-[5px] text-[13px] font-normal tracking-normal text-ink-2" data-testid="price-basis">{basisLabel(opening.tax_basis_or_status)}</span>}
                         {isPack && <span className="mt-1 block text-sm font-normal tracking-normal text-ink-2" data-testid="price-pack">{pack}</span>}
                       </p>
                     )}

@@ -104,7 +104,10 @@ test("D3 : grand prix, indication de quantité et tableau partagent la sélectio
   assert.match(source, /price\(priced\.line_total, priced\.selection\.tax_basis_or_status\)/);
   assert.doesNotMatch(source, /const lowest|availableRows\.reduce|localeCompare/);
   const h = buyBox();
-  assert.equal(h.byId("product-price"), undefined, "Aucun prix avant la réponse");
+  // Décision EC du 13/12 (storefront:297-298) : avant la première réponse, le palier retenu par selectPrice au serveur pour la quantité affichée exactement.
+  assert.match(text(h.byId("product-price")), /amount-tier/, "avant la réponse : le palier du serveur pour la quantité affichée, jamais un calcul local");
+  assert.equal(h.byId("product-price").props["data-rate-id"], "rate-tier");
+  assert.equal(h.byId("product-price").props["data-tier"], 1);
   h.quote(1);
   let tree = h.render();
   assert.equal(nodes(tree, (node) => node.type === h.PriceGrid).length, 0, "V5 (02 §9.1) : un seul prix sans prix barré, pas de grille");
@@ -132,7 +135,9 @@ test("D3 : aucun grand prix pour une réponse obsolète, refusée, en erreur ou 
   const h = buyBox();
   h.quote(1, { state: "loading" });
   h.render();
-  assert.equal(h.byId("product-price"), undefined);
+  // Décision EC du 13/12 (storefront:297-298) : la première demande en cours garde le palier du serveur pour cette quantité exacte.
+  assert.match(text(h.byId("product-price")), /amount-tier/);
+  assert.equal(h.byId("product-price").props["data-rate-id"], "rate-tier");
   h.quote(1, { line: { public_item_key: "item-example-a", quantity: 7, accepted: true, selection: { unit_amount: "amount-other" } } });
   h.render();
   assert.equal(h.byId("product-price"), undefined);
@@ -153,6 +158,16 @@ test("D3 : aucun grand prix pour une réponse obsolète, refusée, en erreur ou 
   h.variant("item-example-b");
   h.render();
   assert.equal(h.byId("product-price"), undefined);
+});
+
+test("D3 (décision EC du 13/12, storefront:297-298) : avant la réponse, une quantité affichée sans palier exact n'a aucun prix", () => {
+  const h = buyBox();
+  h.quantity("3");
+  h.render();
+  assert.equal(h.byId("product-price"), undefined, "3 n'est pas un palier publié : rien avant la réponse, jamais le prix du palier 1");
+  h.quote(3, { state: "loading" });
+  h.render();
+  assert.equal(h.byId("product-price"), undefined, "ni pendant la demande");
 });
 
 // V5 (02 UX-C07 §7.1-7.2, 01 UX-C01 ; accord EC du 13/12) : intro pleine largeur AVANT les images (nom, puis « Réf. »), puis zone produit 6/6, galerie à gauche,
