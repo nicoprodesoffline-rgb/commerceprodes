@@ -1,21 +1,49 @@
 import type { Metadata } from "next";
-import { CheckoutFlow } from "@/components/checkout/checkout-flow";
+import Link from "next/link";
+import { QuoteFlow } from "@/components/checkout/quote-flow";
 import { accountBookEnabled } from "@/lib/site-accounts/book";
 import { ClosedNotice, onlineRequestClosed } from "@/components/checkout/closed-notice";
 import { MaintenanceClosed } from "@/components/layout/maintenance-banner";
 import { getShopSettings } from "@/lib/site-shop/source";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+import "@/components/checkout/transaction.css";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Demande de devis" };
 
+/**
+ * Devis express (V5 « devis B », 03 UX-C16) : intro et conseiller à gauche, formulaire 01/02/03 à droite ; empilés sur téléphone.
+ * Le téléphone n'est affiché que s'il est publié dans les réglages de la boutique (aucune coordonnée en dur). Fermetures existantes conservées.
+ */
 export default async function QuotePage() {
-  const { maintenance } = await getShopSettings();
+  const { maintenance, phone } = await getShopSettings();
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <Breadcrumbs items={[{ label: "Accueil", href: "/" }, { label: "Panier", href: "/panier" }, { label: "Demande de devis" }]} />
-      <h1 className="text-2xl font-semibold">Demande de devis</h1>
-      {maintenance.active ? <MaintenanceClosed message={maintenance.message} /> : onlineRequestClosed() ? <ClosedNotice /> : <CheckoutFlow mode="quote" book={accountBookEnabled()} />}
+    <div className="space-y-4">
+      <Breadcrumbs items={[{ label: "Accueil", href: "/" }, { label: "Devis express" }]} />
+      <div className="tx v5-quote-b">
+        <div className="quote-intro-v4">
+          <span className="overline">La recherche sur mesure</span>
+          <h1>Parlez-nous de votre projet.</h1>
+          <p>Un besoin précis ou une idée à construire ? Décrivez ce que vous cherchez. Un conseiller PRODES vous accompagne, gratuitement et sans engagement.</p>
+        </div>
+        <div className="quote-v4-layout">
+          {maintenance.active ? <div className="v4-form"><MaintenanceClosed message={maintenance.message} /></div> : onlineRequestClosed() ? <div className="v4-form"><ClosedNotice /></div> : <QuoteFlow book={accountBookEnabled()} />}
+          <aside className="quote-v4-aside" aria-labelledby="conseiller-h">
+            <span className="overline">Votre conseiller</span>
+            <h2 id="conseiller-h">On s&apos;occupe de la recherche.</h2>
+            <ol>
+              <li><b>01</b><div><strong>Décrivez votre besoin</strong><p>Même sans référence précise.</p></div></li>
+              <li><b>02</b><div><strong>Nous recherchons pour vous</strong><p>Des solutions adaptées à votre projet.</p></div></li>
+              <li><b>03</b><div><strong>Recevez une proposition</strong><p>Un devis sur mesure, sans obligation d&apos;achat.</p></div></li>
+            </ol>
+            <div className="quote-help">
+              <span>Vous préférez échanger ?</span>
+              {phone && <strong data-testid="shop-phone"><a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a></strong>}
+              <Link href="/contact" className="v4-text-link">Nous contacter →</Link>
+            </div>
+          </aside>
+        </div>
+      </div>
     </div>
   );
 }

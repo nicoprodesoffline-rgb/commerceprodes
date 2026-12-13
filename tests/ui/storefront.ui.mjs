@@ -293,8 +293,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.keyboard.type("STAGING_FIXTURE Contact");
     await page.keyboard.press("Tab");
     await page.keyboard.type("achats@example.invalid");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
+    await page.locator("#f-message").focus();
     await page.keyboard.type("Délai souhaité : fin novembre.");
     const seq = await tabTo(page, (i) => i.testid === "submit", 10);
     assertFocusVisible(seq, "bouton d'envoi");

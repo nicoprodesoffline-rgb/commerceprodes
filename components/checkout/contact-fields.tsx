@@ -73,10 +73,10 @@ const FIELDS: [keyof Contact, string, string, number, string, string][] = [
   ["phone", "Téléphone (facultatif)", "tel", 20, "tel", ""],
 ];
 
-export function ContactFields({ value, onChange, errors, showErrors, splitName = false }: { value: Contact; onChange: (c: Contact) => void; errors: FieldErrors; showErrors: boolean; splitName?: boolean }) {
+export function ContactFields({ value, onChange, errors, showErrors, splitName = false, hideLegend = false }: { value: Contact; onChange: (c: Contact) => void; errors: FieldErrors; showErrors: boolean; splitName?: boolean; hideLegend?: boolean }) {
   return (
     <fieldset className="grid gap-4 sm:grid-cols-2">
-      <legend className="mb-2 text-lg font-semibold">Vos coordonnées</legend>
+      <legend className={hideLegend ? "sr-only" : "mb-2 text-lg font-semibold"}>Vos coordonnées</legend>
       {FIELDS.map(([f, label, type, max, auto, hint]) => {
         const err = showErrors ? errors[f] : undefined;
         if (f === "contact_name" && splitName) {
