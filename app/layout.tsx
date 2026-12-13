@@ -3,7 +3,7 @@ import { CartProvider } from "@/components/cart/cart-provider";
 import { SiteFooter } from "@/components/layout/footer";
 import { CompareBar } from "@/components/site/compare-bar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
-import { AnnouncementBanner } from "@/components/layout/announcement";
+import { onlineRequestClosed } from "@/components/checkout/closed-notice";
 import { MaintenanceBanner } from "@/components/layout/maintenance-banner";
 import { SiteHeader } from "@/components/layout/site-header";
 import { navigationOf } from "@/components/site/catalog-views";
@@ -43,13 +43,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const universe = await loadUniverse();
   const shop = await getShopSettings();
   // Promotions et Nouveautés : une entrée de menu seulement s'il y a quelque chose à y voir (M07, N06).
+  // PRO-INTENS® : seulement si la Factory publie des familles de la gamme propre (`own_range`), même règle que la page de la gamme (spec 01 §2.1).
   const shopEntries: { href: string; label: string }[] = [];
   if (catalog) {
     const now = serverNowUtc();
+    if (catalog.families.some((f) => f.own_range === true)) shopEntries.push({ href: "/gamme-pro-intens", label: "PRO-INTENS®" });
     if (promoFamilies(catalog.families, now).length > 0) shopEntries.push({ href: "/promotions", label: "Promotions" });
     if (novelFamilies(catalog.families, now, shop.noveltyDays, shop.noveltyCount).length > 0) shopEntries.push({ href: "/nouveautes", label: "Nouveautés" });
   }
   const roots = catalog ? toMenu(navigationOf(catalog).menu) : [];
+  // Devis express mène au contact quand la demande en ligne est fermée (spec 01 §2.1 et §2.2).
+  const quoteHref = onlineRequestClosed() ? "/contact" : "/devis";
   return (
     <html lang="fr">
       <body className="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
@@ -60,15 +64,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </a>
         <MediaPolicyProvider showImages={imagesAllowed(catalog?.meta.data_label)}>
           <CartProvider>
-            <AnnouncementBanner shop={shop} />
             <MaintenanceBanner shop={shop} />
-            <SiteHeader categories={roots} universe={universe} shop={shop} shopEntries={shopEntries} />
+            <SiteHeader categories={roots} shop={shop} shopEntries={shopEntries} quoteHref={quoteHref} />
             <main id="contenu" tabIndex={-1} className="site-frame site-main flex-1">
               {children}
             </main>
-            <SiteFooter meta={catalog?.meta ?? null} basis={catalog ? catalogBasis(catalog.families, catalog.meta.payload_sha256) : "NOT_DECLARED"} shop={shop} />
+            <SiteFooter meta={catalog?.meta ?? null} basis={catalog ? catalogBasis(catalog.families, catalog.meta.payload_sha256) : "NOT_DECLARED"} shop={shop} universe={universe} shopEntries={shopEntries} quoteHref={quoteHref} />
             <CompareBar />
-            <MobileBottomNav />
+            <MobileBottomNav quoteHref={quoteHref} />
           </CartProvider>
         </MediaPolicyProvider>
       </body>

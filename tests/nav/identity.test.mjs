@@ -26,8 +26,10 @@ test("coque publique : politique média branchée et bandeau interne retiré", (
   assert.doesNotMatch(layout, /staging-banner/);
   assert.doesNotMatch(header, /démonstration|staging-banner|dataLabel/);
   assert.match(layout, /<MediaPolicyProvider showImages=\{imagesAllowed\(catalog\?\.meta\.data_label\)\}>/);
-  assert.match(header, /width=\{48\} height=\{48\}/);
-  assert.match(read("components/layout/utility-bar.tsx"), /bg-brand/);
+  // V5, spec 01 UX-C02 §2.1 : logo (symbole 37 px) et ligne utilitaire blanche à trait fin.
+  assert.match(header, /width=\{37\} height=\{37\}/);
+  assert.doesNotMatch(read("components/layout/utility-bar.tsx"), /bg-brand/);
+  assert.match(read("app/globals.css"), /\.site-utility \{ background: #fff; border-bottom: 1px solid #dedfe1;/);
   assert.match(read("components/layout/live-search.tsx"), /MediaImage/);
   assert.doesNotMatch(read("components/layout/live-search.tsx"), /<img\b/);
 });

@@ -978,23 +978,15 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await addRootCategories(DB, 14);
     const page = await newPage(VIEWPORTS.desktop);
     await page.goto(BASE + "/");
-    const bar = page.getByTestId("top-categories");
-    await bar.waitFor();
-    await page.waitForFunction(() => document.querySelector("[data-testid=top-categories]")?.getAttribute("data-more-right") === "true");
-    assert.equal(await bar.getAttribute("data-more-left"), "false");
-    assert.equal(await page.getByTestId("top-categories-prev").count(), 0, "rien à gauche au départ");
-    const next = page.getByTestId("top-categories-next");
-    await next.waitFor();
-    assert.equal((await next.boundingBox()) !== null, true);
-    await shot(page, "U16-barre-categories-debordement");
-    await next.click();
-    await page.waitForFunction(() => document.querySelector("[data-testid=top-categories]")?.getAttribute("data-more-left") === "true");
-    assert.ok((await bar.locator("ul").evaluate((e) => e.scrollLeft)) > 0, "la barre a défilé");
-    await page.getByTestId("top-categories-prev").waitFor();
+    // V5 (spec 01 UX-C02 §2.1 et §2.2) : plus de rangée de catégories dans l'en-tête ; chaque univers est dans le méga-menu « Catalogue ».
+    assert.equal(await page.getByTestId("top-categories").count(), 0, "pas de rangée de catégories dans l'en-tête");
+    const menu = page.getByTestId("category-menu");
+    await menu.getByRole("button", { name: /Catalogue/ }).click();
+    const roots = menu.locator('ul[data-level="1"] .mega-root');
+    await roots.first().waitFor();
+    assert.ok((await roots.count()) >= 14, "les univers ajoutés sont tous dans le menu");
+    await shot(page, "U16-mega-menu-univers");
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "la page ne défile pas en largeur");
-    // Aller jusqu'au bout : la flèche de droite disparaît.
-    await bar.locator("ul").evaluate((e) => e.scrollTo({ left: e.scrollWidth }));
-    await page.waitForFunction(() => document.querySelector("[data-testid=top-categories]")?.getAttribute("data-more-right") === "false");
     await page.context().close();
 
     // V5 (spec 01 §5.1) : la liste de l'univers « Mobilier » (une racine : son adresse seule montre l'atlas, sa liste est à ?produits=1). Mobile : UNE seule
