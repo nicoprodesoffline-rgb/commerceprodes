@@ -163,7 +163,7 @@ test("champs facultatifs : libellé, alternatif accessible, page masquée servie
 
 test("sans dossier éditorial : accueil historique, aucune barre, vrai 404", async () => {
   await withServer(undefined, async () => {
-    const home = await get("/"); assert.equal(home.status, 200); assert.match(home.text, /Nos univers produits/); assert.equal(universe(home.text), "");
+    const home = await get("/"); assert.equal(home.status, 200); assert.match(home.text, /Explorer le catalogue/); /* V5, 01 UX-C03 §5 (accord EC) */ assert.equal(universe(home.text), "");
     assert.equal((await get("/p/demo")).status, 404);
   });
 });

@@ -61,7 +61,7 @@ function render(sections, { promo = ["f3", "f5"] } = {}) {
     "@/lib/site-catalog/listing-price": { familyPrice: () => ({ amount: "10.00", basis: "HT" }), familyUnpriced: () => "QUOTE_ONLY" },
     "@/lib/site-catalog/media-policy": { imagesAllowed: () => true },
     "@/lib/site-catalog/basis": { catalogBasis: () => "HT" },
-    "@/lib/site-catalog/merchandising": { isPromoNow: (f) => promo.includes(f.slug) },
+    "@/lib/site-catalog/merchandising": { isPromoNow: (f) => promo.includes(f.slug), novelFamilies: () => [] },
     "@/components/checkout/closed-notice": { onlineRequestClosed: () => false },
     "@/components/site/catalog-views": { navigationOf: (c) => buildNavigation(c.categories, c.families), familyCard: (f) => ({ slug: f.slug, name: f.name, description: "", imageSha: "", variantCount: 1 }) },
   };
@@ -113,6 +113,8 @@ test("B12 : une référence absente retire sa carte, jamais le bloc ; sans produ
   assert.doesNotMatch(html, /À découvrir au catalogue/);
   const fallback = await render([]);
   assert.match(fallback, /id="familles"[^>]*>.*À découvrir au catalogue/s);
+  assert.match(fallback, /class="cx-cards"/, "repli en cartes E (décision EC)");
+  assert.doesNotMatch(fallback, /free-delivery|Livraison incluse<\/span>/, "aucun badge de livraison écrit en dur sur les cartes");
   assert.doesNotMatch(fallback, /home-rail|home-offers|home-dated/, "aucun rail ni offre sans bloc publié");
 });
 

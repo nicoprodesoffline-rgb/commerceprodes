@@ -1,3 +1,6 @@
+/* Cartes E du repli « À découvrir au catalogue » : la feuille du catalogue, sans import supplémentaire dans la page. */
+@import "../catalog/catalog.css";
+
 /*
  * Accueil V5, composition F (spec 01 UX-C03). Valeurs transcrites des règles GAGNANTES de la maquette figée, dans l'ordre de la cascade :
  * da.css (hero, services), editorial.css, editorial-e.css (palette minérale), editorial-f.css (rythme), v1/design-v5.css. Couleurs de marque et de

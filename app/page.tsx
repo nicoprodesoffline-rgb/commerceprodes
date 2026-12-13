@@ -7,10 +7,10 @@ import { livePage, selectionFamilies } from "@/lib/site-content/blocks";
 import { editorialMetadata } from "@/lib/site-content/metadata";
 import type { Section } from "@/lib/site-content/model";
 import { isLocalLink } from "@/lib/site-content/validate";
-import { FamilyGrid } from "@/components/home/family-card";
+import { CatalogCards, catalogCardData } from "@/components/catalog/catalog-card";
 import { HeroCarousel, type HeroSlide } from "@/components/home/hero-carousel";
 import { BigRail, Campaign, OffersBelt, Services, UniverseIndex, type HomeFamily } from "@/components/home/home-v5";
-import { familyCard, navigationOf } from "@/components/site/catalog-views";
+import { navigationOf } from "@/components/site/catalog-views";
 import { count } from "@/components/site/format";
 import { onlineRequestClosed } from "@/components/checkout/closed-notice";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
@@ -20,7 +20,7 @@ import { catalogBasis } from "@/lib/site-catalog/basis";
 import type { Family } from "@/lib/site-catalog/catalog";
 import { catalogForPage } from "@/lib/site-catalog/page";
 import { getShopSettings } from "@/lib/site-shop/source";
-import { isPromoNow } from "@/lib/site-catalog/merchandising";
+import { isPromoNow, novelFamilies } from "@/lib/site-catalog/merchandising";
 
 export const dynamic = "force-dynamic";
 const HOME_FAMILIES = 12;
@@ -105,7 +105,9 @@ export default async function HomePage() {
   // 7. Rails grand format : les blocs « product_carousel », dans l'ordre publié.
   const carousels = sections.filter((s): s is Extract<Section, { type: "product_carousel" }> => s.type === "product_carousel");
   carousels.forEach((s) => used.add(s));
+  // Repli (décision EC C, puis cartes E : une seule carte sur l'accueil, sans badge écrit en dur).
   const fallback = carousels.length === 0 ? catalog.families.slice(0, HOME_FAMILIES) : [];
+  const novelties = fallback.length > 0 ? new Set(novelFamilies(catalog.families, now, shop.noveltyDays, shop.noveltyCount).map((f) => f.slug)) : new Set<string>();
 
   const rest = sections.filter((s) => !used.has(s));
   return (
@@ -117,9 +119,9 @@ export default async function HomePage() {
       <UniverseIndex title={gridBlock?.data.title || "Explorer le catalogue"} universes={universes} />
       {dated.map((s, i) => <BigRail key={`d${i}`} id={`home-dated-${i}`} title={s.data.title ?? ""} families={resolve(selectionFamilies(s, now)).map(home)} dated />)}
       {carousels.map((s, i) => <BigRail key={`c${i}`} id={`home-rail-${i}`} eyebrow="Sélection pour vos projets" title={s.data.title || "Chaque espace a ses besoins"} families={resolve(s.data.families).map(home)} />)}
-      {fallback.length > 0 && <section id="familles" aria-labelledby="fam-h" className="mag-section">
-        <h2 id="fam-h" className="commerce-section-title mb-6">À découvrir au catalogue</h2>
-        <FamilyGrid prices families={fallback.map(f => ({ ...familyCard(f), from: familyPrice(catalog, f, now) }))} label="Produits à découvrir" />
+      {fallback.length > 0 && <section id="familles" aria-labelledby="fam-h" className="mag-section cx-main">
+        <div className="cx-sectionhead"><h2 id="fam-h">À découvrir au catalogue</h2></div>
+        <CatalogCards label="Produits à découvrir" cards={fallback.map((f) => catalogCardData(f, { catalog, nav, now, novelties, price: familyPrice(catalog, f, now) }))} />
       </section>}
       {page && rest.length > 0 && <div className="mag-section"><PageSections page={{ ...page, sections: rest }} catalog={catalog} /></div>}
     </div>
