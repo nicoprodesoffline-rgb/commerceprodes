@@ -30,8 +30,13 @@ function useSlugsRead<T>(path: string, slugs: string[]): SlugsRead<T> {
     setState({ status: "loading" });
     fetch(`${path}?slugs=${encodeURIComponent(key)}`, { signal: controller.signal, credentials: "same-origin" })
       .then(async (r) => {
-        if (r.status === 503) return setState({ status: "unavailable" });
-        if (!r.ok) throw new Error(String(r.status));
+        if (!r.ok) {
+          // Corps d'erreur lu quand même : laissé en plan, le navigateur garde la requête ouverte (escape.ui du 14/12).
+          await r.json().catch(() => null);
+          if (controller.signal.aborted) return;
+          if (r.status === 503) return setState({ status: "unavailable" });
+          throw new Error(String(r.status));
+        }
         const body = (await r.json()) as { families: T[]; missing: string[] };
         setState({ status: "ready", families: body.families, missing: body.missing });
       })

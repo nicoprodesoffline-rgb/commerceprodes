@@ -7,9 +7,18 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { BASE, withServer } from "../nav/nav-server.mjs";
 import { ESCAPE_FILE, ESCAPE_FIXTURE, HOSTILE, removeEscapeFixture, writeEscapeFixture } from "./basis-fixtures.mjs";
+import { load } from "../nav/load-ts.mjs";
 
 const require = createRequire(path.join(process.env.PLAYWRIGHT_DIR ?? "", "/"));
 const { chromium } = require("playwright");
+const { publicCommerce } = load("lib/site-commerce/public.ts");
+/** Conditions de vente publiées que le test sert au navigateur pour afficher le récapitulatif de /commande (aucune base dans cette course) : le document de la suite
+ * d'interface (tests/ui/site-setup.mjs, installCommerce), passé par publicCommerce comme le fait GET /api/site/commerce. */
+const SERVED_COMMERCE = publicCommerce({
+  commerce_sequence: 1, tax_rate: "20.00", delivery_rendez_vous: { label: "Livraison sur rendez-vous", amount_ht: "20.00" },
+  payment: { cheque: { label: "Chèque", instructions: "Texte d'attente." }, virement: { label: "Virement", instructions: "Texte d'attente." }, mandat_administratif: { label: "Mandat", instructions: "Texte d'attente." } },
+  privacy_notice: { version: "m1", text: "Texte d'attente." }, cgv_version: "c1",
+});
 let browser;
 before(async () => {
   writeEscapeFixture();
@@ -78,14 +87,28 @@ describe("textes de famille hostiles — affichés en texte sur toutes les pages
       assert.equal((await page.evaluate(() => document.querySelector("h1").innerHTML)).includes("<img"), false, "h1 : pas de balise <img> dans le DOM (le texte est échappé)");
       await page.getByRole("button", { name: "Ajouter au panier" }).click();
       await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
-      // Chaque page porte le nom de la famille : carte « Produits à découvrir » (accueil sans contenu éditorial), carte de la rubrique et des résultats, ligne du panier et du récapitulatif.
-      for (const [url, label] of [["/", "accueil"], ["/categorie/signaletique", "rubrique"], ["/recherche?q=Chaise", "recherche"], ["/panier", "panier"], ["/commande", "commande"]]) {
+      // Chaque page porte le nom de la famille : carte « Produits à découvrir » (accueil sans contenu éditorial), carte de la rubrique et des résultats, ligne du panier.
+      // « Réseau calme » sert aussi de garde : une requête du site jamais terminée le fait dépasser (corps d'un 503 non lu sur /panier et /commande, 14/12).
+      for (const [url, label] of [["/", "accueil"], ["/categorie/signaletique", "rubrique"], ["/recherche?q=Chaise", "recherche"], ["/panier", "panier"]]) {
         await page.goto(BASE + url);
         await page.waitForLoadState("networkidle");
         await assertNothingInjected(page, label, t);
         await assertShownAsText(page, ['Chaise <b>gras</b> & "guillemets"'], label, t);
       }
-      await assertShownAsText(page, ['Chaise <b>gras</b> & "guillemets"'], "commande (récapitulatif)");
+      // /commande sans base : les conditions de vente ne se chargent pas ; la page le dit, sans récapitulatif (P2-2 PARCOURS, 13/12). Rien n'y est injecté.
+      await page.goto(`${BASE}/commande`);
+      await page.waitForLoadState("networkidle");
+      await page.getByTestId("shop-network").waitFor();
+      await assertNothingInjected(page, "commande (conditions en panne)", t);
+      // Récapitulatif de /commande : il ne s'affiche qu'avec des conditions de vente publiées. Seule GET /api/site/commerce est servie par le test (SERVED_COMMERCE) ;
+      // le panier, l'aperçu des prix et le récapitulatif restent ceux du site. Attente d'un état final : la ligne du récapitulatif qui porte le nom, jamais un délai.
+      await page.route("**/api/site/commerce", (route) => route.fulfill({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify(SERVED_COMMERCE) }));
+      await page.goto(`${BASE}/commande`);
+      await page.waitForLoadState("load");
+      await page.getByTestId("cart-line").filter({ hasText: 'Chaise <b>gras</b> & "guillemets"' }).first().waitFor();
+      await assertNothingInjected(page, "commande (récapitulatif)", t);
+      await assertShownAsText(page, ['Chaise <b>gras</b> & "guillemets"'], "commande (récapitulatif)", t);
+      await page.unroute("**/api/site/commerce");
       // La requête de recherche aussi : réfléchie en texte, jamais exécutée.
       await page.goto(`${BASE}/recherche?q=${encodeURIComponent("<img src=x onerror=window.__pwned=1>")}`);
       await assertNothingInjected(page, "recherche réfléchie", t);
