@@ -16,6 +16,7 @@ import { listFamilies, parseListingQuery } from "@/lib/site-catalog/listing";
 import { count } from "@/components/site/format";
 import { familyPrice } from "@/lib/site-catalog/listing-price";
 import { catalogForPage } from "@/lib/site-catalog/page";
+import { catalogBasis } from "@/lib/site-catalog/basis";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Catalogue" };
@@ -49,7 +50,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <div className="cx-title"><div><h1>{all ? "Tous les produits" : <>Résultats pour « <span data-testid="search-term">{q}</span> »</>}</h1></div></div>
       <CatStrip roots={nav.menu.map((n) => ({ key: n.key, name: n.name }))} current={null} />
       <FilterLayout
-        filters={<ListingControls formId="search-filters" action="/recherche" query={query} hidden={{ ...(all ? {} : { q }), ...(query.view === "liste" ? { vue: "liste" } : {}) }} />}
+        filters={<ListingControls formId="search-filters" action="/recherche" query={query} basis={catalogBasis(catalog.families, catalog.meta.payload_sha256)} hidden={{ ...(all ? {} : { q }), ...(query.view === "liste" ? { vue: "liste" } : {}) }} />}
         toolbar={<>
           <div className="cx-left">
             <p role="status" className="cx-total" data-testid="search-count">

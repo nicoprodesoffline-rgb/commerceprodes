@@ -21,6 +21,7 @@ import { rubricImage } from "@/lib/site-catalog/rubric-image";
 import { getShopSettings } from "@/lib/site-shop/source";
 import { familyPrice } from "@/lib/site-catalog/listing-price";
 import { catalogForPage } from "@/lib/site-catalog/page";
+import { catalogBasis } from "@/lib/site-catalog/basis";
 import { MediaImage } from "@/components/site/media-image";
 import { absolute, categoryPath, publicOrigin } from "@/lib/seo/seo";
 
@@ -101,7 +102,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       <CatStrip roots={nav.menu.map((n) => ({ key: n.key, name: n.name }))} current={rootKey} />
       <FilterLayout
         filters={<>
-          {allFamilies.length > 0 && <ListingControls formId="category-filters" action={`/categorie/${key}`} query={query} filters={groups} choice={choice} {...(query.view === "liste" ? { hidden: { vue: "liste" } } : {})} />}
+          {allFamilies.length > 0 && <ListingControls formId="category-filters" action={`/categorie/${key}`} query={query} filters={groups} choice={choice} basis={catalogBasis(allFamilies)} {...(query.view === "liste" ? { hidden: { vue: "liste" } } : {})} />}
           <div className="mt-4 hidden lg:block"><QuickOrder /></div>
         </>}
         toolbar={<>
