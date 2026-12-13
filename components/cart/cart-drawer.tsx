@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CART_ADDED_EVENT, CartCount, MAX_QUANTITY, useCart, type CartRecall } from "@/components/cart/cart-provider";
 import { totalWithBasis } from "@/components/cart/cart-summary";
-import { quoteAllowed, useCartPreview } from "@/components/cart/use-cart-preview";
+import { quoteAllowed, useCartPreview, type PreviewState } from "@/components/cart/use-cart-preview";
 import { previewCart } from "@/components/site/api";
-import { codesMessage } from "@/components/site/codes";
+import { codeMessage, codesMessage } from "@/components/site/codes";
 import { MediaImage } from "@/components/site/media-image";
-import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
+import { isUnpricedOnly, QUOTE_ONLY_CODE } from "@/lib/site-catalog/quote-only";
+import { lineMessages } from "@/lib/site-business/cart-minimum";
+import type { PreviewLineJson } from "@/lib/site-business/client-types";
 import { axesText, price } from "@/components/site/format";
 
 /**
@@ -85,13 +87,40 @@ export function CartDrawerButton() {
   );
 }
 
-function DrawerBody({ onClose }: { onClose: () => void }) {
+/**
+ * État affiché d'une ligne (02 §9.2, 03 UX-C15, audit B06) : vérification en cours, panne (aperçu impossible), chiffrée, vrai « sur devis » (QUOTE_ONLY),
+ * prix non disponible (PRICE_WINDOW_UNAVAILABLE, minimum nommé s'il y a lieu) ou refus (cause traduite). Une panne ou un refus n'est JAMAIS « sur devis ».
+ */
+export type DrawerLineState =
+  | { kind: "checking" }
+  | { kind: "outage" }
+  | { kind: "priced"; amount: string }
+  | { kind: "quote" }
+  | { kind: "unpriced"; messages: string[] }
+  | { kind: "refused"; messages: string[] };
+
+export function drawerLineState(state: PreviewState, pl: PreviewLineJson | undefined): DrawerLineState {
+  if (state.kind === "loading" || state.kind === "empty") return { kind: "checking" };
+  if (state.kind !== "ready" || !pl) return { kind: "outage" };
+  if (pl.accepted && pl.selection && pl.line_total) return { kind: "priced", amount: price(pl.line_total, pl.selection.tax_basis_or_status) };
+  if (pl.error_codes.length === 1 && pl.error_codes[0] === QUOTE_ONLY_CODE) return { kind: "quote" };
+  const messages = lineMessages(pl, codeMessage);
+  return isUnpricedOnly(pl.error_codes) ? { kind: "unpriced", messages } : { kind: "refused", messages: messages.length ? messages : [codesMessage(pl.error_codes)] };
+}
+
+const CELL: Record<DrawerLineState["kind"], string> = { checking: "Vérification…", outage: "Prix non vérifiable", priced: "", quote: "Sur devis", unpriced: "Prix non disponible", refused: "—" };
+
+export function DrawerBody({ onClose }: { onClose: () => void }) {
   const { setQuantity, remove } = useCart();
-  const { state, lines, stale } = useCartPreview();
+  const { state, lines, stale, refresh } = useCartPreview();
   const preview = state.kind === "ready" ? state.preview : null;
   const order = lines.map((l, i) => ({ l, i })).sort((a, b) => a.l.family_name.localeCompare(b.l.family_name, "fr", { sensitivity: "base" }) || a.i - b.i);
   const canOrder = !!preview && !stale && preview.accepted;
   const canQuote = !!preview && !stale && quoteAllowed(preview);
+  const outage = state.kind === "unavailable" || state.kind === "refused" || state.kind === "network";
+  const priced = preview ? preview.lines.filter((l) => l.accepted && l.selection && l.line_total).length : 0;
+  const totalLabel = preview && priced < lines.length ? `Total des lignes chiffrées (${priced} sur ${lines.length})` : "Total";
+  const totalValue = state.kind === "loading" ? "Vérification des prix…" : outage ? "Non vérifiable" : preview && preview.accepted && preview.total_amount ? totalWithBasis(preview) : "—";
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
@@ -108,8 +137,9 @@ function DrawerBody({ onClose }: { onClose: () => void }) {
           <ul className="flex-1 divide-y divide-line overflow-y-auto" aria-label="Lignes du panier">
             {order.map(({ l, i }) => {
               const pl = preview?.lines[i];
+              const st = drawerLineState(state, pl);
               return (
-                <li key={`${l.public_item_key}-${i}`} className="space-y-2 px-4 py-3" data-testid="drawer-line">
+                <li key={`${l.public_item_key}-${i}`} className="space-y-2 px-4 py-3" data-testid="drawer-line" data-state={st.kind}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <Link href={`/famille/${l.family_slug}?article=${encodeURIComponent(l.public_item_key)}`} onClick={onClose} className="inline-flex min-h-11 items-center font-medium hover:underline">{l.family_name}</Link>
@@ -123,21 +153,30 @@ function DrawerBody({ onClose }: { onClose: () => void }) {
                       <span className="tabular inline-flex h-[44px] min-w-10 items-center justify-center border-y border-line-strong px-2 text-sm" aria-live="polite">{l.quantity}</span>
                       <button type="button" aria-label="Augmenter la quantité" onClick={() => setQuantity(i, Math.min(MAX_QUANTITY, l.quantity + 1))} className="h-[44px] w-[44px] rounded-r-[9px] border border-line-strong bg-white hover:bg-surface">+</button>
                     </div>
-                    <p className="tabular text-right text-sm font-semibold">
-                      {pl?.accepted && pl.selection && pl.line_total ? price(pl.line_total, pl.selection.tax_basis_or_status) : state.kind === "loading" ? "…" : "Sur devis"}
+                    <p className={`tabular text-right text-sm ${st.kind === "priced" ? "font-semibold" : "text-ink-2"}`} data-testid="drawer-line-price">
+                      {st.kind === "priced" ? st.amount : CELL[st.kind]}
                     </p>
                   </div>
+                  {(st.kind === "unpriced" || st.kind === "refused") && (
+                    <p className={`text-xs ${st.kind === "refused" ? "text-signal" : "text-ink-2"}`} data-testid="drawer-line-problem" data-codes={pl?.error_codes.join(" ")}>{st.messages.join(" ")}</p>
+                  )}
                 </li>
               );
             })}
           </ul>
           <div className="space-y-3 border-t border-line px-4 py-3">
-            <p className="flex items-baseline justify-between text-sm" data-testid="drawer-total">
-              <span className="text-ink-2">Total</span>
-              <span className="tabular text-base font-semibold">{preview && preview.accepted && preview.total_amount ? totalWithBasis(preview) : state.kind === "loading" ? "Vérification des prix…" : "Selon devis"}</span>
+            <p className="flex items-baseline justify-between gap-3 text-sm" data-testid="drawer-total">
+              <span className="text-ink-2">{totalLabel}</span>
+              <span className="tabular text-base font-semibold">{totalValue}</span>
             </p>
+            {preview && priced < lines.length && canQuote && <p className="text-xs text-ink-2" data-testid="drawer-total-note">Les lignes sans prix seront chiffrées par le devis ; elles ne peuvent pas être commandées en ligne.</p>}
             {state.kind === "ready" && stale && <p role="alert" className="text-xs text-caution">Le catalogue a changé : vérifiez les prix dans le panier complet avant de continuer.</p>}
-            {(state.kind === "unavailable" || state.kind === "refused" || state.kind === "network") && <p role="alert" className="text-xs text-caution">Les prix ne peuvent pas être vérifiés pour le moment. Votre panier est conservé sur cet appareil.</p>}
+            {outage && (
+              <div role="alert" className="space-y-2 text-xs text-caution" data-testid="drawer-outage">
+                <p>Les prix ne peuvent pas être vérifiés pour le moment. Votre panier est conservé sur cet appareil.</p>
+                <button type="button" onClick={refresh} className="inline-flex min-h-[44px] items-center rounded-[9px] border border-ink bg-white px-3 text-sm font-medium text-ink hover:bg-surface" data-testid="drawer-retry">Réessayer</button>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               {canOrder ? (
                 <Link href="/commande" onClick={onClose} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-order">Finaliser la commande →</Link>
@@ -154,15 +193,19 @@ function DrawerBody({ onClose }: { onClose: () => void }) {
 }
 
 /** DA6 : « Ajouté au panier », la ligne ajoutée, les accessoires à ajouter aussi, puis les deux suites. Un accessoire passe par l'aperçu serveur avant d'entrer. */
-function RecallBody({ recall, onClose }: { recall: CartRecall; onClose: () => void }) {
+export function RecallBody({ recall, onClose }: { recall: CartRecall; onClose: () => void }) {
   const { add } = useCart();
   const { state, stale } = useCartPreview();
   const preview = state.kind === "ready" ? state.preview : null;
   const canOrder = !!preview && !stale && preview.accepted;
   const canQuote = !!preview && !stale && quoteAllowed(preview);
   const [done, setDone] = useState<Record<string, "busy" | "added" | string>>({});
+  // Audit B06 : un double clic part avant que le bouton ne soit grisé ; le verrou (hors rendu) garantit un seul ajout par accessoire.
+  const taken = useRef(new Set<string>());
   async function addToo(s: CartRecall["suggestions"][number]) {
     const key = s.draft.public_item_key;
+    if (taken.current.has(key)) return;
+    taken.current.add(key);
     setDone((d) => ({ ...d, [key]: "busy" }));
     const r = await previewCart([{ public_item_key: key, variant_axes: s.draft.variant_axes, quantity: s.draft.quantity }]);
     const l = r.json?.lines?.[0];
@@ -170,6 +213,7 @@ function RecallBody({ recall, onClose }: { recall: CartRecall; onClose: () => vo
       add(s.draft, r.json.catalogue_sequence, { announce: false });
       setDone((d) => ({ ...d, [key]: "added" }));
     } else {
+      taken.current.delete(key); // refusé : rien n'a été ajouté, un nouvel essai reste possible
       const codes = l?.error_codes?.length ? l.error_codes : r.network ? ["NETWORK"] : [r.json?.site_status ?? "TRANSPORT_ERROR"];
       setDone((d) => ({ ...d, [key]: `Rien n'a été ajouté. ${codesMessage(codes)}` }));
     }

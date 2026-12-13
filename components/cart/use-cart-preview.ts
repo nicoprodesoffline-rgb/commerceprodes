@@ -10,6 +10,7 @@ import { useCart, type DraftLine } from "@/components/cart/cart-provider";
 import { previewCart } from "@/components/site/api";
 import type { PreviewJson } from "@/lib/site-business/client-types";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
+import { lineIdentity } from "@/lib/site-accounts/cart-sync";
 
 export type PreviewState =
   | { kind: "empty" }
@@ -50,8 +51,15 @@ export function useCartPreview(): { state: PreviewState; lines: DraftLine[]; ref
     };
   }, [lines, ready, tick]);
 
-  const stale = state.kind === "ready" && ackSequence !== null && state.preview.catalogue_sequence !== ackSequence;
-  return { state: ready ? state : { kind: "loading" }, lines, refresh, stale };
+  // Entre une modification du panier et l'effet qui relance l'aperçu, l'ancien aperçu ne décrit plus les lignes : il n'est jamais montré comme confirmé.
+  const shown: PreviewState = !ready || (state.kind === "ready" && !previewMatches(state.preview, lines)) ? { kind: "loading" } : state;
+  const stale = shown.kind === "ready" && ackSequence !== null && shown.preview.catalogue_sequence !== ackSequence;
+  return { state: shown, lines, refresh, stale };
+}
+
+/** L'aperçu décrit exactement ces lignes, dans cet ordre : même article, mêmes axes, même quantité (le serveur renvoie les lignes telles qu'envoyées). */
+export function previewMatches(preview: PreviewJson, lines: readonly { public_item_key: string; variant_axes: Record<string, string>; quantity: number }[]): boolean {
+  return preview.lines.length === lines.length && preview.lines.every((p, i) => p.quantity === lines[i]!.quantity && lineIdentity(p) === lineIdentity(lines[i]!));
 }
 
 /** Bases fiscales des lignes chiffrées de l'aperçu. */
