@@ -59,8 +59,17 @@ export function CartView() {
       {(state.kind === "unavailable" || state.kind === "refused" || state.kind === "network") && (
         <PreviewProblem kind={state.kind} codes={state.kind === "unavailable" ? [state.code] : state.kind === "refused" ? state.codes : ["NETWORK"]} onRetry={refresh} />
       )}
-      <CartLines lines={lines} preview={preview} loading={state.kind === "loading"} editable onQuantity={setQuantity} onRemove={remove} />
-      {preview && commerce.state.kind === "ready" && <div className="overflow-hidden rounded-[14px] border border-line"><TaxTotals preview={preview} commerce={commerce.state.commerce} /></div>}
+      {/* Panier B (V5, 03 UX-C15) : lignes à gauche, récapitulatif 370 px à droite (empilés sous 1050 px). */}
+      <div className="tx">
+      <div className="cart-layout">
+      <div className="cart-lines">
+        <CartLines lines={lines} preview={preview} loading={state.kind === "loading"} editable onQuantity={setQuantity} onRemove={remove} />
+        <Link href="/" className="quiet-link">← Continuer mes achats</Link>
+      </div>
+      <aside className="cart-summary" aria-labelledby="cart-summary-h">
+      <span className="overline">Votre commande</span>
+      <h2 id="cart-summary-h">Récapitulatif</h2>
+      {preview && commerce.state.kind === "ready" && <div className="overflow-hidden border border-line bg-white"><TaxTotals preview={preview} commerce={commerce.state.commerce} /></div>}
       {commerce.needsReconfirm && (
         <div role="alert" className="rounded-[14px] border-2 border-caution bg-white p-4" data-testid="commerce-changed">
           <p className="font-semibold">Les conditions de vente ont changé</p>
@@ -74,20 +83,22 @@ export function CartView() {
         {preview && !stale && !preview.accepted && canQuote && "Certaines lignes sont sur devis ou sans prix en ce moment : seule une demande de devis est possible."}
         {preview && !stale && !canQuote && "Retirez ou remplacez les lignes signalées pour continuer."}
       </div>
-      <div className="flex flex-wrap gap-3">
+      <div className="cart-actions">
         {canOrder ? (
           <>
-            <Link href="/commande" className="inline-flex h-[44px] items-center rounded-[9px] bg-brand hover:bg-brand-dark px-5 font-semibold text-white" data-testid="go-order">Passer commande</Link>
-            <Link href="/devis" onClick={toQuote} className="inline-flex h-[44px] items-center rounded-[9px] border border-line-strong bg-white px-5 font-medium hover:bg-surface" data-testid="go-quote">Demander un devis</Link>
+            <Link href="/commande" className="inline-flex h-[46px] items-center justify-center bg-brand hover:bg-brand-dark px-5 font-semibold text-white" data-testid="go-order">Passer commande</Link>
+            <Link href="/devis" onClick={toQuote} className="inline-flex h-[46px] items-center justify-center border border-ink bg-white px-5 font-semibold hover:bg-surface" data-testid="go-quote">Demander un devis</Link>
           </>
         ) : canQuote ? (
-          <Link href="/devis" onClick={toQuote} className="inline-flex h-[44px] items-center rounded-[9px] bg-brand hover:bg-brand-dark px-5 font-semibold text-white" data-testid="go-quote">Demander un devis</Link>
+          <Link href="/devis" onClick={toQuote} className="inline-flex h-[46px] items-center justify-center bg-brand hover:bg-brand-dark px-5 font-semibold text-white" data-testid="go-quote">Demander un devis</Link>
         ) : (
           <span className="inline-flex h-[44px] items-center rounded-[9px] border border-dashed border-line-strong px-5 text-ink-3" aria-disabled="true">Suite indisponible</span>
         )}
-        <Link href="/" className="inline-flex h-[44px] items-center px-2 text-ink-2 underline">Continuer mes achats</Link>
       </div>
       {quoteRefused && <p role="alert" className="text-sm text-signal" data-testid="quote-refused">{QUOTE_REFUSED}</p>}
+      </aside>
+      </div>
+      </div>
     </div>
   );
 }

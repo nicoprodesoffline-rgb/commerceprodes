@@ -70,63 +70,50 @@ export function CartLines({
   const priced = pls ? pls.filter((l) => l.accepted).length : 0;
   // Une seule base fiscale pour toutes les lignes chiffrées : dite une fois par le bandeau et sur le total ; sinon chaque ligne porte la sienne (friction 14).
   const common = pls ? uniformBasis(pls.filter((l) => l.accepted && l.selection).map((l) => l.selection!.tax_basis_or_status)) : ({ uniform: false } as const);
-  // Au moins une ligne est un conditionnement (lot, X+Y) : son montant est celui de l'article entier, la colonne ne dit pas « Prix unitaire ».
-  const anyPack = lines.some((l) => packValue(l.variant_axes) !== null);
+  // Panier B (V5 .cx-cart-line, 03 UX-C15) : produit (nom vers la fiche exacte, axes, référence, lot, motif), quantité (pas-à-pas + Retirer), montant de ligne
+  // et prix de l'unité de vente dessous. États distincts : vérification « … », panne « non vérifiable », sur devis, prix non disponible, refus « — » (motif sur la ligne).
   return (
     <div className="space-y-2">
-    <div className="overflow-hidden rounded-[14px] border border-line bg-white">
-      <table className="tabular w-full border-collapse text-sm">
-        <caption className="sr-only">Articles et quantités de votre panier</caption>
-        <thead className="hidden bg-surface text-left text-xs text-ink-3 sm:table-header-group">
-          <tr>
-            <th scope="col" className="px-3 py-2 font-medium">Article</th>
-            <th scope="col" className="px-3 py-2 font-medium">Quantité</th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">{anyPack ? "Prix" : "Prix unitaire"}</th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">Total ligne</th>
-            {editable && <th scope="col" className="px-3 py-2"><span className="sr-only">Action</span></th>}
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l, i) => {
-            const pl = pls?.[i];
-            const sel = pl?.accepted ? pl.selection : null;
-            const qid = `cart-qty-${i}`;
-            return (
-              <tr key={`${l.public_item_key}-${i}`} data-testid="cart-line" className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-line px-3 py-3 sm:table-row sm:px-0 sm:py-0">
-                <td className="col-span-2 min-w-0 sm:px-3 sm:py-3">
-                  <Link href={`/famille/${l.family_slug}?article=${l.public_item_key}`} className="inline-flex min-h-[44px] items-center font-medium underline-offset-2 hover:underline">{l.family_name}</Link>
-                  <span className="block text-xs text-ink-2">{axesText(l.axes)}</span>
-                  {pl?.lot && <span className="block text-xs font-medium text-ink" data-testid="line-lot">{lotText(pl.lot)}</span>}
-                  <span className="block font-mono text-xs text-ink-3" data-key={l.public_item_key}>Réf. {shortRef(l.public_item_key)}</span>
+      <div className="cx-cart-lines" role="list" aria-label="Articles et quantités de votre panier">
+        {lines.map((l, i) => {
+          const pl = pls?.[i];
+          const sel = pl?.accepted ? pl.selection : null;
+          const pack = packValue(l.variant_axes) !== null;
+          const qid = `cart-qty-${i}`;
+          const state = loading ? "…" : !pls ? "non vérifiable" : sel ? null : pl?.error_codes.length === 1 && pl.error_codes[0] === "QUOTE_ONLY" ? "sur devis" : pl && isUnpricedOnly(pl.error_codes) ? "prix non disponible" : null;
+          return (
+            <article key={`${l.public_item_key}-${i}`} role="listitem" data-testid="cart-line" className="cx-cart-line">
+              <div className="cx-cart-product">
+                <div>
+                  <Link href={`/famille/${l.family_slug}?article=${l.public_item_key}`} className="cx-cart-name inline-flex min-h-[44px] items-center underline-offset-2 hover:underline">{l.family_name}</Link>
+                  <small>{axesText(l.axes)} · <span className="font-mono" data-key={l.public_item_key}>Réf. {shortRef(l.public_item_key)}</span></small>
+                  {pl?.lot && <small className="font-medium text-ink" data-testid="line-lot">{lotText(pl.lot)}</small>}
                   <LineStatus pl={pl} />
-                </td>
-                <td className="sm:px-3 sm:py-3">
-                  {editable && onQuantity ? (
+                </div>
+              </div>
+              <div className="cx-cart-qty">
+                {editable && onQuantity ? (
+                  <>
                     <QuantityStepper id={qid} quantity={l.quantity} name={l.family_name} detail={axesText(l.axes)} onQuantity={(q) => onQuantity(i, q)} onRemove={onRemove ? () => onRemove(i) : undefined} />
-                  ) : (
-                    <span><span className="text-xs text-ink-3 sm:hidden">Quantité </span>{l.quantity}</span>
-                  )}
-                </td>
-                <td className="text-right sm:px-3 sm:py-3">
-                  <span className="block text-xs text-ink-3 sm:hidden">{packValue(l.variant_axes) !== null ? "Prix" : "Prix unitaire"}</span>
-                  {loading ? <span className="text-ink-3">…</span> : !pls ? <span className="text-ink-3" data-testid="line-unverified">non vérifiable</span> : sel ? (common.uniform ? money(sel.unit_amount) : price(sel.unit_amount, sel.tax_basis_or_status)) : <span className="text-ink-2">{pl?.error_codes.length === 1 && pl.error_codes[0] === "QUOTE_ONLY" ? "sur devis" : pl && isUnpricedOnly(pl.error_codes) ? "prix non disponible" : "—"}</span>}
-                </td>
-                <td className="text-right font-semibold sm:px-3 sm:py-3">
-                  <span className="block text-xs font-normal text-ink-3 sm:hidden">Total ligne</span>
-                  {loading ? <span className="font-normal text-ink-3">…</span> : !pls ? <span className="font-normal text-ink-3">—</span> : sel && pl?.line_total ? (common.uniform ? money(pl.line_total) : price(pl.line_total, sel.tax_basis_or_status)) : "—"}
-                </td>
-                {editable && onRemove && (
-                  <td className="col-span-2 text-right sm:px-3 sm:py-3">
-                    <button type="button" onClick={() => onRemove(i)} className="min-h-[44px] rounded-[9px] px-2 text-sm text-ink-2 underline hover:text-ink">
-                      Retirer<span className="sr-only"> {l.family_name}, {axesText(l.axes)}</span>
-                    </button>
-                  </td>
+                    {onRemove && (
+                      <button type="button" onClick={() => onRemove(i)} className="cx-remove">
+                        Retirer<span className="sr-only"> {l.family_name}, {axesText(l.axes)}</span>
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <span>{l.quantity} ×</span>
                 )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+              </div>
+              <div className="cx-cart-money tabular">
+                <strong>{sel && pl?.line_total ? (common.uniform ? money(pl.line_total) : price(pl.line_total, sel.tax_basis_or_status)) : state === "…" ? "…" : "—"}</strong>
+                {sel ? <small>{common.uniform ? money(sel.unit_amount) : price(sel.unit_amount, sel.tax_basis_or_status)} / {pack ? "conditionnement" : "unité"}</small>
+                  : state && state !== "…" ? <small data-testid={state === "non vérifiable" ? "line-unverified" : undefined}>{state}</small> : null}
+              </div>
+            </article>
+          );
+        })}
+      </div>
       <div className="border-t border-line-strong bg-surface px-3 py-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-medium">
@@ -138,7 +125,6 @@ export function CartLines({
         </div>
         <p className="mt-1 text-xs text-ink-2" data-testid="totals-note">{preview ? totalsNote(preview) : "Montant indicatif : le devis confirme les conditions."}</p>
       </div>
-    </div>
     </div>
   );
 }
