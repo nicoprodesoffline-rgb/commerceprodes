@@ -23,6 +23,14 @@ import { axesText, price } from "@/components/site/format";
  * DA6 (décision de l'Owner, 03/12) : après l'ajout d'un produit seul dont la famille a des accessoires, le tiroir s'ouvre sur « Ajouté au panier » : la ligne ajoutée,
  * « Souvent pris avec ce produit » (les accessoires de la famille, chacun avec « Ajouter aussi »), puis « Voir le panier complet » et « Finaliser la commande ».
  */
+/** Ouvrir le tiroir SANS ajout (ex. bouton Panier de la barre basse) : événement distinct de l'ajout, le rappel d'accessoires n'apparaît jamais. */
+export const CART_OPEN_EVENT = "prodes:cart-open";
+
+/** Ouvre le tiroir ordinaire ; `opener` reçoit le focus à la fermeture (s'il a disparu, le bouton Panier de l'en-tête). */
+export function openCartDrawer(opener: HTMLElement | null = null): void {
+  window.dispatchEvent(new CustomEvent(CART_OPEN_EVENT, { detail: { opener } }));
+}
+
 export function CartDrawerButton() {
   const [open, setOpen] = useState(false);
   const [recall, setRecall] = useState<CartRecall | null>(null);
@@ -38,8 +46,17 @@ export function CartDrawerButton() {
       setRecall(detail?.recall ?? null);
       setOpen(true);
     };
+    const onOpen = (e: Event) => {
+      opener.current = (e as CustomEvent<{ opener?: HTMLElement | null }>).detail?.opener ?? null;
+      setRecall(null);
+      setOpen(true);
+    };
     window.addEventListener(CART_ADDED_EVENT, onAdded);
-    return () => window.removeEventListener(CART_ADDED_EVENT, onAdded);
+    window.addEventListener(CART_OPEN_EVENT, onOpen);
+    return () => {
+      window.removeEventListener(CART_ADDED_EVENT, onAdded);
+      window.removeEventListener(CART_OPEN_EVENT, onOpen);
+    };
   }, []);
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
