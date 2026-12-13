@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CategorySidebar } from "@/components/catalog/category-sidebar";
+import "@/components/catalog/catalog.css";
+import { CatalogCards, catalogCardData } from "@/components/catalog/catalog-card";
+import { CatStrip, CategoryChildren, FilterLayout } from "@/components/catalog/listing-layout";
 import { ListingControls } from "@/components/catalog/listing-controls";
 import { ListingSort } from "@/components/catalog/listing-sort";
 import { Pager } from "@/components/catalog/pager";
 import { QuickOrder } from "@/components/catalog/quick-order";
-import { FamilyGrid } from "@/components/home/family-card";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { categoryCrumbs, familyCard, navigationOf } from "@/components/site/catalog-views";
+import { categoryCrumbs, navigationOf } from "@/components/site/catalog-views";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
 import { applyFilters, pageFilters as filtersOf, parseFilterChoice } from "@/lib/site-catalog/filters";
 import { listFamilies, parseListingQuery } from "@/lib/site-catalog/listing";
 import { count } from "@/components/site/format";
-import { isPromoNow, novelFamilies } from "@/lib/site-catalog/merchandising";
+import { novelFamilies } from "@/lib/site-catalog/merchandising";
 import { orderRubric } from "@/lib/site-catalog/rubric-order";
 import { rubricImage } from "@/lib/site-catalog/rubric-image";
 import { getShopSettings } from "@/lib/site-shop/source";
@@ -82,56 +83,41 @@ export default async function CategoryPage({ params, searchParams }: { params: P
     const anchor = nav.anchor(f.primary_category_key);
     if (anchor === null || !nav.chain(anchor).some((n) => n.key === key)) notes[f.slug] = "classée aussi ici";
   }
+  const rootKey = nav.chain(nav.anchor(key) ?? key)[0]?.key ?? null;
+  const cards = listing.rows.map((r) => catalogCardData(r.family, { catalog, nav, now, novelties: noveltySlugs, price: r.price, note: notes[r.family.slug] }));
   return (
-    <div className="space-y-6">
+    <div className="cx-main space-y-0">
       <Breadcrumbs items={[{ label: "Accueil", href: "/" }, ...categoryCrumbs(catalog, key)]} />
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold">{cat.name}</h1>
-        {(record?.intro_text || image) && (
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start" data-testid="category-intro">
-            {image && <div className="w-full sm:w-64 sm:shrink-0" data-image-source={image.source}><MediaImage sha256={image.sha256} alt={cat.name} className="aspect-[4/3] w-full rounded-[14px] border border-line" /></div>}
-            {record?.intro_text && <p className="max-w-[70ch] whitespace-pre-line text-ink-2 [overflow-wrap:anywhere]">{record.intro_text}</p>}
-          </div>
-        )}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <p role="status" className="min-w-0 text-sm text-ink-2" data-testid="category-count">{count(listing.total)} famille{listing.total > 1 ? "s" : ""} dans cette catégorie.</p>
-          {allFamilies.length > 0 && <ListingSort formId="category-filters" sort={query.sort} />}
+      <div className="cx-title"><div><h1>{cat.name}</h1></div></div>
+      <CategoryChildren items={children.map((c) => ({ key: c.key, name: c.name }))} />
+      {(record?.intro_text || image) && (
+        <div className="category-intro" data-testid="category-intro">
+          {image && <div data-image-source={image.source}><MediaImage sha256={image.sha256} alt={cat.name} className="aspect-video w-full" /></div>}
+          {record?.intro_text && <p className="whitespace-pre-line [overflow-wrap:anywhere]">{record.intro_text}</p>}
         </div>
-      </div>
-      {children.length > 0 && (
-        <nav aria-label="Sous-catégories" className="hidden lg:block">
-          <ul className="flex flex-wrap gap-2">
-            {children.map((c) => (
-              <li key={c.key}>
-                <Link href={`/categorie/${c.key}`} className="inline-flex min-h-[44px] items-center rounded-full border border-line-strong bg-white px-3 text-sm hover:bg-surface">
-                  {c.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
       )}
-      <div className="flex flex-col gap-6 lg:flex-row">
-        <div className="min-w-0 space-y-4 lg:w-60 lg:shrink-0">
-          <CategorySidebar roots={nav.menu} current={key} subcategories={children.map((c) => ({ key: c.key, name: c.name }))} />
+      <CatStrip roots={nav.menu.map((n) => ({ key: n.key, name: n.name }))} current={rootKey} />
+      <FilterLayout
+        filters={<>
           {allFamilies.length > 0 && <ListingControls formId="category-filters" action={`/categorie/${key}`} query={query} filters={groups} choice={choice} />}
-          <div className="hidden lg:block"><QuickOrder /></div>
-        </div>
-        <div className="min-w-0 flex-1 space-y-4">
-          {allFamilies.length === 0 ? (
-            <p className="rounded-[14px] border border-line bg-white p-4 text-ink-2">
-              Aucune famille dans cette catégorie pour le moment.
-            </p>
-          ) : listing.rows.length === 0 ? (
-            <p role="status" className="rounded-[14px] border border-line bg-white p-4 text-ink-2">Aucune famille ne correspond à ces filtres.</p>
-          ) : (
-            <FamilyGrid prices families={listing.rows.map((r) => ({ ...familyCard(r.family), from: r.price, promo: isPromoNow(r.family, now) }))} label={`Familles de la catégorie ${cat.name}`} notes={notes} />
-          )}
-          <Pager action={`/categorie/${key}`} params={{ ...pageParams, ...pageFilters }} page={listing.page} pages={listing.pages} />
-          {/* Sur mobile, la commande rapide passe après les produits (elle gardait trois blocs avant la liste) */}
-          <div className="lg:hidden"><QuickOrder /></div>
-        </div>
-      </div>
+          <div className="mt-4 hidden lg:block"><QuickOrder /></div>
+        </>}
+        toolbar={<>
+          <div className="cx-left"><p role="status" className="cx-total" data-testid="category-count">{count(listing.total)} famille{listing.total > 1 ? "s" : ""} dans cette catégorie.</p></div>
+          {allFamilies.length > 0 && <div className="cx-right"><ListingSort formId="category-filters" sort={query.sort} /></div>}
+        </>}
+      >
+        {allFamilies.length === 0 ? (
+          <p className="cx-empty-state">Aucune famille dans cette catégorie pour le moment. <Link href="/recherche" className="underline">Voir tout le catalogue</Link></p>
+        ) : listing.rows.length === 0 ? (
+          <p role="status" className="cx-empty-state">Aucune famille ne correspond à ces filtres.</p>
+        ) : (
+          <CatalogCards cards={cards} label={`Familles de la catégorie ${cat.name}`} />
+        )}
+        <div className="mt-6"><Pager action={`/categorie/${key}`} params={{ ...pageParams, ...pageFilters }} page={listing.page} pages={listing.pages} /></div>
+        {/* Sur mobile, la commande rapide passe après les produits (elle gardait trois blocs avant la liste) */}
+        <div className="mt-6 lg:hidden"><QuickOrder /></div>
+      </FilterLayout>
     </div>
   );
 }

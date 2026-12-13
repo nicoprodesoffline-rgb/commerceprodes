@@ -1,0 +1,116 @@
+import Link from "next/link";
+import { ArrowIcon } from "@/components/catalog/listing-layout";
+import { MediaImage } from "@/components/site/media-image";
+import { basisLabel, count, money } from "@/components/site/format";
+import { CompareButton, WishlistButton } from "@/components/site/list-buttons";
+import type { Catalog, Family } from "@/lib/site-catalog/catalog";
+import type { Navigation } from "@/lib/site-catalog/navigation";
+import type { FamilyPrice } from "@/lib/site-catalog/listing";
+import { familyUnpriced } from "@/lib/site-catalog/listing-price";
+import { isPromoNow } from "@/lib/site-catalog/merchandising";
+import { selectorAxes } from "@/lib/site-catalog/view";
+import { ACCESSORY_AXIS, TYPE_AXIS, splitAccessories } from "@/lib/site-catalog/variant-choice";
+
+/**
+ * Carte E du catalogue V5 (spec 01 UX-C05 §5.4) : photo, sélection et comparaison sur la photo, rubrique et gamme propre, désignation, ligne des axes et
+ * des accessoires, prix « à partir de » du produit (jamais d'un accessoire), seuil, conditionnement et minimum. Tout vient du catalogue servi :
+ * aucun prix calculé, aucune remise inventée, aucune base fiscale écrite en dur (« HT » seulement quand la ligne le déclare).
+ */
+export type CatalogCardData = {
+  slug: string;
+  name: string;
+  imageSha: string | null;
+  category: string | null;
+  ownRange: boolean;
+  spec: string;
+  models: number;
+  badge: "promo" | "new" | null;
+  from: FamilyPrice;
+  unpriced: "QUOTE_ONLY" | "UNAVAILABLE" | null;
+  note?: string;
+};
+
+/** Les Items et axes du produit (sans « type » ni « accessoire »), et ses accessoires : la même séparation que la fiche. */
+function productOf(family: Family) {
+  const split = splitAccessories(selectorAxes(family), family.items);
+  return { items: split.items, axes: split.schema.filter((a) => a.axis !== TYPE_AXIS && a.axis !== ACCESSORY_AXIS && a.values.length > 0), accessories: split.accessories.length };
+}
+
+export function catalogCardData(family: Family, ctx: { catalog: Catalog; nav: Navigation; now: string; novelties: ReadonlySet<string>; price: FamilyPrice; note?: string | undefined }): CatalogCardData {
+  const product = productOf(family);
+  const anchor = ctx.nav.anchor(family.primary_category_key);
+  // La matière de la maquette est une caractéristique : réservée à la recherche (C0 v2 §3.2, réserve « caractéristiques » du dossier V5), elle n'est pas écrite ici.
+  const spec = [...product.axes.map((a) => a.label), product.accessories > 0 ? `${count(product.accessories)} accessoire${product.accessories > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+  return {
+    slug: family.slug,
+    name: family.name,
+    imageSha: family.image_main_sha256 || null,
+    category: anchor === null ? null : (ctx.nav.node(anchor)?.name ?? null),
+    ownRange: family.own_range === true,
+    spec,
+    models: product.items.length,
+    badge: isPromoNow(family, ctx.now) ? "promo" : ctx.novelties.has(family.slug) ? "new" : null,
+    from: ctx.price,
+    unpriced: ctx.price === null ? familyUnpriced(ctx.catalog, family, ctx.now) : null,
+    ...(ctx.note ? { note: ctx.note } : {}),
+  };
+}
+
+/** Le bloc prix d'une carte ou d'une ligne d'index. */
+export function CardPrice({ from, unpriced }: Pick<CatalogCardData, "from" | "unpriced">) {
+  if (from === null) {
+    const quote = unpriced !== "UNAVAILABLE";
+    return (
+      <div className="cx-price" data-testid="family-price">
+        <span className="cx-pre">{quote ? "Tarif sur demande" : "Aucun prix en cours"}</span>
+        <strong className="cx-text">{quote ? "Sur devis" : "Prix non disponible"}</strong>
+        <span className="cx-detail" />
+      </div>
+    );
+  }
+  const unit = from.pack ? "conditionnements" : "unités";
+  const detail = [from.threshold ? `Dès ${count(from.threshold)} ${unit}` : "", from.pack ?? "", from.minimum ? `Min. ${count(from.minimum)}` : ""].filter(Boolean).join(" · ");
+  const basis = basisLabel(from.basis);
+  return (
+    <div className="cx-price" data-testid="family-price">
+      <span className="cx-pre">À partir de{from.reference && <s data-testid="reference-price">{money(from.reference)}</s>}</span>
+      <strong>{money(from.amount)}{basis && <> <small>{basis}</small></>}</strong>
+      <span className="cx-detail" data-testid="family-price-detail">{detail}</span>
+    </div>
+  );
+}
+
+export function CatalogCard({ card, eager = false }: { card: CatalogCardData; eager?: boolean }) {
+  const href = `/famille/${card.slug}`;
+  return (
+    <li className="cx-card" data-testid="family-card" data-slug={card.slug}>
+      <Link href={href} className="cx-photo-link" tabIndex={-1} aria-hidden="true">
+        <div className="cx-img"><MediaImage sha256={card.imageSha} alt="" width={320} eager={eager} /></div>
+      </Link>
+      <div className="cx-fav" data-testid="card-actions">
+        <WishlistButton slug={card.slug} name={card.name} compact />
+        <CompareButton slug={card.slug} name={card.name} />
+      </div>
+      {card.badge === "promo" && <span className="cx-offer" data-testid="promo-badge">Offre sur certains modèles</span>}
+      {card.badge === "new" && <span className="cx-offer" data-testid="new-badge">Nouveau</span>}
+      <div className="cx-card-body">
+        <div className="cx-meta"><span>{card.category ?? ""}</span>{card.ownRange && <span>PRO-INTENS®</span>}</div>
+        <h3><Link href={href}>{card.name}</Link></h3>
+        <div className="cx-spec">{card.spec}{card.note && <>{card.spec ? " · " : ""}<span data-testid="card-note">{card.note}</span></>}</div>
+        <div className="cx-card-price">
+          <CardPrice from={card.from} unpriced={card.unpriced} />
+          <Link href={href} className="cx-action icon" aria-label={`Voir le produit : ${card.name}`}><ArrowIcon size={18} /></Link>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+export function CatalogCards({ cards, label }: { cards: CatalogCardData[]; label: string }) {
+  if (cards.length === 0) return null;
+  return (
+    <ul className="cx-cards" aria-label={label}>
+      {cards.map((card, index) => <CatalogCard key={card.slug} card={card} eager={index < 4} />)}
+    </ul>
+  );
+}
