@@ -73,3 +73,71 @@ test("E7 : 4 familles au plus par lecture, slugs validés et dédoublonnés, ord
   const out = lookUpItems(["c", "zzz", "a"], (s) => db[s] ?? null, (f) => ({ slug: f.slug }));
   assert.deepEqual(out, { found: [{ slug: "c" }, { slug: "a" }], missing: ["zzz"] });
 });
+
+// La route, appelée directement (sans serveur), avec un catalogue inventé : mêmes gardes que /api/site/families.
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import ts from "typescript";
+
+const root = path.resolve(import.meta.dirname, "../..");
+const require = createRequire(import.meta.url);
+function loadRoute(file, stubs) {
+  const module = { exports: {} };
+  const code = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function("require", "module", "exports", code)((name) => {
+    if (name in stubs) return stubs[name];
+    if (name.startsWith("@/") || name.startsWith(".")) {
+      const base = name.startsWith("@/") ? path.join(root, name.slice(2)) : path.resolve(path.dirname(file), name);
+      const found = [`${base}.ts`, `${base}.tsx`].find((f) => existsSync(f));
+      assert.ok(found, name);
+      return loadRoute(found, stubs);
+    }
+    return require(name);
+  }, module, module.exports);
+  return module.exports;
+}
+
+test("E7 route : 200 dans l'ordre demandé, 4 au plus, inconnus à part ; 503 sans catalogue ou sans horloge ; 429 après 120 lectures, réponse échappée", async () => {
+  let catalog = { familyBySlug: (s) => (s === "banc-invente" ? family : null), c0Generation: {} };
+  let clock = () => "2026-12-13T18:00:00Z";
+  const asked = [];
+  const { GET } = loadRoute(path.join(root, "app/api/site/families/items/route.ts"), {
+    "@/lib/site-catalog/page": { catalogOrNull: async () => catalog },
+    "@/lib/site-catalog/clock": { serverNowUtc: () => clock() },
+    "@/lib/site-catalog/view": {
+      priceRows: (generation, item, now) => { asked.push([generation === catalog.c0Generation, item.public_item_key, now]); return [{ tier_quantity: 1, selected: true, unit_amount: "1.00" }]; },
+      selectorAxes: (f) => f.axes.map((a) => ({ axis: a.axis_key, label: a.label, values: [] })),
+    },
+  });
+  process.env.SITE_TRUSTED_PROXY_HOPS = "1"; // l'adresse du visiteur est lue dans l'en-tête posé par le frontal (comme le test des routes de lecture)
+  const req = (slugs, ip = "192.0.2.10") => new Request(`http://example.test/api/site/families/items?slugs=${slugs}`, { headers: { "x-forwarded-for": ip } });
+  let res = await GET(req("zzz,banc-invente,a,b,c"));
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("cache-control"), /no-store/);
+  const body = await res.json();
+  assert.deepEqual(body.missing, ["zzz", "a", "b"], "4 slugs lus au plus : « c » est ignoré");
+  assert.equal(body.families.length, 1);
+  assert.equal(body.families[0].opening_key, "PI-B120", "ouverture sur le produit principal, jamais l'accessoire");
+  assert.deepEqual(body.families[0].items.map((i) => i.characteristics.length), [3, 2, 2]);
+  assert.equal(body.families[0].items[0].pastille, "Rouge", "la « Pastille » de la famille dessine la pastille de l'article (drawnOf)…");
+  assert.equal(body.families[0].items[0].characteristics.some((c) => c.label === "Pastille"), false, "… sans jamais devenir une caractéristique");
+  assert.ok(asked.every(([sameGeneration, , now]) => sameGeneration && now === "2026-12-13T18:00:00Z"), "paliers de la génération servie, à l'instant serveur");
+  catalog = null;
+  res = await GET(req("banc-invente", "192.0.2.11"));
+  assert.equal(res.status, 503);
+  assert.deepEqual(await res.json(), { families: [], missing: [], unavailable: true });
+  catalog = { familyBySlug: () => null, c0Generation: {} };
+  clock = () => { throw new Error("horloge"); };
+  assert.equal((await GET(req("banc-invente", "192.0.2.12"))).status, 503);
+  clock = () => "2026-12-13T18:00:00Z";
+  for (let i = 0; i < 120; i++) assert.equal((await GET(req("a", "192.0.2.13"))).status, 200);
+  const limited = await GET(req("a", "192.0.2.13"));
+  assert.equal(limited.status, 429);
+  assert.match(limited.headers.get("retry-after"), /^[1-9]\d*$/);
+  const limitedBody = await limited.text();
+  assert.deepEqual(JSON.parse(limitedBody), { families: [], limited: true });
+  assert.doesNotMatch(limitedBody, /[<>&]/);
+  assert.equal((await GET(req("a", "192.0.2.14"))).status, 200, "autre adresse : autorisée");
+  delete process.env.SITE_TRUSTED_PROXY_HOPS;
+});
