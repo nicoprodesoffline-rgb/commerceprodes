@@ -111,9 +111,10 @@ export function CategoryMenu({ categories }: { categories: MenuCategory[] }) {
       className="site-catalogue"
       data-testid="category-menu"
       onBlur={(e) => {
-        if (!open || e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-        // Focus perdu sans destinataire parce que le contrôle vient d'être masqué (changement de vue mobile) : ce n'est pas une sortie du menu.
-        if (e.relatedTarget === null && e.target instanceof HTMLElement && e.target.isConnected && e.target.getClientRects().length === 0 && panel.current?.contains(e.target)) return;
+        // Seul un focus qui part VERS un autre élément hors du menu (Tab) le ferme. Un blur sans destinataire n'est pas une sortie : Safari et iOS
+        // ne focalisent pas un lien ou un bouton touché (le menu se fermerait avant le clic, sans naviguer), et un contrôle masqué par le changement
+        // de vue mobile perd aussi son focus. Le clic ou le toucher à l'extérieur est traité par l'écouteur `mousedown` ci-dessus.
+        if (!open || e.relatedTarget === null || e.currentTarget.contains(e.relatedTarget as Node)) return;
         close(false);
       }}
     >
@@ -136,7 +137,7 @@ export function CategoryMenu({ categories }: { categories: MenuCategory[] }) {
         hidden={!open}
         data-view={view}
         // Appuyer (souris ou toucher) sur une zone non interactive du panneau (marge, bord, barre de défilement) ne doit
-        // pas déplacer le focus hors du menu : sinon onBlur (relatedTarget nul) le fermerait.
+        // pas déplacer le focus hors du menu (le champ de recherche le garde).
         onMouseDown={(e) => {
           if (!(e.target as HTMLElement).closest("a,button,input")) e.preventDefault();
         }}
