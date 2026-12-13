@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/components/cart/cart-provider";
 import { CartLines, PreviewProblem, StaleBanner } from "@/components/cart/cart-summary";
+import { useLineImages } from "@/components/cart/use-line-images";
 import { TaxTotals, allPricedHt, taxAmounts } from "@/components/cart/tax-totals";
 import { usePreview } from "@/components/cart/use-cart-preview";
 import type { PreviewJson } from "@/lib/site-business/client-types";
@@ -33,6 +34,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   const { ready: cartReady, clear, ackSequence, acknowledge } = cart;
   const { state, lines, refresh, stale } = usePreview(cart.lines, cartReady, ackSequence);
   const [contact, setContact] = useState<Contact>(EMPTY_CONTACT);
+  const images = useLineImages(lines);
   const [confirmedFor, setConfirmedFor] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -181,7 +183,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
           <Link href="/panier" className="inline-flex min-h-[44px] items-center text-sm underline">Modifier le panier</Link>
         </div>
         {state.kind !== "ready" && state.kind !== "loading" && <PreviewProblem kind={state.kind} codes={state.kind === "unavailable" ? [state.code] : state.kind === "refused" ? state.codes : ["NETWORK"]} onRetry={refresh} />}
-        <CartLines lines={lines} preview={preview} loading={state.kind === "loading"} editable={false} />
+        <CartLines lines={lines} preview={preview} loading={state.kind === "loading"} editable={false} images={images} />
         {preview ? (
           <div className="overflow-hidden rounded-[14px] border border-line"><TaxTotals preview={preview} commerce={shop} option={option} /></div>
         ) : (

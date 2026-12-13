@@ -79,6 +79,7 @@ for (const accepted of [false, true]) {
       "@/components/cart/use-cart-preview": { quoteAllowed: () => true, useCartPreview: () => ({ state: { kind: "ready", preview }, lines: CART, stale: false, refresh() {} }) },
       "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "loading" }, needsReconfirm: false }) },
       "@/components/checkout/quote-draft": { QUOTE_REFUSED: "Rien n’a été envoyé au devis : une demande compte 200 lignes au plus.", startQuote: () => accepted },
+      "@/components/cart/use-line-images": { useLineImages: () => ({}) },
     });
     h.reset();
     const e = click();
@@ -102,6 +103,7 @@ for (const accepted of [false, true]) {
       "@/components/site/api": { previewCart: () => assert.fail("pas de réseau") },
       "@/components/site/media-image": { MediaImage: () => null },
       "@/components/checkout/quote-draft": { QUOTE_REFUSED: "Rien n’a été envoyé au devis : une demande compte 200 lignes au plus.", startQuote: () => accepted },
+      "@/components/cart/use-line-images": { useLineImages: () => ({}) },
     });
     h.reset();
     const e = click();

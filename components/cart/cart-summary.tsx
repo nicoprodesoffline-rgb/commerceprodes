@@ -15,6 +15,7 @@ import { lotText } from "@/lib/site-requests/amounts";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import { lineMessages } from "@/lib/site-business/cart-minimum";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
+import { MediaImage } from "@/components/site/media-image";
 import type { PreviewJson, PreviewLineJson } from "@/lib/site-business/client-types";
 
 /** Le total toujours accompagné de sa base : celle des lignes si elle est unique, « non précisée » si aucune ligne chiffrée n'en porte, sinon les bases présentes, nommées (jamais un total nu). */
@@ -58,7 +59,10 @@ export function CartLines({
   editable,
   onQuantity,
   onRemove,
+  images,
 }: {
+  /** Image de famille par adresse (useLineImages) ; absent → pas de vignette ; adresse sans image → fond neutre. */
+  images?: Record<string, string | null>;
   lines: DraftLine[];
   preview: PreviewJson | null;
   loading: boolean;
@@ -84,6 +88,11 @@ export function CartLines({
           return (
             <article key={`${l.public_item_key}-${i}`} role="listitem" data-testid="cart-line" className="cx-cart-line">
               <div className="cx-cart-product">
+                {images && (
+                  <div className="cx-cart-thumb" aria-hidden="true">
+                    {images[l.family_slug] ? <MediaImage sha256={images[l.family_slug]!} alt="" width={240} className="[&>span]:hidden" /> : null}
+                  </div>
+                )}
                 <div>
                   <Link href={`/famille/${l.family_slug}?article=${l.public_item_key}`} className="cx-cart-name inline-flex min-h-[44px] items-center underline-offset-2 hover:underline">{l.family_name}</Link>
                   <small>{axesText(l.axes)} · <span className="font-mono" data-key={l.public_item_key}>Réf. {shortRef(l.public_item_key)}</span></small>

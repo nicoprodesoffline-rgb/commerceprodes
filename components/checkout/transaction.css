@@ -144,3 +144,9 @@
   .tx .checkout-main { padding: 16px; }
   .tx .checkout-summary .cx-cart-line { grid-template-columns: minmax(0, 1fr) minmax(0, 100px); }
 }
+
+/* Vignette de ligne (V5) : image de la famille, fond neutre si absente */
+.tx .cx-cart-thumb { width: 112px; height: 84px; display: grid; place-items: center; background: var(--color-surface); flex: none; overflow: hidden; }
+.tx .cx-cart-thumb img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+.tx .checkout-summary .cx-cart-thumb { width: 55px; height: 55px; }
+@media (max-width: 760px) { .tx .cx-cart-thumb { width: 74px; height: 65px; } }

@@ -15,12 +15,14 @@ import { TaxTotals } from "@/components/cart/tax-totals";
 import { quoteAllowed, useCartPreview } from "@/components/cart/use-cart-preview";
 import { useCommerce } from "@/components/checkout/use-commerce";
 import { QUOTE_REFUSED, startQuote } from "@/components/checkout/quote-draft";
+import { useLineImages } from "@/components/cart/use-line-images";
 
 export function CartView() {
   const { ready, ackSequence, acknowledge, setQuantity, remove, accountSync } = useCart();
   const { state, lines, refresh, stale } = useCartPreview();
   const commerce = useCommerce();
   const [quoteRefused, setQuoteRefused] = useState(false);
+  const images = useLineImages(lines);
 
   if (!ready || (state.kind === "loading" && lines.length === 0)) return <p className="text-ink-3" role="status">Chargement du panier…</p>;
   const screen = cartScreen(accountSync.status, lines.length);
@@ -63,7 +65,7 @@ export function CartView() {
       <div className="tx">
       <div className="cart-layout">
       <div className="cart-lines">
-        <CartLines lines={lines} preview={preview} loading={state.kind === "loading"} editable onQuantity={setQuantity} onRemove={remove} />
+        <CartLines lines={lines} preview={preview} loading={state.kind === "loading"} editable onQuantity={setQuantity} onRemove={remove} images={images} />
         <Link href="/" className="quiet-link">← Continuer mes achats</Link>
       </div>
       <aside className="cart-summary" aria-labelledby="cart-summary-h">
