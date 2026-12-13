@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { cloneElement, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { MAX_QUANTITY, useCart, type CartRecall, type DraftLine } from "@/components/cart/cart-provider";
 import { totalWithBasis } from "@/components/cart/cart-summary";
-import { AccessoryPicker, firstTierPrice } from "@/components/product/accessory-picker";
+import { AccessoryPicker, firstTierPrice, type AccessoryQuote } from "@/components/product/accessory-picker";
 import { minimumQuantity } from "@/components/product/minimum-quantity";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
 import { openingKey, packValue } from "@/lib/site-catalog/conditionnement";
@@ -55,8 +55,8 @@ type Quote =
 
 type Feedback = { kind: "ok"; text: string } | { kind: "error"; text: string; codes: string[] } | null;
 
-/** Une ligne que le bouton ajoutera : ce que reçoit le panier et ce que le total écrit (« 50 × Chaise · Gris »). */
-type Wanted = { draft: DraftLine; text: string };
+/** Une ligne que le bouton ajoutera : ce que reçoit le panier, ce que le total écrit (« 50 × Chaise · Gris ») et si sa quantité atteint son minimum (sinon le serveur la refuserait). */
+type Wanted = { draft: DraftLine; text: string; valid: boolean };
 
 /** Le nom d'un accessoire : sa valeur sur l'axe « accessoire », sinon ses autres valeurs montrées, après « Accessoire ». */
 function accessoryName(i: BuyBoxItem): string {
@@ -136,6 +136,7 @@ export function FamilyBuyBox({
     wanted.push({
       draft: { public_item_key: item.public_item_key, variant_axes: item.variant_axes, quantity, family_name: familyName, family_slug: familySlug, axes: axesOf(item) },
       text: `${quantity} × ${[familyName, ...values].join(" · ")}`,
+      valid: !productBlocked,
     });
   }
   for (const a of pickedRows) {
@@ -145,10 +146,13 @@ export function FamilyBuyBox({
     wanted.push({
       draft: { public_item_key: a.public_item_key, variant_axes: a.variant_axes, quantity: q, family_name: name, family_slug: familySlug, axes: [{ label: ACCESSORY_OF, value: familyName }] },
       text: `${q} × ${name}`,
+      valid: accessoryOk(a),
     });
   }
   const addable = wanted.length > 0 && accessoriesValid && !productBlocked && (productOff || quantity !== null);
-  const wantedKey = JSON.stringify(wanted.map((w) => [w.draft.public_item_key, w.draft.quantity]));
+  // L'aperçu combiné porte les seules lignes valides : un accessoire sous son minimum n'empêche pas de chiffrer les autres (02 UX-C10), le total et l'ajout restent bloqués.
+  const priceable = wanted.filter((w) => w.valid);
+  const priceableKey = JSON.stringify(priceable.map((w) => [w.draft.public_item_key, w.draft.quantity]));
   const [combo, setCombo] = useState<{ key: string; json: PreviewJson | null } | null>(null);
 
   function selectVariant(key: string) {
@@ -199,15 +203,15 @@ export function FamilyBuyBox({
     };
   }, [item, quantity]);
 
-  // DA5 : le total détaillé (produit et accessoires cochés) est un aperçu serveur de TOUTES les lignes, différé de 300 ms ; seule la réponse à la demande courante compte.
+  // DA5 : le total détaillé (produit et accessoires cochés) est un aperçu serveur des lignes valides, différé de 300 ms ; seule la réponse à la demande courante compte.
   useEffect(() => {
-    if (!hasAccessories || wanted.length === 0 || !accessoriesValid || productBlocked) {
+    if (!hasAccessories || priceable.length === 0) {
       setCombo(null);
       return;
     }
     const ctrl = new AbortController();
-    const asked = wantedKey;
-    const request = wanted.map((w) => ({ public_item_key: w.draft.public_item_key, variant_axes: w.draft.variant_axes, quantity: w.draft.quantity }));
+    const asked = priceableKey;
+    const request = priceable.map((w) => ({ public_item_key: w.draft.public_item_key, variant_axes: w.draft.variant_axes, quantity: w.draft.quantity }));
     setCombo(null);
     const timer = setTimeout(async () => {
       try {
@@ -222,19 +226,27 @@ export function FamilyBuyBox({
       clearTimeout(timer);
       ctrl.abort();
     };
-    // `wantedKey` dit toute la demande (Items et quantités) : `wanted` est recalculé à chaque rendu.
-  }, [wantedKey, hasAccessories, accessoriesValid, productBlocked]);
-  const comboNow = combo && combo.key === wantedKey ? combo : null;
-  const comboLine = (n: number): PreviewLineJson | null => {
-    const l = comboNow?.json?.lines?.[n];
-    return l && l.public_item_key === wanted[n]?.draft.public_item_key && l.quantity === wanted[n]?.draft.quantity ? l : null;
+    // `priceableKey` dit toute la demande (Items et quantités) : `priceable` est recalculé à chaque rendu.
+  }, [priceableKey, hasAccessories]);
+  const comboNow = combo && combo.key === priceableKey ? combo : null;
+  /** La ligne de l'aperçu combiné pour cet Item, si elle répond à sa quantité courante. */
+  const comboLine = (key: string): PreviewLineJson | null => {
+    const n = priceable.findIndex((w) => w.draft.public_item_key === key);
+    const l = n === -1 ? undefined : comboNow?.json?.lines?.[n];
+    return l && l.public_item_key === key && l.quantity === priceable[n]!.draft.quantity ? l : null;
+  };
+  /** L'état d'un accessoire coché pour le bloc : en attente tant que l'aperçu courant n'est pas revenu, en panne s'il a échoué ou ne porte pas la ligne. */
+  const accessoryQuote = (key: string): AccessoryQuote => {
+    if (comboNow === null) return { state: "pending" };
+    const line = comboLine(key);
+    return line ? { state: "line", line } : { state: "failed" };
   };
   // Montants du total détaillé (UX Forge, R2 : jamais « — », un montant absent est laissé vide). Aperçu en échec (réseau, 503) : aucun montant, une phrase le dit.
   const blocked = !accessoriesValid || productBlocked;
   const comboFailed = comboNow !== null && comboNow.json === null;
   const lineAmount = (n: number): string => {
     if (blocked || comboFailed) return "";
-    const l = comboLine(n);
+    const l = comboLine(wanted[n]!.draft.public_item_key);
     if (comboNow === null || !l) return "…";
     if (l.accepted && l.selection && l.line_total) return price(l.line_total, l.selection.tax_basis_or_status);
     return isUnpricedOnly(l.error_codes) ? "Sur devis" : codesMessage(l.error_codes);
@@ -244,7 +256,7 @@ export function FamilyBuyBox({
     if (comboNow === null) return "…";
     const json = comboNow.json!;
     if (json.accepted && json.total_amount) return totalWithBasis(json);
-    return wanted.every((_, n) => { const l = comboLine(n); return !!l && ((l.accepted && !!l.selection) || isUnpricedOnly(l.error_codes)); }) ? "Selon devis" : "";
+    return wanted.every((w) => { const l = comboLine(w.draft.public_item_key); return !!l && ((l.accepted && !!l.selection) || isUnpricedOnly(l.error_codes)); }) ? "Selon devis" : "";
   })();
 
   // Réponse de la demande courante seulement (variante ET quantité, côté demande et côté ligne renvoyée).
@@ -400,7 +412,7 @@ export function FamilyBuyBox({
                   value={qtyRaw}
                   aria-invalid={quantity === null || belowMinimum}
                   aria-describedby={`${qtyId}-help${minimum > 1 ? ` ${qtyId}-minimum` : ""}`}
-                  onChange={(e) => setQtyRaw(e.target.value.replace(/[^\d]/g, "").slice(0, 7))}
+                  onChange={(e) => setQtyRaw(e.target.value)}
                   className="tabular h-[44px] w-20 border-y border-line-strong bg-white px-2 text-center"
                 />
                 <button type="button" aria-label="Augmenter la quantité" onClick={() => setQtyRaw(String(Math.min(MAX_QUANTITY, (quantity ?? 0) + 1)))} className="h-[44px] w-[44px] rounded-r-[9px] border border-line-strong bg-white text-lg">+</button>
@@ -448,10 +460,7 @@ export function FamilyBuyBox({
                   return on ? { ...p, [key]: String(minimumOf(key)) } : rest;
                 })}
                 onQuantity={(key, raw) => setPicked((p) => (p[key] === undefined ? p : { ...p, [key]: raw }))}
-                lineOf={(key) => {
-                  const n = wanted.findIndex((w) => w.draft.public_item_key === key);
-                  return n === -1 ? null : comboLine(n);
-                }}
+                lineOf={accessoryQuote}
                 minimumOf={minimumOf}
               />
               <div className="space-y-1 text-sm" data-testid="order-summary" aria-live="polite">

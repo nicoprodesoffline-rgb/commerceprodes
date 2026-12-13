@@ -1,0 +1,207 @@
+// V5, lot PRODUIT (13/12/2026) : prix des accessoires (02 UX-C10, B05), accessoires seuls quand le produit est sur devis (02 UX-C10), demande de devis
+// sans remplir le panier (03 UX-C16). Aucun serveur, aucun catalogue : montants de l'oracle de fixture de 02 (Corbeille Halte), références inventées.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import React from "react";
+import ts from "typescript";
+
+const root = new URL("../../", import.meta.url);
+const require = createRequire(import.meta.url);
+function load(file, stubs) {
+  const module = { exports: {} };
+  const code = ts.transpileModule(readFileSync(new URL(file, root), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  new Function("require", "module", "exports", code)((name) => {
+    if (name in stubs) return stubs[name];
+    if (name.startsWith("@/")) {
+      const dependency = [".ts", ".tsx"].map((extension) => name.slice(2) + extension).find((candidate) => existsSync(new URL(candidate, root)));
+      assert.ok(dependency, name);
+      return load(dependency, stubs);
+    }
+    return require(name);
+  }, module, module.exports);
+  return module.exports;
+}
+function nodes(tree, predicate) {
+  const found = [];
+  (function visit(node) {
+    if (!node || typeof node !== "object") return;
+    if (predicate(node)) found.push(node);
+    React.Children.forEach(node.props?.children, visit);
+  })(tree);
+  return found;
+}
+const text = (node) => (typeof node === "string" || typeof node === "number" ? String(node) : React.Children.toArray(node?.props?.children).map(text).join(""));
+const byTestId = (tree, id) => nodes(tree, (n) => n.props?.["data-testid"] === id);
+
+/** Le moteur de `useState` des tests : chaque appel garde sa place, les setters écrivent pour le rendu suivant. */
+function hooks() {
+  const values = [], setters = [];
+  let cursor = 0;
+  return {
+    values, setters, reset() { cursor = 0; },
+    react: { ...React, useEffect() {}, useId: () => "t", useRef: (current) => ({ current }), useState(initial) {
+      const index = cursor++;
+      if (!(index in values)) values[index] = typeof initial === "function" ? initial() : initial;
+      setters[index] = (next) => { values[index] = typeof next === "function" ? next(values[index]) : next; };
+      return [values[index], setters[index]];
+    } },
+  };
+}
+const common = (react, extra = {}) => ({
+  react,
+  "next/link": "a",
+  "next/navigation": { useRouter: () => ({ push() {} }) },
+  "@/components/cart/cart-provider": { MAX_QUANTITY: 1000000, useCart: () => ({ add() {}, lines: [] }) },
+  "@/components/site/media-image": { MediaImage: () => null },
+  "@/components/site/api": { previewCart() { assert.fail("Pas de requête réseau dans ce test"); } },
+  "@/components/checkout/quote-draft": { startQuote() { assert.fail("Pas de devis dans ce test"); } },
+  ...extra,
+});
+const { price } = load("components/site/format.ts", {});
+
+/** Un palier publié, tel que le serveur le rend (`priceRows`) : chiffré, ou « sur devis » quand `amount` est nul. */
+const tier = (q, amount) => ({
+  tier_quantity: q, quantity_min: q, quantity_max: null, validity_label: null,
+  selected: amount !== null, error_codes: amount === null ? ["QUOTE_ONLY"] : [], rate_id: amount === null ? null : `r${q}`,
+  unit_amount: amount, currency: amount === null ? null : "EUR", tax_basis_or_status: amount === null ? null : "HT",
+});
+/** Une ligne d'aperçu serveur acceptée, ou refusée avec ses codes. */
+const accepted = (key, quantity, unit, total) => ({ public_item_key: key, variant_axes: {}, quantity, accepted: true, error_codes: [], superseded_by: null, selection: { rate_id: "r", unit_amount: unit, currency: "EUR", tax_basis_or_status: "HT", valid_until_utc: null }, line_total: total });
+const refused = (key, quantity, codes) => ({ public_item_key: key, variant_axes: {}, quantity, accepted: false, error_codes: codes, superseded_by: null, selection: null, line_total: null });
+
+// Oracle de 02 UX-C10 (Corbeille Halte, fixture) : PI-900204 7,23 au minimum 5 (36,15 à 5), 6,40 dès 20 (128,00 à 20) ; PI-900203 9,90 minimum 2 ;
+// PI-900206 sur devis. PI-900299 (inventé) : palier du minimum sur devis, palier de 10 chiffré.
+const ACCESSORIES = [
+  { key: "PI-900204", name: "Sac inventé", image_sha256: null, rows: [tier(5, "7.23"), tier(20, "6.40")] },
+  { key: "PI-900203", name: "Couvercle inventé", image_sha256: null, rows: [tier(2, "9.90")] },
+  { key: "PI-900206", name: "Habillage inventé", image_sha256: null, rows: [tier(1, null)] },
+  { key: "PI-900299", name: "Socle inventé", image_sha256: null, rows: [tier(2, null), tier(10, "8.00")] },
+];
+const MINIMUM = { "PI-900204": 5, "PI-900203": 2, "PI-900206": 1, "PI-900299": 2 };
+
+function picker(picked, quotes = {}, onQuantity = () => {}) {
+  const h = hooks();
+  const { AccessoryPicker } = load("components/product/accessory-picker.tsx", common(h.react));
+  const tree = AccessoryPicker({ accessories: ACCESSORIES, picked, onPick() {}, onQuantity, lineOf: (k) => quotes[k] ?? { state: "pending" }, minimumOf: (k) => MINIMUM[k] });
+  const row = (k) => nodes(tree, (n) => n.props?.["data-testid"] === "accessory-row" && n.props["data-key"] === k)[0];
+  const cell = (k, id) => { const found = byTestId(row(k), id); assert.equal(found.length, 1, `${k} : une seule cellule ${id}`); return text(found[0]); };
+  return { tree, row, price: (k) => cell(k, "accessory-price"), total: (k) => cell(k, "accessory-total") };
+}
+
+test("P0-1 accessoire non coché : le prix de SON minimum de commande, jamais un palier plus haut ni 0,01 ; aucun total de ligne", () => {
+  const p = picker({});
+  assert.equal(p.price("PI-900204"), price("7.23", "HT"), "minimum 5 : 7,23");
+  assert.equal(p.price("PI-900203"), price("9.90", "HT"));
+  assert.equal(p.price("PI-900206"), "Sur devis");
+  assert.equal(p.price("PI-900299"), "Sur devis", "le minimum (2) est sur devis : le palier de 10 n'est pas le prix du minimum");
+  for (const a of ACCESSORIES) {
+    assert.equal(p.total(a.key), "—", `${a.key} : pas de total tant que rien n'est coché`);
+    assert.doesNotMatch(p.price(a.key), /0,01/);
+  }
+});
+
+test("P0-1 accessoire coché : en cours, en panne ou refusé, jamais le premier palier ; total seulement s'il est confirmé par le serveur", () => {
+  const picked = { "PI-900204": "20" };
+  let p = picker(picked, { "PI-900204": { state: "pending" } });
+  assert.equal(p.price("PI-900204"), "Vérification…");
+  assert.equal(p.total("PI-900204"), "—");
+  p = picker(picked, { "PI-900204": { state: "failed" } });
+  assert.equal(p.price("PI-900204"), "Non vérifiable");
+  assert.equal(p.total("PI-900204"), "—");
+  p = picker(picked, { "PI-900204": { state: "line", line: refused("PI-900204", 20, ["PRICE_WINDOW_OVERLAP"]) } });
+  assert.doesNotMatch(p.price("PI-900204"), /7,23|6,40/, "refusé : aucun montant");
+  assert.equal(p.row("PI-900204") && byTestId(p.row("PI-900204"), "accessory-price")[0].props["data-codes"], "PRICE_WINDOW_OVERLAP");
+  assert.equal(p.total("PI-900204"), "—");
+  p = picker(picked, { "PI-900204": { state: "line", line: refused("PI-900204", 20, ["QUOTE_ONLY"]) } });
+  assert.equal(p.price("PI-900204"), "Sur devis");
+  assert.equal(p.total("PI-900204"), "—");
+  p = picker(picked, { "PI-900204": { state: "line", line: refused("PI-900204", 20, ["PRICE_WINDOW_UNAVAILABLE"]) } });
+  assert.equal(p.price("PI-900204"), "Prix non disponible");
+  p = picker(picked, { "PI-900204": { state: "line", line: accepted("PI-900204", 20, "6.40", "128.00") } });
+  assert.equal(p.price("PI-900204"), price("6.40", "HT"), "coché à 20 : le prix du serveur pour 20");
+  assert.equal(p.total("PI-900204"), price("128.00", "HT"));
+  p = picker({ "PI-900204": "5" }, { "PI-900204": { state: "line", line: accepted("PI-900204", 5, "7.23", "36.15") } });
+  assert.equal(p.total("PI-900204"), price("36.15", "HT"));
+});
+
+test("P0-1 B05 : une quantité d'accessoire non entière est refusée et signalée, jamais transformée (« 1,5 » ne devient pas 15)", () => {
+  const typed = [];
+  let p = picker({ "PI-900204": "5" }, {}, (_k, v) => typed.push(v));
+  const input = (t) => nodes(t, (n) => n.type === "input" && n.props.type === "text" && n.props["aria-label"] === "Quantité de Sac inventé")[0];
+  input(p.tree).props.onChange({ target: { value: "1,5" } });
+  assert.deepEqual(typed, ["1,5"], "la saisie part telle quelle");
+  p = picker({ "PI-900204": "1,5" });
+  assert.equal(input(p.tree).props["aria-invalid"], true);
+  assert.match(text(byTestId(p.row("PI-900204"), "accessory-minimum")[0]), /entière/);
+  assert.equal(p.price("PI-900204"), "—", "saisie invalide : aucun prix, pas même celui du minimum");
+  assert.equal(p.total("PI-900204"), "—");
+});
+
+/** La fiche d'une famille mixte : un produit (palier 1) et deux accessoires (minimums 5 et 2). `productAmount` nul : produit sur devis. */
+function buyBox({ productAmount = "100.00", extra = {} } = {}) {
+  const h = hooks();
+  const { FamilyBuyBox } = load("components/product/family-buy-box.tsx", {
+    ...common(h.react, extra),
+    "@/components/product/price-grid": { PriceGrid: () => null },
+    "@/components/product/variant-selector": { VariantSelector: () => null },
+    "@/components/product/accessory-picker": { AccessoryPicker: function AccessoryPicker() { return null; }, firstTierPrice: () => null },
+  });
+  const item = (key, type, accessoire, rows) => ({
+    public_item_key: key, variant_axes: { coloris: type === "Produit" ? "rouge" : "rv-none", type, accessoire },
+    axes: type === "Produit" ? [{ label: "Coloris", value: "rouge" }, { label: "Type", value: "Produit" }] : [{ label: "Type", value: "Accessoire" }, { label: "Accessoire", value: accessoire }],
+    image_sha256: null, rows,
+  });
+  const props = {
+    familyName: "Corbeille inventée", familySlug: "corbeille-inventee",
+    schema: [{ axis: "coloris", label: "Coloris", values: ["rouge"] }, { axis: "type", label: "Type", values: ["Produit", "Accessoire"] }, { axis: "accessoire", label: "Accessoire", values: ["Sac inventé", "Couvercle inventé"] }],
+    items: [item("PI-P1", "Produit", "rv-none", [tier(1, productAmount)]), item("PI-A0", "Accessoire", "Sac inventé", [tier(5, "7.23")]), item("PI-A1", "Accessoire", "Couvercle inventé", [tier(2, "9.90")])],
+  };
+  let tree;
+  // Ordre des états de la fiche : variante, quantité, aperçu, attente, retour, accessoires cochés, aperçu combiné.
+  const STATE = { qty: 1, busy: 3, feedback: 4, picked: 5, combo: 6 };
+  const render = () => { h.reset(); tree = FamilyBuyBox(props); return tree; };
+  render();
+  return {
+    h, render, tree: () => tree, set(name, value) { h.setters[STATE[name]](value); return render(); }, get: (name) => h.values[STATE[name]],
+    addButton: () => nodes(tree, (n) => n.type === "button" && /product-add-to-cart/.test(n.props.className ?? ""))[0],
+    quoteButton: () => byTestId(tree, "quote-from-family")[0],
+    picker: () => nodes(tree, (n) => typeof n.type === "function" && n.type.name === "AccessoryPicker")[0].props,
+  };
+}
+
+test("P0-1 fiche : l'état de chaque accessoire coché vient de l'aperçu serveur (en cours, en panne, ligne), jamais « rien »", () => {
+  const b = buyBox();
+  b.set("picked", { "PI-A0": "5" });
+  assert.deepEqual(b.picker().lineOf("PI-A0"), { state: "pending" }, "aperçu pas encore revenu : en cours");
+  b.set("combo", { key: JSON.stringify([["PI-P1", 1], ["PI-A0", 5]]), json: null });
+  assert.deepEqual(b.picker().lineOf("PI-A0"), { state: "failed" }, "aperçu en échec (réseau, 503) : en panne");
+  const line = accepted("PI-A0", 5, "7.23", "36.15");
+  b.set("combo", { key: JSON.stringify([["PI-P1", 1], ["PI-A0", 5]]), json: { accepted: true, catalogue_sequence: 7, lines: [accepted("PI-P1", 1, "100.00", "100.00"), line], total_amount: "136.15", currency: "EUR" } });
+  assert.deepEqual(b.picker().lineOf("PI-A0"), { state: "line", line });
+});
+
+test("P0-1 fiche : un accessoire sous son minimum n'empêche pas de chiffrer l'autre ; le total et l'ajout restent bloqués", () => {
+  const b = buyBox();
+  let tree = b.set("picked", { "PI-A0": "3", "PI-A1": "2" });
+  assert.deepEqual(b.picker().lineOf("PI-A1"), { state: "pending" });
+  const line = accepted("PI-A1", 2, "9.90", "19.80");
+  // L'aperçu porte les seules lignes valides : le produit et l'accessoire au minimum, pas celui sous son minimum.
+  tree = b.set("combo", { key: JSON.stringify([["PI-P1", 1], ["PI-A1", 2]]), json: { accepted: true, catalogue_sequence: 7, lines: [accepted("PI-P1", 1, "100.00", "100.00"), line], total_amount: "119.80", currency: "EUR" } });
+  assert.deepEqual(b.picker().lineOf("PI-A1"), { state: "line", line });
+  assert.equal(text(byTestId(tree, "summary-total")[0]), "Total", "total incomplet : aucun montant");
+  assert.equal(b.addButton().props.disabled, true);
+});
+
+test("B05 fiche : la quantité du produit n'est jamais transformée (« 1,5 » reste « 1,5 », signalée)", () => {
+  const b = buyBox();
+  const input = () => nodes(b.tree(), (n) => n.type === "input" && n.props.id === "qty-corbeille-inventee")[0];
+  input().props.onChange({ target: { value: "1,5" } });
+  assert.equal(b.get("qty"), "1,5");
+  b.render();
+  assert.equal(input().props["aria-invalid"], true);
+  assert.match(text(byTestId(b.tree(), "qty-price")[0]), /entière/);
+});
