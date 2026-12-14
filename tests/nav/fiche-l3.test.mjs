@@ -67,11 +67,15 @@ test("L3 : Fiche PDF et Une question ? en liens texte avec icône ; la fiche pas
   assert.match(html, /<svg aria-hidden="true"/);
   assert.match(html, /Fiche PDF/);
   assert.doesNotMatch(classOf(html, "a"), /underline|\bborder\b/);
-  assert.match(classOf(html, "a"), /min-h-\[34px\]/);
+  // Relecture PARCOURS (P3, 14/12) : la cible reste de 44 px ; la marge négative garde la ligne visible de 34 px.
+  assert.match(classOf(html, "a"), /min-h-\[44px\]/);
+  assert.match(classOf(html, "a"), /-my-\[5px\]/);
   const page = read("app/famille/[slug]/page.tsx");
   assert.match(page, /<WishlistButton [^>]*variant="link"/);
   assert.match(page, /<CompareButton [^>]*variant="link"/);
-  assert.doesNotMatch(page.slice(page.indexOf('data-testid="ask-about-product"') - 300, page.indexOf('data-testid="ask-about-product"')), /\bborder\b/);
+  const ask = page.slice(page.indexOf('data-testid="ask-about-product"') - 300, page.indexOf('data-testid="ask-about-product"'));
+  assert.doesNotMatch(ask, /\bborder\b/);
+  assert.match(ask, /min-h-\[44px\] -my-\[5px\]/, "« Une question ? » garde une cible de 44 px");
   assert.match(page, /badge=\{isPromoNow\(family, instant\) &&/, "la pastille passe par la fiche, plus au-dessus d'elle");
   const box = read("components/product/family-buy-box.tsx");
   const heading = box.slice(box.indexOf('data-testid="product-heading"'));
@@ -106,6 +110,7 @@ test("L3 : grille de prix compacte, « Quantité choisie » en petit sur la lign
   const chosen = /<span class="([^"]*)">Quantité choisie<\/span>/.exec(current);
   assert.ok(chosen, "la ligne choisie le dit");
   assert.doesNotMatch(chosen[1], /\bblock\b/, "sur la même ligne que la quantité");
+  assert.match(current.replace(/<[^>]+>/g, ""), /1 à 4 Quantité choisie/, "une espace sépare la quantité de la mention (relecture PARCOURS, P3)");
   assert.match(chosen[1], /text-\[10px\]/);
   for (const td of current.match(/<td class="[^"]*"/g)) assert.match(td, /\bpy-2\b/, "lignes compactes");
 });

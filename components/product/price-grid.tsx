@@ -60,7 +60,8 @@ export function PriceGrid({ rows, selectedRateId, caption = "Prix selon la quant
                 {/* L3 (maquette V5 .tier-table) : lignes compactes, « Quantité choisie » en petit sur la ligne. L'en-tête de colonnes reste (arbitrage de Nico). */}
                 <td className="py-2 pr-2.5 pl-2.5 text-xs leading-snug">
                   {quantityRange(r.quantity_min, r.quantity_max)}
-                  {current && <span className="ml-[7px] text-[10px] font-medium text-[#454648]">Quantité choisie</span>}
+                  {/* Une espace avant la mention (lue d'un seul tenant sinon) ; elle compte dans les 7 px de la maquette. */}
+                  {current && <>{" "}<span className="ml-1 text-[10px] font-medium text-[#454648]">Quantité choisie</span></>}
                   {r.economy && <span className="mt-1 block text-xs font-medium text-signal" data-testid="economy">Vous économisez {money(r.economy)}{pack ? " par lot" : ""}</span>}
                 </td>
                 <td className="py-2 pr-2.5 text-right font-semibold leading-snug">

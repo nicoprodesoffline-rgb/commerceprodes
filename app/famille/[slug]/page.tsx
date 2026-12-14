@@ -157,7 +157,7 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
         actions={
           <>
             <PdfDownload familyKey={family.public_family_key} layout={pdfLayout} />
-            <Link href={`/contact?produit=${family.slug}#nous-ecrire`} className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-semibold text-ink hover:text-brand" data-testid="ask-about-product">Une question ? <span aria-hidden="true">→</span></Link>
+            <Link href={`/contact?produit=${family.slug}#nous-ecrire`} className="inline-flex min-h-[44px] -my-[5px] items-center gap-1.5 text-xs font-semibold text-ink hover:text-brand" data-testid="ask-about-product">Une question ? <span aria-hidden="true">→</span></Link>
             <WishlistButton slug={family.slug} name={family.name} variant="link" />
             <CompareButton slug={family.slug} name={family.name} variant="link" />
           </>
