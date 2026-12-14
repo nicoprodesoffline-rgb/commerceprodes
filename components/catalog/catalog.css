@@ -47,7 +47,6 @@
 .category-children > a svg { flex: none; color: var(--cx-red); }
 .category-children > a:hover { color: var(--cx-red); }
 .category-intro { display: flex; align-items: center; gap: 16px; color: var(--cx-muted); font-size: 13px; margin-bottom: 16px; }
-.category-intro > div { width: 130px; flex: 0 0 130px; border-radius: 8px; overflow: hidden; }
 .category-intro p { max-width: 70ch; line-height: 1.6; }
 
 /* Filtres à gauche, résultats à droite */
@@ -316,7 +315,6 @@
   .cx-note { font-size: 9px; bottom: 5px; left: 5px; }
   .category-children { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 9px; }
   .category-intro { font-size: 13px; gap: 10px; }
-  .category-intro > div { width: 95px; flex-basis: 95px; }
 }
 @media (max-width: 400px) {
   .cx-price strong { font-size: 16px; }

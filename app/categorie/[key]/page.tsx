@@ -20,12 +20,10 @@ import { listFamilies, parseListingQuery } from "@/lib/site-catalog/listing";
 import { count } from "@/components/site/format";
 import { novelFamilies } from "@/lib/site-catalog/merchandising";
 import { orderRubric } from "@/lib/site-catalog/rubric-order";
-import { rubricImage } from "@/lib/site-catalog/rubric-image";
 import { getShopSettings } from "@/lib/site-shop/source";
 import { familyPrice } from "@/lib/site-catalog/listing-price";
 import { catalogForPage } from "@/lib/site-catalog/page";
 import { catalogBasis } from "@/lib/site-catalog/basis";
-import { MediaImage } from "@/components/site/media-image";
 import { absolute, categoryPath, publicOrigin } from "@/lib/seo/seo";
 
 export const dynamic = "force-dynamic";
@@ -72,8 +70,6 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const record = catalog.categories.find((c) => c.category_key === key);
   // CA-5 : l'ordre par défaut de la rubrique (gamme propre, promotions, nouveautés, le reste ; le rangement à la main joue à l'intérieur de chaque groupe), à l'instant servi.
   const allFamilies = orderRubric(nav.familySlugs(cat.key).flatMap((slug) => { const f = bySlug.get(slug); return f && slugs.has(slug) ? [f] : []; }), key, now, noveltySlugs);
-  // CA-6 a : l'image choisie dans la Factory, sinon celle de la première famille dans l'ordre de la rubrique (avant les filtres et le tri du visiteur).
-  const image = rubricImage(record?.image_sha256, allFamilies);
   // 4.27 : les filtres se calculent sur toutes les familles listées (sous-arbre) ; OU dans un filtre, ET entre filtres et avec le prix.
   const groups = filtersOf(allFamilies);
   const families = applyFilters(allFamilies, groups, choice);
@@ -100,10 +96,10 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       <Breadcrumbs items={[{ label: "Accueil", href: "/" }, ...categoryCrumbs(catalog, key)]} />
       <div className="cx-title"><div><h1>{cat.name}</h1></div></div>
       <CategoryChildren items={children.map((c) => ({ key: c.key, name: c.name }))} />
-      {(record?.intro_text || image) && (
+      {/* Arbitrage a-8febc3 de Nico : plus d'illustration de catégorie sous le titre (elle poussait les produits d'environ 90 px) ; l'image reste à l'atlas et aux couvertures. */}
+      {record?.intro_text && (
         <div className="category-intro" data-testid="category-intro">
-          {image && <div data-image-source={image.source}><MediaImage sha256={image.sha256} alt={cat.name} className="aspect-video w-full" /></div>}
-          {record?.intro_text && <p className="whitespace-pre-line [overflow-wrap:anywhere]">{record.intro_text}</p>}
+          <p className="whitespace-pre-line [overflow-wrap:anywhere]">{record.intro_text}</p>
         </div>
       )}
       <CatStrip roots={nav.menu.map((n) => ({ key: n.key, name: n.name }))} current={rootKey} subcategories={children.map((c) => ({ key: c.key, name: c.name }))} />

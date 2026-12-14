@@ -56,3 +56,15 @@ test("accueil, réassurance : flèche de 34 px rouge comme l'icône (« .service
   assert.match(homeCss, /\.mag-home \.service > svg:last-child:not\(:first-child\) \{ width: 34px; height: 34px; color: var\(--h-red\); flex: none; \}/);
   assert.match(homeCss.slice(homeCss.indexOf("@media (max-width: 700px)")), /\.mag-home \.service > svg, \.mag-home \.service > svg:last-child:not\(:first-child\) \{ width: 28px; height: 28px; \}/);
 });
+
+test("rubrique (arbitrage a-8febc3 de Nico) : plus d'illustration de catégorie sous le titre ; le texte d'introduction reste, l'image reste à l'atlas et aux couvertures", () => {
+  const page = read("app/categorie/[key]/page.tsx");
+  const intro = page.slice(page.indexOf('data-testid="category-intro"'), page.indexOf("</div>", page.indexOf('data-testid="category-intro"')));
+  assert.ok(intro.length > 0, "le bloc d'introduction existe toujours");
+  assert.match(intro, /<p className="whitespace-pre-line \[overflow-wrap:anywhere\]">\{record\.intro_text\}<\/p>/, "le texte d'introduction publié est gardé");
+  assert.doesNotMatch(page, /MediaImage|rubricImage|data-image-source/, "aucune image sous le titre de la rubrique (elle poussait les produits d'environ 90 px)");
+  assert.match(page, /\{record\?\.intro_text && \(\s*<div className="category-intro" data-testid="category-intro">/, "le bloc n'existe que s'il y a un texte");
+  assert.doesNotMatch(catalogCss, /\.category-intro > div/, "plus de cadre d'image dans l'introduction");
+  assert.match(read("components/catalog/atlas.tsx"), /record\?\.image_sha256\s*\?\s*<div className="cx-atlas-media"><MediaImage sha256=\{record\.image_sha256\}/, "l'atlas garde l'image de l'univers");
+  assert.match(read("components/content/sections.tsx"), /imageSha: category\.image_sha256 \?\? null/, "les couvertures gardent l'image de la rubrique");
+});
