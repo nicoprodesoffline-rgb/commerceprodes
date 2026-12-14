@@ -95,6 +95,7 @@ export function FamilyBuyBox({
   initialQuantity,
   gallery,
   notice,
+  badge,
   actions,
   tabs = [],
   delivery,
@@ -110,6 +111,8 @@ export function FamilyBuyBox({
   initialQuantity?: string | undefined;
   gallery?: ReactNode;
   notice?: ReactNode;
+  /** Pastille « Promo », collée au-dessus du nom (L3, maquette V5 .pdp-promo) ; rendue par la page. */
+  badge?: ReactNode;
   /** Actions de l'intro (fiche PDF, question, Ma sélection, Comparer), rendues par la page. */
   actions?: ReactNode;
   /** Onglets des détails rendus par la page (Description, Documents) ; l'onglet Caractéristiques, qui suit la variante choisie, est ajouté ici. Sous la zone
@@ -477,18 +480,19 @@ export function FamilyBuyBox({
   return (
     <div className="min-w-0 [overflow-wrap:anywhere]" data-testid="product-page">
       {notice}
-      {/* 7.1 : intro pleine largeur AVANT les images ; à droite, les actions. */}
-      <div className="pdp-intro grid gap-[18px] min-[1051px]:grid-cols-[minmax(0,1fr)_auto] min-[1051px]:items-start" data-testid="product-heading">
+      {/* 7.1 et L3 : intro pleine largeur AVANT les images ; à droite, les actions en liens texte, centrées sur l'intro (ligne de la description). */}
+      <div className="pdp-intro grid gap-[18px] min-[1051px]:grid-cols-[minmax(0,1fr)_auto] min-[1051px]:items-center" data-testid="product-heading">
         <div className="min-w-0">
+          {badge && <p className="mb-[5px] leading-none">{badge}</p>}
           <h1 id="buy-h" className="scroll-mt-40 text-[32px] font-[650] leading-[1.06] text-ink lg:text-[44px]">{familyName}</h1>
           {description && <p className="mt-2 text-sm text-ink-2" data-testid="product-intro">{description}</p>}
           <p className="mt-1 text-xs text-ink-3" data-testid="selected-variant">Réf. <span data-testid="item-ref" data-key={item.public_item_key}>{shortRef(item.public_item_key)}</span></p>
         </div>
-        <div className="pdp-utility flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-[1051px]:justify-end print:hidden" data-testid="family-lists">
+        <div className="pdp-utility flex flex-wrap items-center gap-x-2.5 gap-y-[7px] md:gap-x-[17px] min-[1051px]:justify-end print:hidden" data-testid="family-lists">
           {actions}
           {hasAccessories && (
             <a href="#pdp-accessoires" className="inline-flex min-h-[39px] items-center gap-1.5 rounded-[2px] border border-line-strong bg-white px-[11px] text-xs font-medium text-ink hover:bg-surface" data-testid="jump-accessories">
-              Accessoires compatibles ({split.accessories.length}) <span aria-hidden="true">⌄</span>
+              <span aria-hidden="true">⌄</span> Accessoires compatibles ({split.accessories.length})
             </a>
           )}
         </div>

@@ -3,8 +3,11 @@
 import { useState, type ReactNode } from "react";
 import { KEYS, LIMITS, toggleInList, useCompareSlots, useLocalList } from "@/components/site/local-list";
 
-/** `icon` : le cercle de 34 px des cartes (V5 .cx-fav), dans une cible de 44 px ; le nom reste écrit pour les lecteurs d'écran, l'état est dit par `aria-pressed`. */
-export type ListButtonVariant = "default" | "icon";
+/**
+ * `icon` : le cercle de 34 px des cartes (V5 .cx-fav), dans une cible de 44 px ; le nom reste écrit pour les lecteurs d'écran, l'état est dit par `aria-pressed`.
+ * `link` : lien texte avec icône des actions de la fiche (maquette V5 .pdp-utility, lot L3), sans cadre ; cible de 34 px de haut.
+ */
+export type ListButtonVariant = "default" | "icon" | "link";
 
 const HEART = <path d="M20.8 8.3c0 3.8-8.8 9.5-8.8 9.5S3.2 12.1 3.2 8.3a4.5 4.5 0 0 1 8.8-1.1 4.5 4.5 0 0 1 8.8 1.1Z" />;
 const BARS = <path d="M4 19V9h5v10M10 19V5h5v14M16 19v-7h4v7M2 19h20" />;
@@ -32,7 +35,9 @@ export function WishlistButton({ slug, name, compact = false, variant = "default
       aria-pressed={on}
       onClick={() => toggleInList(KEYS.wishlist, slug)}
       title={title}
-      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-[9px] border px-2.5 text-xs font-medium ${on ? "border-signal bg-signal-subtle text-signal" : "border-line-strong bg-white text-ink-2 hover:bg-surface"}`}
+      className={variant === "link"
+        ? `inline-flex min-h-[34px] items-center gap-1.5 text-xs ${on ? "text-brand" : "text-ink-2 hover:text-brand"}`
+        : `inline-flex min-h-[34px] items-center gap-1.5 rounded-[9px] border px-2.5 text-xs font-medium ${on ? "border-signal bg-signal-subtle text-signal" : "border-line-strong bg-white text-ink-2 hover:bg-surface"}`}
     >
       <span aria-hidden="true">{on ? "♥" : "♡"}</span>
       <span className={compact ? "sr-only" : ""}>{on ? "Dans ma sélection" : "Ma sélection"}</span>
@@ -84,7 +89,9 @@ export function CompareButton({ slug, name, variant = "default" }: { slug: strin
         type="button"
         aria-pressed={on}
         onClick={toggle}
-        className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-[9px] border px-2.5 text-xs font-medium ${on ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-ink-2 hover:bg-surface"}`}
+        className={variant === "link"
+          ? `inline-flex min-h-[34px] items-center gap-1.5 text-xs ${on ? "font-medium text-ink" : "text-ink-2 hover:text-brand"}`
+          : `inline-flex min-h-[34px] items-center gap-1.5 rounded-[9px] border px-2.5 text-xs font-medium ${on ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-ink-2 hover:bg-surface"}`}
       >
         <span aria-hidden="true">{on ? "✓" : "⊕"}</span>
         <span>{on ? "Comparé" : "Comparer"}</span>

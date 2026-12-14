@@ -177,7 +177,8 @@ export function CompareColumn({ slot, family, config, quote, best, showDelay, ca
   const cell = "min-w-0 border-x border-line bg-white px-4";
   return (
     <div className="grid grid-rows-subgrid [overflow-wrap:anywhere]" style={{ gridRow: `span ${8 + specLabels.length + (showDelay ? 1 : 0)}` }} data-testid="compare-col" data-slot={slot.id}>
-      <div className={`${cell} border-t pt-4`}><MediaImage sha256={item.own_image_sha256 ?? family.image_sha256} alt="" width={320} className="aspect-[1.35] w-full bg-surface object-contain" /></div>
+      {/* L3 (maquette V5, comparateur) : cadre gris clair de 240 px de haut sur ordinateur, le visuel entier dedans ; le blanc de l'image se fond dans le gris. */}
+      <div className={`${cell} border-t pt-4`}><div className="relative aspect-[1.7] w-full bg-surface-subtle md:aspect-auto md:h-[240px]" data-testid="compare-image"><MediaImage sha256={item.own_image_sha256 ?? family.image_sha256} alt="" width={640} className="absolute inset-[7%] h-[86%] w-[86%] bg-transparent! object-contain mix-blend-multiply" /></div></div>
       <div className={cell}>
         <h2 className="text-base font-semibold"><Link href={`/famille/${family.slug}?article=${item.public_item_key}`} className="hover:underline">{family.name}</Link></h2>
         <p className="text-xs text-ink-2">Réf. <span data-testid="compare-ref">{shortRef(item.public_item_key)}</span></p>

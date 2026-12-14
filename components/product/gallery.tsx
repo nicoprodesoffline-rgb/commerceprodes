@@ -43,24 +43,25 @@ export function Gallery({ familyName, images, focusSha }: {
     buttons.current[next]?.focus();
   }
 
-  const stage = "aspect-[1.35] w-full bg-[#f2f2f3] object-contain p-4 md:aspect-[1.5]";
+  // L3 (maquette V5, .gallery-stage) : le visuel tient dans le panneau à 7 % du bord ; le blanc des images se fond dans le gris (mix-blend-multiply).
+  const art = "absolute inset-[7%] h-[86%] w-[86%] bg-transparent! object-contain mix-blend-multiply";
   const go = (next: number) => setIndex((next + visible.length) % visible.length);
   return (
     <div className="min-w-0" onKeyDown={navigate} role="group" aria-label={`Photos de ${familyName}`}>
-      {/* V5, 02 §7.2 : scène 1.5 (1.35 sur mobile), fond gris, visuel entier ; flèches et compteur seulement s'il y a plusieurs photos. */}
-      <figure tabIndex={visible.length > 1 ? 0 : undefined} className="relative focus-visible:outline-offset-4" data-testid="gallery-stage">
+      {/* V5, 02 §7.2 et L3 : panneau gris clair encadré de hauteur fixe (1.5, 1.35 sur mobile), visuel entier ; flèches et compteur dans le panneau, seulement s'il y a plusieurs photos. */}
+      <figure tabIndex={visible.length > 1 ? 0 : undefined} className="relative aspect-[1.35] w-full border border-line bg-surface-subtle focus-visible:outline-offset-4 md:aspect-[1.5]" data-testid="gallery-stage">
         {openHref && current ? (
-          <a href={openHref} target="_blank" rel="noopener" aria-label={`Ouvrir la photo de ${familyName} en grand`} data-testid="family-image-open">
-            <MediaImage sha256={current.sha256} alt={familyName} view={current.view} eager sizes="(min-width: 1051px) 50vw, 100vw" className={stage} testId="family-image" />
+          <a href={openHref} target="_blank" rel="noopener" aria-label={`Ouvrir la photo de ${familyName} en grand`} className="absolute inset-0" data-testid="family-image-open">
+            <MediaImage sha256={current.sha256} alt={familyName} view={current.view} eager sizes="(min-width: 1051px) 50vw, 100vw" className={art} testId="family-image" />
           </a>
         ) : (
-          <MediaImage sha256={null} alt={familyName} className={stage} testId="family-image" />
+          <MediaImage sha256={null} alt={familyName} className="h-full w-full" testId="family-image" />
         )}
         {visible.length > 1 && (
           <>
             <button type="button" onClick={() => go(active - 1)} aria-label="Image précédente" className="absolute left-2.5 top-1/2 grid h-[34px] w-[34px] -translate-y-1/2 place-items-center rounded-full border border-line bg-white text-ink shadow-sm hover:bg-surface" data-testid="gallery-prev">←</button>
             <button type="button" onClick={() => go(active + 1)} aria-label="Image suivante" className="absolute right-2.5 top-1/2 grid h-[34px] w-[34px] -translate-y-1/2 place-items-center rounded-full border border-line bg-white text-ink shadow-sm hover:bg-surface" data-testid="gallery-next">→</button>
-            <span aria-hidden="true" className="tabular absolute bottom-2.5 left-2.5 rounded-[2px] bg-white/90 px-1.5 py-0.5 text-xs text-ink-2" data-testid="gallery-count">{active + 1} / {visible.length}</span>
+            <span aria-hidden="true" className="tabular pointer-events-none absolute bottom-2.5 left-2.5 bg-white px-2 py-1 text-[11px] text-ink-2" data-testid="gallery-count">{active + 1} / {visible.length}</span>
             <figcaption className="sr-only" aria-live="polite">Photo {active + 1} sur {visible.length} : {current?.caption}</figcaption>
           </>
         )}
@@ -77,7 +78,7 @@ export function Gallery({ familyName, images, focusSha }: {
                 onClick={() => setIndex(i)}
                 className={`block h-16 w-16 overflow-hidden bg-[#f4f4f5] p-1 ${i === active ? "border-[1.5px] border-ink" : "border border-line hover:border-line-strong"}`}
               >
-                <MediaImage sha256={img.sha256} alt={familyName} width={320} className="h-full w-full object-contain" />
+                <MediaImage sha256={img.sha256} alt={familyName} width={320} className="h-full w-full bg-transparent! object-contain mix-blend-multiply" />
               </button>
             </li>
           ))}

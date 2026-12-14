@@ -135,10 +135,10 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
     <div className="min-w-0">
       <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: breadcrumbLd }} />
       <Breadcrumbs items={crumbs} />
-      {isPromoNow(family, instant) && <p className="mb-3"><span className="inline-block bg-brand px-2 py-1 text-xs font-bold uppercase tracking-wide text-white" data-testid="promo-badge">Promo</span></p>}
       <FamilyBuyBox
         familyName={family.name}
         familySlug={family.slug}
+        badge={isPromoNow(family, instant) && <span className="inline-block bg-brand px-2 py-1 text-[10px] font-[650] uppercase leading-none tracking-[.06em] text-white" data-testid="promo-badge">Promo</span>}
         description={family.description_short}
         schema={schema}
         items={items}
@@ -157,9 +157,9 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
         actions={
           <>
             <PdfDownload familyKey={family.public_family_key} layout={pdfLayout} />
-            <Link href={`/contact?produit=${family.slug}#nous-ecrire`} className="inline-flex min-h-[39px] items-center rounded-[2px] border border-line-strong bg-white px-[11px] text-xs font-medium text-ink hover:bg-surface" data-testid="ask-about-product">Une question ?</Link>
-            <WishlistButton slug={family.slug} name={family.name} />
-            <CompareButton slug={family.slug} name={family.name} />
+            <Link href={`/contact?produit=${family.slug}#nous-ecrire`} className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-semibold text-ink hover:text-brand" data-testid="ask-about-product">Une question ? <span aria-hidden="true">→</span></Link>
+            <WishlistButton slug={family.slug} name={family.name} variant="link" />
+            <CompareButton slug={family.slug} name={family.name} variant="link" />
           </>
         }
         delivery={delivery && <p className="text-sm" data-testid="delivery-delay">{delivery}</p>}
