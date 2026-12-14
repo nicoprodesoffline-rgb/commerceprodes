@@ -165,7 +165,34 @@ test("pied V5 : tous les liens des quatre colonnes sont des liens de liste, à 2
   assert.ok(links.length >= 17, `liens rendus : ${links.length}`);
   for (const href of ["/recherche", "/catalogue", "/favoris", "/comparer", "/devis", "/aide", "/p/page-essai"]) assert.ok(links.some(([, , attrs]) => attrs.includes(`href="${href}"`)), `lien ${href} rendu`);
   for (const [, before, attrs] of links) assert.equal(before, "<li>", `lien hors liste, sans hauteur de cible : ${attrs}`);
-  assert.match(read("app/globals.css"), /\.site-footer li a \{ display: inline-block; min-height: 24px; line-height: 24px;/);
+  // Boîte de 24 px (21,6 + 2 × 1,2) et interligne visuel V5 de 21,6 px par la marge négative ; jamais de ::after (la garde mesure la boîte de l'élément).
+  const css = read("app/globals.css");
+  assert.match(css, /\.site-footer li a \{ display: inline-block; line-height: 21\.6px; padding-block: 1\.2px; margin-block: -1\.2px; vertical-align: top; \}/);
+  assert.match(css, /\.site-footer p, \.site-footer li \{[^}]*font-size: 12px; line-height: 1\.8;/);
+  assert.match(css, /\.site-footer h3 \{[^}]*line-height: 1\.25; letter-spacing: -\.015em;/);
+  assert.doesNotMatch(css, /\.site-footer[^{]*::after/);
+});
+
+test("L1 socle V5 : fil d'Ariane 12 px, liens de 30 px à l'œil dans une cible de 44 px (rendu serveur)", () => {
+  const { Breadcrumbs } = load("components/layout/breadcrumbs.tsx", stubs);
+  const html = renderToStaticMarkup(React.createElement(Breadcrumbs, { items: [{ label: "Accueil", href: "/" }, { label: "Catalogue", href: "/catalogue" }, { label: "Banc" }] }));
+  assert.match(html, /<nav aria-label="Fil d&#x27;Ariane" class="mb-4 text-xs text-ink-2">/);
+  const links = [...html.matchAll(/<a [^>]*class="([^"]*)"/g)].map((m) => m[1].split(" "));
+  assert.equal(links.length, 2);
+  for (const c of links) { assert.ok(c.includes("min-h-[44px]"), "cible de 44 px gardée"); assert.ok(c.includes("-my-[7px]"), "44 − 2 × 7 = 30 px dans le flux"); }
+  assert.match(html, /aria-current="page"[^>]*>Banc</);
+});
+
+test("L1 socle V5 : Panier en pilule encadrée, recherche à 42 px sous 700, surtitres sans trait, pastille Sélection gardée à zéro dans la barre basse", () => {
+  const css = read("app/globals.css");
+  assert.match(css, /\.site-head-cart \[data-testid="cart-button"\] \{ padding: 0 14px; border: 1px solid var\(--color-line\); border-radius: 8px; font-size: 14px; font-weight: 400; \}/);
+  const below700 = css.slice(css.indexOf("@media (max-width: 700px)"));
+  assert.match(below700, /\.site-head-cart \[data-testid="cart-button"\] \{ min-height: 38px; \}/);
+  assert.match(below700, /\.site-search-submit \{ height: 42px; \}/);
+  assert.match(css, /^\.overline \{ text-decoration-line: none; \}/m, "règle hors couche, plus forte que l'utilitaire Tailwind « overline »");
+  assert.match(read("components/layout/mobile-bottom-nav.tsx"), /<SelectionCount className="site-bottom-count" showZero \/>/);
+  assert.match(read("components/layout/header-actions.tsx"), /if \(n === 0 && !showZero\) return null;/);
+  assert.match(read("components/layout/header-actions.tsx"), /<SelectionCount className="site-fav-count" \/>/, "l'en-tête reste sans pastille à zéro (V5)");
 });
 
 test("barre utilitaire V5 : ses liens sont dans .site-utility-links, à 24 px de haut au moins dans une rangée de 32 px (WCAG 2.5.8)", () => {

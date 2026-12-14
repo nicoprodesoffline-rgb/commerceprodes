@@ -45,7 +45,7 @@ export function MobileBottomNav({ quoteHref = "/devis" }: { quoteHref?: "/devis"
                 className={`flex min-h-[56px] items-center justify-center gap-1 px-1 text-xs font-medium text-ink ${current ? "border-t-2 border-signal bg-signal-subtle" : "border-t-2 border-transparent"}`}
               >
                 {t.label}
-                {t.href === "/favoris" && <SelectionCount className="site-bottom-count" />}
+                {t.href === "/favoris" && <SelectionCount className="site-bottom-count" showZero />}
                 {t.href === "/panier" && <CartCount />}
               </Link>
             </li>

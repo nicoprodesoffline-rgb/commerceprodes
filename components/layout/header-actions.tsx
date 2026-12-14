@@ -6,10 +6,10 @@ import { CartDrawerButton } from "@/components/cart/cart-drawer";
 import { Icon } from "@/components/layout/icons";
 import { KEYS, useLocalList } from "@/components/site/local-list";
 
-/** Nombre de familles de « Ma sélection » (mémoire du navigateur) ; rien d'affiché à zéro, comme la V5. */
-export function SelectionCount({ className }: { className: string }) {
+/** Nombre de familles de « Ma sélection » (mémoire du navigateur). Comme la V5 : rien à zéro dans l'en-tête, pastille « 0 » gardée dans la barre basse (`showZero`). */
+export function SelectionCount({ className, showZero = false }: { className: string; showZero?: boolean }) {
   const n = useLocalList(KEYS.wishlist).length;
-  if (n === 0) return null;
+  if (n === 0 && !showZero) return null;
   return <span className={`tabular ${className}`} aria-label={`${n} famille${n > 1 ? "s" : ""} dans la sélection`}>{n}</span>;
 }
 
