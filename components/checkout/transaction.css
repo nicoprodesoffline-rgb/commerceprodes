@@ -123,6 +123,8 @@
 .tx .cx-cart-qty { display: grid; gap: 5px; align-items: center; }
 .tx .cx-cart-money { text-align: right; }
 .tx .cx-cart-money strong { font-size: 18px; overflow-wrap: anywhere; }
+/* P2-2 PARCOURS : en tactile, globals.css donne `min-height: 44px` aux champs (spécificité 0,3,1, hors couche) ; le champ de quantité reste à 34 px dans son cadre de 36 (0,4,1). */
+.tx .cx-cart-qty [role="group"] input.cx-qty-input { min-height: 34px; }
 .tx .cx-cart-qty .cx-remove { min-height: 28px; padding: 0; border: 0; font-size: 12px; font-weight: 400; text-decoration: underline; background: transparent; justify-self: start; cursor: pointer; }
 @media (max-width: 1050px) {
   .tx .cart-layout { grid-template-columns: 1fr; }

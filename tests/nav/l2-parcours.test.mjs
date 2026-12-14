@@ -89,6 +89,35 @@ test("A8, C6, C10 : pas-à-pas du panier carré et compact (36 px visibles), cha
   assert.doesNotMatch(cls(input), /rounded|w-20/);
 });
 
+test("P2-3 PARCOURS : − et + gardent aussi 44 px de LARGE, élargis vers l'extérieur par padding et marge négative ; le carré visible reste de 38 px (panier) et 32 px (tiroir)", () => {
+  const S = load("components/cart/cart-summary.tsx", { react, "next/link": "a" });
+  const tree = S.QuantityStepper({ id: "q", quantity: 3, name: "Banc", detail: "Vert", onQuantity() {}, onRemove() {} });
+  const [minus, plus] = [byTestId(tree, "qty-minus")[0], byTestId(tree, "qty-plus")[0]];
+  for (const b of [minus, plus]) assert.match(cls(b), /\bw-\[44px\]/, "boîte de 44 px de large");
+  assert.match(cls(minus), /-ml-\[6px\]/); assert.match(cls(minus), /\bpl-\[6px\]/, "− s'élargit à gauche, hors du cadre");
+  assert.match(cls(plus), /-mr-\[6px\]/); assert.match(cls(plus), /\bpr-\[6px\]/, "+ s'élargit à droite, hors du cadre");
+  const d = drawerModule({ kind: "ready", preview: preview([priced(A, "10.00", "20.00")]) }, [A]).mod.DrawerBody({ onClose() {} });
+  const [dm, dp] = nodes(nodes(d, (n) => n.props?.role === "group")[0], (n) => n.type === "button");
+  for (const b of [dm, dp]) assert.match(cls(b), /\bw-\[44px\]/);
+  assert.match(cls(dm), /-ml-\[12px\]/); assert.match(cls(dm), /\bpl-\[12px\]/);
+  assert.match(cls(dp), /-mr-\[12px\]/); assert.match(cls(dp), /\bpr-\[12px\]/);
+});
+
+test("P2-1 PARCOURS : le champ de quantité s'élargit avec le nombre de chiffres (39 px au moins, 1 000 000 lisible en entier)", () => {
+  const S = load("components/cart/cart-summary.tsx", { react, "next/link": "a" });
+  const width = (q) => nodes(S.QuantityStepper({ id: "q", quantity: q, name: "Banc", detail: "Vert", onQuantity() {}, onRemove() {} }), (n) => n.type === "input")[0].props.style?.width;
+  assert.equal(width(3), "max(39px, calc(1ch + 14px))", "une quantité courte garde la case compacte");
+  assert.equal(width(1000000), "max(39px, calc(7ch + 14px))", "7 chiffres : largeur des chiffres plus les marges");
+});
+
+test("P2-2 PARCOURS : en tactile, le champ reste à 34 px dans son cadre de 36 ; la règle hors couche l'emporte sur `input { min-height: 44px }` de globals.css (spécificité 0,3,1)", () => {
+  const S = load("components/cart/cart-summary.tsx", { react, "next/link": "a" });
+  const input = nodes(S.QuantityStepper({ id: "q", quantity: 3, name: "Banc", detail: "Vert", onQuantity() {}, onRemove() {} }), (n) => n.type === "input")[0];
+  assert.match(cls(input), /\bcx-qty-input\b/);
+  assert.match(source("app/globals.css"), /@media \(pointer: coarse\) \{\n  a:not\(\.sr-only\), button, input:not\(\[type="radio"\]\):not\(\[type="checkbox"\]\):not\(\[type="hidden"\]\)/, "la règle tactile mesurée (0,3,1)");
+  assert.match(source("components/checkout/transaction.css"), /\.tx \.cx-cart-qty \[role="group"\] input\.cx-qty-input \{ min-height: 34px; \}/, "spécificité 0,4,1, hors couche");
+});
+
 test("A9 et « Supprimer » : la référence est dans la police du texte ; le bouton de la ligne dit « Supprimer » et garde le nom de la ligne pour les lecteurs d'écran", () => {
   const src = source("components/cart/cart-summary.tsx");
   assert.doesNotMatch(src, /font-mono/, "aucune police à chasse fixe pour Réf.");
