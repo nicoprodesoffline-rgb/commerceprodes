@@ -180,3 +180,21 @@ test("E7 route : 200 dans l'ordre demandé, 4 au plus, inconnus à part ; 503 sa
   assert.equal((await GET(req("a", "192.0.2.14"))).status, 200, "autre adresse : autorisée");
   delete process.env.SITE_TRUSTED_PROXY_HOPS;
 });
+
+test("vignette d'un article (« ajouté au panier », accessoires) : la vue principale de la famille si la variante la porte, quel que soit l'ordre des images ; C0 les trie par empreinte (snapshot.ts:394-396), cet ordre ne veut rien dire", () => {
+  const main = "c".repeat(64);
+  const other = "4".repeat(64); // trié avant la principale, comme 67d21e05 avant f8e30dcc (Chaise démo Confort, relevé du 14/12)
+  const third = "9".repeat(64);
+  const chair = { ...family, image_main_sha256: main, items: [
+    item("PI-C1", { longueur: "120", type: "Produit", accessoire: "rv-none" }, { public_media_refs: [other, main] }),
+    item("PI-C2", { longueur: "180", type: "Produit", accessoire: "rv-none" }, { public_media_refs: [other, third] }),
+    item("PI-C3", { longueur: "rv-none", type: "Accessoire", accessoire: "Accoudoir" }, { public_media_refs: [other, third, main] }),
+  ] };
+  const [withMain, withoutMain, accessory] = chair.items.map((i) => buyBoxItem(chair, i, projection));
+  assert.equal(withMain.image_sha256, main, "la principale, même rangée après une autre image");
+  assert.equal(withMain.own_image_sha256, other, "l'image propre reste celle qui n'est pas la principale (focus de la galerie)");
+  assert.equal(accessory.image_sha256, main, "même règle pour la vignette d'un accessoire");
+  assert.equal(withoutMain.image_sha256, other, "sans la principale dans ses images : sa première image, comme avant");
+  assert.equal(buyBoxItem({ ...chair, image_main_sha256: "" }, chair.items[0], projection).image_sha256, other, "principale absente : première image");
+  assert.deepEqual(familyItems(chair, { ...projection, schema: [], openingKey: undefined }).items.map((i) => i.image_sha256), [main, other, main], "lecture E7 : même vignette que la fiche");
+});

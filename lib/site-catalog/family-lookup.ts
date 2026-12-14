@@ -116,7 +116,9 @@ export function buyBoxItem<Row>(family: Family, item: Item, p: Pick<ItemProjecti
     public_item_key: item.public_item_key,
     variant_axes: { ...item.variant_axes }, // copie ordinaire (props d'un composant client), même si le catalogue en fait déjà une
     axes: shownOf(family, item),
-    image_sha256: item.public_media_refs[0] ?? null,
+    // Vignette (« ajouté au panier », accessoires) : C0 trie les images par empreinte (snapshot.ts:394-396), leur ordre ne veut rien dire ;
+    // la vue principale de la famille d'abord quand la variante la porte, sinon sa première image.
+    image_sha256: (family.image_main_sha256 && item.public_media_refs.includes(family.image_main_sha256) ? family.image_main_sha256 : item.public_media_refs[0]) ?? null,
     // L'image propre de la variante (celle qui n'est pas la vue principale de la famille), affichée quand on la choisit.
     own_image_sha256: item.public_media_refs.find((sha) => sha !== family.image_main_sha256) ?? null,
     rows: p.rowsOf(item).map(dateless),
