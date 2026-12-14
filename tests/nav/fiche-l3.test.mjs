@@ -1,6 +1,6 @@
 // Lot L3 « coller à la maquette » (fiche et comparateur, demande de Nico relayée par EC le 14/12) : actions de fiche en liens texte avec icône, panneau de galerie
 // gris encadré de hauteur fixe avec son compteur, grille de prix compacte (« Quantité choisie » sur la ligne, en-tête gardé : arbitrage de Nico), pastille collée
-// au titre, cadre d'image de 240 px au comparateur. Jamais de mention « Visuel de référence » (décision EC du 14/12 : affirmation de contenu inventée par le site).
+// au titre, cadre d'image de 268 px au comparateur (mesure 1:1 de la planche, accord EC du 14/12). Jamais de mention « Visuel de référence » (décision EC du 14/12 : affirmation de contenu inventée par le site).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -110,9 +110,9 @@ test("L3 : grille de prix compacte, « Quantité choisie » en petit sur la lign
   for (const td of current.match(/<td class="[^"]*"/g)) assert.match(td, /\bpy-2\b/, "lignes compactes");
 });
 
-test("L3 : comparateur, image dans un cadre gris clair de 240 px de haut sur ordinateur", () => {
+test("L3 : comparateur, image dans un cadre gris clair de 268 px de haut sur ordinateur (planche à 1:1)", () => {
   const views = read("components/site/selection-views.tsx");
   const frame = /<div className="([^"]*)" data-testid="compare-image">/.exec(views);
   assert.ok(frame);
-  for (const rule of [/md:h-\[240px\]/, /bg-surface-subtle/, /aspect-\[1\.7\]/]) assert.match(frame[1], rule);
+  for (const rule of [/md:h-\[268px\]/, /bg-surface-subtle/, /aspect-\[1\.7\]/]) assert.match(frame[1], rule);
 });
