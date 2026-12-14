@@ -109,7 +109,7 @@ export function CartLines({
                 <div>
                   {/* Une vraie espace entre les blocs (écart (a)) : le texte lu (lecteur d'écran, copie, textContent) ne colle jamais le nom à la variante. */}
                   <Link href={`/famille/${l.family_slug}?article=${l.public_item_key}`} className="cx-cart-name inline-flex min-h-[44px] items-center underline-offset-2 hover:underline">{l.family_name}</Link>{" "}
-                  <small>{axesText(l.axes)} · <span className="font-mono" data-key={l.public_item_key}>Réf. {shortRef(l.public_item_key)}</span></small>{" "}
+                  <small>{axesText(l.axes)} · <span data-key={l.public_item_key}>Réf. {shortRef(l.public_item_key)}</span></small>{" "}
                   {pl?.lot && <small className="font-medium text-ink" data-testid="line-lot">{lotText(pl.lot)}</small>}
                   <LineStatus pl={pl} />
                 </div>
@@ -120,7 +120,7 @@ export function CartLines({
                     <QuantityStepper id={qid} quantity={l.quantity} name={l.family_name} detail={axesText(l.axes)} onQuantity={(q) => onQuantity(i, q)} onRemove={onRemove ? () => onRemove(i) : undefined} />
                     {onRemove && (
                       <button type="button" onClick={() => onRemove(i)} className="cx-remove">
-                        Retirer<span className="sr-only"> {l.family_name}, {axesText(l.axes)}</span>
+                        Supprimer<span className="sr-only"> {l.family_name}, {axesText(l.axes)}</span>
                       </button>
                     )}
                   </>
@@ -137,7 +137,7 @@ export function CartLines({
           );
         })}
       </div>
-      <div className="border-t border-line-strong bg-surface px-3 py-3">
+      <div className="cx-lines-total border-t border-line-strong bg-surface px-3 py-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-medium">
             {pls && priced < lines.length ? `Total des lignes chiffrées (${priced} sur ${lines.length})` : "Total des lignes"}
@@ -197,8 +197,10 @@ export function QuantityStepper({ id, quantity, name, detail, onQuantity, onRemo
   return (
     <div>
       <label htmlFor={id} className="text-xs text-ink-3 sm:sr-only">Quantité<span className="sr-only"> pour {name}, {detail}</span></label>
-      <div className="inline-flex items-center" role="group" aria-label={`Quantité de ${name}`}>
-        <button type="button" onClick={() => step(-1)} disabled={quantity <= 1 && !onRemove} aria-label={quantity <= 1 ? `Retirer ${name}` : `Diminuer la quantité de ${name}`} className="h-[44px] w-[44px] rounded-l-[9px] border border-line-strong bg-white hover:bg-surface disabled:opacity-50" data-testid="qty-minus">−</button>
+      {/* V5 (A8, C6, C10) : cadre carré de 36 px (39 px par case) ; chaque bouton garde une boîte de 44 px de haut, padding et marge négative de 5 px
+          (la garde mesure la boîte de l'élément), et ne peint que le carré visible (fond limité au contenu). */}
+      <div className="inline-flex h-9 items-center border border-line-strong bg-white" role="group" aria-label={`Quantité de ${name}`}>
+        <button type="button" onClick={() => step(-1)} disabled={quantity <= 1 && !onRemove} aria-label={quantity <= 1 ? `Retirer ${name}` : `Diminuer la quantité de ${name}`} className="-my-[5px] h-[44px] w-[38px] bg-clip-content py-[5px] hover:bg-surface disabled:opacity-50" data-testid="qty-minus">−</button>
         <input
           id={id}
           type="text"
@@ -211,9 +213,9 @@ export function QuantityStepper({ id, quantity, name, detail, onQuantity, onRemo
           onChange={(e) => { setRaw(e.target.value); setNotice(null); }}
           onBlur={commit}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } }}
-          className={`tabular block h-[44px] w-20 border-y bg-white px-2 text-center ${invalid ? "border-signal" : "border-line-strong"}`}
+          className={`tabular block h-[34px] w-[39px] border-x bg-white px-1 text-center ${invalid ? "border-signal shadow-[inset_0_0_0_1px_var(--color-signal)]" : "border-line-strong"}`}
         />
-        <button type="button" onClick={() => step(1)} aria-label={`Augmenter la quantité de ${name}`} className="h-[44px] w-[44px] rounded-r-[9px] border border-line-strong bg-white hover:bg-surface" data-testid="qty-plus">+</button>
+        <button type="button" onClick={() => step(1)} aria-label={`Augmenter la quantité de ${name}`} className="-my-[5px] h-[44px] w-[38px] bg-clip-content py-[5px] hover:bg-surface" data-testid="qty-plus">+</button>
       </div>
       {message && <p id={`${id}-msg`} role="status" className="mt-1 text-xs text-signal">{message}</p>}
     </div>

@@ -10,7 +10,7 @@ export default function CartPage() {
   return (
     <div className="space-y-4">
       <Breadcrumbs items={[{ label: "Accueil", href: "/" }, { label: "Panier" }]} />
-      <h1 className="text-2xl font-semibold">Votre panier</h1>
+      <h1>Votre panier</h1>
       <CartView />
     </div>
   );

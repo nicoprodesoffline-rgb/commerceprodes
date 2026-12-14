@@ -195,7 +195,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
         {state.kind !== "ready" && state.kind !== "loading" && <PreviewProblem kind={state.kind} codes={state.kind === "unavailable" ? [state.code] : state.kind === "refused" ? state.codes : ["NETWORK"]} onRetry={refresh} />}
         <CartLines lines={lines} preview={preview} loading={state.kind === "loading"} editable={false} images={images} />
         {preview ? (
-          <div className="overflow-hidden rounded-[14px] border border-line"><TaxTotals preview={preview} commerce={shop} option={option} /></div>
+          <TaxTotals preview={preview} commerce={shop} option={option} />
         ) : (
           state.kind === "loading" && <p role="status" className="text-sm text-ink-3" data-testid="flow-checking">Vérification des prix…</p>
         )}

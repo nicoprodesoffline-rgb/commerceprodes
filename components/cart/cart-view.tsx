@@ -71,7 +71,7 @@ export function CartView() {
       <aside className="cart-summary" aria-labelledby="cart-summary-h">
       <span className="overline">Votre commande</span>
       <h2 id="cart-summary-h">Récapitulatif</h2>
-      {preview && commerce.state.kind === "ready" && <div className="overflow-hidden border border-line bg-white"><TaxTotals preview={preview} commerce={commerce.state.commerce} appointmentHint /></div>}
+      {preview && commerce.state.kind === "ready" && <TaxTotals preview={preview} commerce={commerce.state.commerce} appointmentHint />}
       {commerce.needsReconfirm && (
         <div role="alert" className="rounded-[14px] border-2 border-caution bg-white p-4" data-testid="commerce-changed">
           <p className="font-semibold">Les conditions de vente ont changé</p>

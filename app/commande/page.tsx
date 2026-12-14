@@ -15,7 +15,7 @@ export default async function OrderPage() {
   return (
     <div className="space-y-4">
       <Breadcrumbs items={[{ label: "Accueil", href: "/" }, { label: "Panier", href: "/panier" }, { label: "Commande" }]} />
-      <h1 className="text-2xl font-semibold">Passer commande</h1>
+      <h1>Passer commande</h1>
       <div className="tx">
         {maintenance.active ? <MaintenanceClosed message={maintenance.message} /> : onlineRequestClosed() ? <ClosedNotice /> : <CheckoutFlow mode="order" book={accountBookEnabled()} />}
       </div>

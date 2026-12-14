@@ -108,7 +108,10 @@
 .tx .cart-summary { position: sticky; top: 137px; display: grid; gap: 12px; min-width: 0; background: var(--color-surface); border: 1px solid var(--color-line); padding: 22px; }
 .tx .cart-summary h2 { font-size: 23px; font-weight: 580; letter-spacing: -.035em; line-height: 1.2; margin: 0; }
 .tx .cart-summary .overline { font-size: 10px; font-weight: 560; letter-spacing: .08em; }
-.tx .cart-summary dl > div { padding: 9px 0; border-bottom: 1px solid var(--color-line); align-items: center; }
+/* Récapitulatifs à plat (A11, v5 #ecran .cart-summary dl) : totaux sans encadré ni fond dans le bloc gris, lignes à filets, dernière ligne en 18 px. */
+.tx :is(.cart-summary, .checkout-summary) [data-testid^="tax-totals"] { border: 0; background: transparent; padding: 0; }
+.tx :is(.cart-summary, .checkout-summary) dl > div { padding: 9px 0; border-bottom: 1px solid var(--color-line); align-items: center; }
+.tx :is(.cart-summary, .checkout-summary) dl > div:last-of-type { font-size: 18px; }
 .tx .cart-summary [data-testid="cart-next-step"]:empty { display: none; }
 .tx .cart-actions { display: grid; gap: 8px; }
 .tx .cart-actions a { width: 100%; min-height: 46px; justify-content: center; }
@@ -135,7 +138,11 @@
 .tx .checkout-summary { grid-column: 2; grid-row: 1; min-width: 0; background: var(--color-surface); border: 1px solid var(--color-line); padding: 22px; }
 .tx .checkout-summary h2 { font-size: 23px; font-weight: 580; letter-spacing: -.035em; line-height: 1.2; margin: 0; }
 .tx .checkout-summary .overline { display: block; font-size: 10px; font-weight: 560; letter-spacing: .08em; }
-.tx .checkout-main { grid-column: 1; grid-row: 1; min-width: 0; background: #fff; border: 1px solid var(--color-line); padding: 22px; }
+/* Formulaire sans encadré (v5 #ecran[data-route=commande] form { border: 0; padding: 0 }) ; libellés des champs en gras 12 px (les choix à cocher, sans `for`, gardent leur texte). */
+.tx .checkout-main { grid-column: 1; grid-row: 1; min-width: 0; border: 0; padding: 0; }
+.tx .checkout-main label[for] { font-size: 12px; font-weight: 650; color: var(--color-ink); }
+/* Le total des lignes, dans le récapitulatif de la commande, n'est plus un bloc gris dans le bloc gris. */
+.tx .checkout-summary .cx-lines-total { background: transparent; padding-inline: 0; }
 .tx .checkout-summary .cx-cart-line { grid-template-columns: minmax(0, 1fr) 40px minmax(0, 100px); gap: 10px; padding: 10px 0; }
 .tx .checkout-summary .cx-cart-name { font-size: 12px; }
 .tx .checkout-summary .cx-cart-money strong { font-size: 14px; }
@@ -144,7 +151,6 @@
   .tx .checkout-summary, .tx .checkout-main { grid-column: auto; grid-row: auto; }
 }
 @media (max-width: 760px) {
-  .tx .checkout-main { padding: 16px; }
   .tx .checkout-summary .cx-cart-line { grid-template-columns: minmax(0, 1fr) minmax(0, 100px); }
 }
 

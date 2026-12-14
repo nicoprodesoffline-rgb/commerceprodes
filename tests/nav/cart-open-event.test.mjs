@@ -66,6 +66,7 @@ test("CART_OPEN_EVENT ouvre le tiroir ordinaire (« Mon panier », sans rappel d
       react, "next/link": "a", "next/navigation": { usePathname: () => "/" },
       "@/components/cart/cart-provider": { CART_ADDED_EVENT: "prodes:cart-added", CartCount: () => null, MAX_QUANTITY: 1000000, useCart: () => ({}) },
       "@/components/cart/use-cart-preview": { quoteAllowed: () => false, useCartPreview: () => ({ state: { kind: "empty" }, lines: [], stale: false, refresh() {} }) },
+      "@/components/cart/use-line-images": { useLineImages: () => ({}) },
       "@/components/site/media-image": { MediaImage: () => null },
     });
     assert.equal(typeof mod.CART_OPEN_EVENT, "string");

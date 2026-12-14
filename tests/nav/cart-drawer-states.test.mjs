@@ -76,6 +76,7 @@ function drawer(state, lines = [A, B], stale = false) {
     "@/components/cart/cart-provider": { CART_ADDED_EVENT: "x", CartCount: () => null, MAX_QUANTITY: 1000000, useCart: () => ({ setQuantity() {}, remove() {}, add() {} }) },
     "@/components/cart/use-cart-preview": { ...realPreview, useCartPreview: () => ({ state, lines, stale, refresh: () => { refreshed += 1; } }) },
     "@/components/site/api": { previewCart: () => assert.fail("pas de réseau") },
+    "@/components/cart/use-line-images": { useLineImages: () => ({}) },
     "@/components/site/media-image": { MediaImage: () => null },
   });
   assert.equal(typeof mod.DrawerBody, "function", "DrawerBody exporté pour être vérifié");
@@ -176,6 +177,7 @@ test("rappel d'accessoires : un double clic sur « Ajouter aussi » n'ajoute qu'
     "@/components/cart/cart-provider": { CART_ADDED_EVENT: "x", CartCount: () => null, MAX_QUANTITY: 1000000, useCart: () => ({ add: (l) => added.push(l) }) },
     "@/components/cart/use-cart-preview": { ...realPreview, useCartPreview: () => ({ state: { kind: "loading" }, lines: [], stale: false, refresh() {} }) },
     "@/components/site/api": { previewCart: () => answer },
+    "@/components/cart/use-line-images": { useLineImages: () => ({}) },
     "@/components/site/media-image": { MediaImage: () => null },
   });
   const draft = line("PI-00000000C", "noir", 5);

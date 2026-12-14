@@ -7,6 +7,7 @@ import { CART_ADDED_EVENT, CartCount, MAX_QUANTITY, useCart, type CartRecall } f
 import { pricedTotalWithBasis } from "@/components/cart/cart-summary";
 import { quoteAllowed, useCartPreview, type PreviewState } from "@/components/cart/use-cart-preview";
 import { previewCart } from "@/components/site/api";
+import { useLineImages } from "@/components/cart/use-line-images";
 import { QUOTE_REFUSED, startQuote } from "@/components/checkout/quote-draft";
 import { codeMessage, codesMessage } from "@/components/site/codes";
 import { MediaImage } from "@/components/site/media-image";
@@ -132,6 +133,7 @@ export function DrawerBody({ onClose }: { onClose: () => void }) {
   const { setQuantity, remove, ackSequence } = useCart();
   const [quoteRefused, setQuoteRefused] = useState(false);
   const { state, lines, stale, refresh } = useCartPreview();
+  const images = useLineImages(lines);
   const preview = state.kind === "ready" ? state.preview : null;
   const order = lines.map((l, i) => ({ l, i })).sort((a, b) => a.l.family_name.localeCompare(b.l.family_name, "fr", { sensitivity: "base" }) || a.i - b.i);
   const canOrder = !!preview && !stale && preview.accepted;
@@ -159,26 +161,31 @@ export function DrawerBody({ onClose }: { onClose: () => void }) {
               const st = drawerLineState(state, pl);
               return (
                 <li key={`${l.public_item_key}-${i}`} className="space-y-2 px-4 py-3" data-testid="drawer-line" data-state={st.kind}>
-                  <div className="flex items-start justify-between gap-3">
+                  {/* V5 (#tiroir .drawer-product) : vignette 82 px (64 px sous 760 px), nom, axes et avertissement en rouge dans la ligne, croix. */}
+                  <div className="grid grid-cols-[82px_minmax(0,1fr)_44px] items-center gap-3 max-[760px]:grid-cols-[64px_minmax(0,1fr)_44px] max-[760px]:gap-2" data-testid="drawer-product">
+                    <div className="grid aspect-square place-items-center overflow-hidden bg-surface" aria-hidden="true" data-testid="drawer-thumb">
+                      {images[l.family_slug] ? <MediaImage sha256={images[l.family_slug]!} alt="" width={240} className="h-full w-full bg-transparent [&>span]:hidden" /> : null}
+                    </div>
                     <div className="min-w-0">
                       <Link href={`/famille/${l.family_slug}?article=${encodeURIComponent(l.public_item_key)}`} onClick={onClose} className="inline-flex min-h-11 items-center font-medium hover:underline">{l.family_name}</Link>
                       <p className="text-xs text-ink-3">{axesText(l.axes)}</p>
+                      {(st.kind === "unpriced" || st.kind === "refused") && (
+                        <p className="text-xs text-signal" data-testid="drawer-line-problem" data-codes={pl?.error_codes.join(" ")}>{st.messages.join(" ")}</p>
+                      )}
                     </div>
                     <button type="button" onClick={() => remove(i)} aria-label={`Retirer ${l.family_name} du panier`} className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[9px] text-ink-3 hover:bg-surface">×</button>
                   </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="inline-flex items-center" role="group" aria-label={`Quantité de ${l.family_name}`}>
-                      <button type="button" aria-label="Diminuer la quantité" onClick={() => (l.quantity <= 1 ? remove(i) : setQuantity(i, l.quantity - 1))} className="h-[44px] w-[44px] rounded-l-[9px] border border-line-strong bg-white hover:bg-surface">−</button>
-                      <span className="tabular inline-flex h-[44px] min-w-10 items-center justify-center border-y border-line-strong px-2 text-sm" aria-live="polite">{l.quantity}</span>
-                      <button type="button" aria-label="Augmenter la quantité" onClick={() => setQuantity(i, Math.min(MAX_QUANTITY, l.quantity + 1))} className="h-[44px] w-[44px] rounded-r-[9px] border border-line-strong bg-white hover:bg-surface">+</button>
+                  <div className="flex items-center justify-between gap-3 pl-[94px] max-[760px]:pl-[72px]">
+                    {/* Pas-à-pas V5 (#tiroir .pas 32 × 34, .pas-champ 38 × 34) : carré ; boutons de 44 px de haut gardés par padding et marge négative de 6 px. */}
+                    <div className="inline-flex h-[34px] items-center border border-line-strong bg-white" role="group" aria-label={`Quantité de ${l.family_name}`}>
+                      <button type="button" aria-label="Diminuer la quantité" onClick={() => (l.quantity <= 1 ? remove(i) : setQuantity(i, l.quantity - 1))} className="-my-[6px] h-[44px] w-8 bg-clip-content py-[6px] hover:bg-surface">−</button>
+                      <span className="tabular inline-flex h-8 w-[38px] items-center justify-center border-x border-line-strong text-sm" aria-live="polite">{l.quantity}</span>
+                      <button type="button" aria-label="Augmenter la quantité" onClick={() => setQuantity(i, Math.min(MAX_QUANTITY, l.quantity + 1))} className="-my-[6px] h-[44px] w-8 bg-clip-content py-[6px] hover:bg-surface">+</button>
                     </div>
                     <p className={`tabular text-right text-sm ${st.kind === "priced" ? "font-semibold" : "text-ink-2"}`} data-testid="drawer-line-price">
                       {st.kind === "priced" ? st.amount : CELL[st.kind]}
                     </p>
                   </div>
-                  {(st.kind === "unpriced" || st.kind === "refused") && (
-                    <p className={`text-xs ${st.kind === "refused" ? "text-signal" : "text-ink-2"}`} data-testid="drawer-line-problem" data-codes={pl?.error_codes.join(" ")}>{st.messages.join(" ")}</p>
-                  )}
                 </li>
               );
             })}
@@ -196,13 +203,14 @@ export function DrawerBody({ onClose }: { onClose: () => void }) {
                 <button type="button" onClick={refresh} className="inline-flex min-h-[44px] items-center rounded-[9px] border border-ink bg-white px-3 text-sm font-medium text-ink hover:bg-surface" data-testid="drawer-retry">Réessayer</button>
               </div>
             )}
+            {/* V5 : « Voir le panier complet » en action principale, rouge plein et pleine largeur ; la suite (commande ou devis) dessous. */}
+            <Link href="/panier" onClick={onClose} className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[2px] bg-brand px-4 font-semibold text-white hover:bg-brand-dark">Voir le panier complet</Link>
             <div className="flex flex-wrap gap-2">
               {canOrder ? (
                 <Link href="/commande" onClick={onClose} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-order">Finaliser la commande →</Link>
               ) : canQuote ? (
                 <Link href="/devis" onClick={(e) => { if (preview && startQuote(lines, ackSequence ?? preview.catalogue_sequence)) { onClose(); return; } e.preventDefault(); setQuoteRefused(true); }} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-quote">Demander un devis →</Link>
               ) : null}
-              <Link href="/panier" onClick={onClose} className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[9px] border border-line-strong bg-white px-4 font-medium hover:bg-surface">Voir le panier complet</Link>
             </div>
             {quoteRefused && <p role="alert" className="text-xs text-signal" data-testid="quote-refused">{QUOTE_REFUSED}</p>}
           </div>
@@ -282,7 +290,7 @@ export function RecallBody({ recall, onClose }: { recall: CartRecall; onClose: (
         )}
       </div>
       <div className="flex flex-wrap gap-2 border-t border-line px-4 py-3">
-        <Link href="/panier" onClick={onClose} className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[9px] border border-line-strong bg-white px-4 font-medium hover:bg-surface">Voir le panier complet</Link>
+        <Link href="/panier" onClick={onClose} className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[2px] bg-brand px-4 font-semibold text-white hover:bg-brand-dark">Voir le panier complet</Link>
         {canOrder ? (
           <Link href="/commande" onClick={onClose} className="inline-flex min-h-[44px] flex-1 items-center justify-center text-center rounded-[9px] bg-brand hover:bg-brand-dark px-3 py-2 text-sm font-semibold text-white" data-testid="drawer-order">Finaliser la commande →</Link>
         ) : canQuote ? (

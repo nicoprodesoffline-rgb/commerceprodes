@@ -200,6 +200,7 @@ test("rappel d'accessoires : sans prix publié → « Prix non disponible » ; �
     react: h.react, "next/link": "a", "next/navigation": { usePathname: () => "/" },
     "@/components/cart/cart-provider": { CART_ADDED_EVENT: "x", CartCount: () => null, MAX_QUANTITY: 1000000, useCart: () => ({ add() {}, ackSequence: 9 }) },
     "@/components/cart/use-cart-preview": { quoteAllowed: () => false, useCartPreview: () => ({ state: { kind: "loading" }, lines: [], stale: false, refresh() {} }) },
+    "@/components/cart/use-line-images": { useLineImages: () => ({}) },
     "@/components/site/media-image": { MediaImage: () => null },
   });
   const sug = (extra) => ({ name: "Housse", image_sha256: null, price: null, draft: dl("PI-00000000C", 5), ...extra });

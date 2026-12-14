@@ -64,7 +64,7 @@ export function WishlistView() {
 
   return (
     <div className="space-y-4" data-testid="wishlist-view">
-      <h1 className="text-2xl font-semibold">Ma sélection ({list.length})</h1>
+      <h1>Ma sélection ({list.length})</h1>
       {state.status === "ready" && state.families.length >= 2 && (
         <button type="button" onClick={onAddAll} disabled={busy} className="min-h-[44px] rounded-[9px] bg-brand px-4 font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50">
           {busy ? "Vérification…" : "Ajouter tout au panier"}
@@ -352,7 +352,7 @@ export function CompareView() {
   const canCopy = slots.length < LIMITS[KEYS.compare];
   return (
     <div className="min-w-0 space-y-4" data-testid="compare-view">
-      <h1 className="text-2xl font-semibold">Comparer les produits</h1>
+      <h1>Comparer les produits</h1>
       <p className="text-ink-2">Comparez les configurations et quantités réellement envisagées.</p>
       {list.length === 0 ? (
         emptyBox(<><p className="font-medium text-ink">Aucun produit à comparer. Utilisez « Comparer » sur une carte ou une fiche.</p><Link href="/recherche" className="mt-3 inline-flex h-[44px] items-center rounded-[3px] bg-brand px-4 font-medium text-white hover:bg-brand-dark">Voir le catalogue</Link></>)

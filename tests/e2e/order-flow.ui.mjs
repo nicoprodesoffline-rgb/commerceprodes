@@ -260,7 +260,7 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     assert.equal(await count("site_quote_request"), 1);
     await lookup(page, created);
     await cart(page);
-    await activateKey(page, page.getByRole("button", { name: /^Retirer/ }).first());
+    await activateKey(page, page.getByRole("button", { name: /^Supprimer/ }).first());
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="cart-line"]').length === 1);
     await page.getByTestId("go-quote").waitFor();
     await fits(page, "panier après retrait");
