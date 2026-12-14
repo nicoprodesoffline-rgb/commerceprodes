@@ -57,6 +57,10 @@
 
 /* Filtres latéraux (atelier.css .sx-filter-*, design-v5.css .cx-live-filters) */
 .cx-live-filters form { display: block; }
+/* L4 : le formulaire #filtres de la maquette a 12 px de marge intérieure (design-v3.css) : contenu de 156 px dans la colonne de 198 à 1440. Sous 760 px, le cadre du panneau la remplace (écart voulu, décision EC). */
+@media (min-width: 761px) {
+  .cx-live-filters form { padding: 12px; }
+}
 .sx-filter-title { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 36px; padding: 0 0 10px; border-bottom: 1px solid var(--cx-line); }
 .sx-filter-title h2 { font-size: 14px; font-weight: 620; letter-spacing: 0; margin: 0; }
 .sx-filter-title .cx-link { color: var(--cx-red); font-weight: 550; min-height: 32px; }
@@ -91,6 +95,7 @@
 .cx-tools .cx-right { justify-content: flex-end; }
 .cx-tools .cx-total { font-weight: 600; font-size: 13px; margin-right: 8px; }
 .cx-tools .cx-action { min-height: 36px; padding: 8px 11px; font-size: 12px; }
+.cx-tools select.cx-action { font-weight: 600; }   /* L4 : « font: inherit » des champs ôtait la graisse du tri (maquette : select.cx-action, 600) */
 .cx-tools .cx-action.icon { padding: 7px; min-width: 36px; }
 .cx-tools .cx-action svg { width: 15px; height: 15px; }
 .cx-active { margin-bottom: 10px; }
@@ -108,11 +113,12 @@
 /* Sélection et comparaison : variante ronde de list-buttons (PRODUIT) — cercle de 34 px dans une cible de 44 px ; la boîte est décalée de 5 px pour que
    le cercle tombe à 9 px du coin, comme la maquette. Le refus « Maximum atteint » est une bulle sous le bouton : rien ici ne la coupe. */
 .cx-fav { position: absolute; right: 4px; top: 4px; display: flex; gap: 0; z-index: 2; }
+.cx-fav > * + * { margin-left: -6px; }   /* L4 : cercles à 4 px l'un de l'autre (design-v5.css, gap 4), cibles de 44 px gardées (elles se chevauchent, les cercles non) */
 .cx-offer { position: absolute; left: 11px; top: 12px; font-size: 10px; font-weight: 650; color: var(--cx-red); background: #fff; padding: 5px 7px; line-height: 1.2; max-width: calc(100% - 88px); z-index: 1; }
 .cx-note { position: absolute; bottom: 9px; left: 10px; font-size: 10px; line-height: 1.2; color: var(--cx-muted); background: #ffffffe0; padding: 3px 6px; }
 .cx-card-body { display: flex; flex-direction: column; flex: 1; padding: 13px 0 0; gap: 6px; min-width: 0; }
 .cx-card-body .cx-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 7px; color: var(--cx-muted); font-size: 11px; min-height: 17px; }
-.cx-card-body h3 { font-size: 17px; font-weight: 640; min-height: 2.5em; margin: 0; }
+.cx-card-body h3 { font-size: 17px; font-weight: 600; letter-spacing: -.032em; min-height: 2.5em; margin: 0; }   /* L4 (QA T6) : la règle gagnante de la maquette est #ecran h3 (design-v3.css) */
 .cx-card-body h3 a:hover { color: var(--cx-red); }
 .cx-card-body .cx-spec { color: var(--cx-muted); font-size: 12px; min-height: 2.85em; overflow-wrap: anywhere; }
 .cx-card-price { display: flex; justify-content: space-between; align-items: end; gap: 8px; padding: 9px 0 11px; border-bottom: 1px solid var(--cx-line); margin-top: auto; }
@@ -301,7 +307,11 @@
   .cx-card-price { gap: 4px; }
   .cx-card-price .cx-action { width: 29px; height: 29px; min-width: 29px; min-height: 29px; }
   .cx-card-price .cx-action svg { width: 14px; height: 14px; }
-  .cx-fav { top: 1px; right: 1px; }
+  /* L4 : cercles de 27 px à 6 px du coin et à 3 px l'un de l'autre (design-v5.css ≤ 760) ; cible de 44 px gardée autour de chacun. */
+  .cx-fav { top: -2.5px; right: -2.5px; }
+  .cx-fav > * + * { margin-left: -14px; }
+  .cx-fav [data-variant="icon"] > span[aria-hidden="true"] { width: 27px; height: 27px; }
+  .cx-fav [data-variant="icon"] svg { width: 13px; height: 13px; }
   .cx-offer { font-size: 9px; top: 7px; left: 6px; padding: 4px; max-width: calc(100% - 65px); }
   .cx-note { font-size: 9px; bottom: 5px; left: 5px; }
   .category-children { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 9px; }

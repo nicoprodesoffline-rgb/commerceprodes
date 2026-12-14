@@ -67,7 +67,8 @@ export function viewHref(action: string, sp: Record<string, string | string[] | 
 
 /** Galerie / Liste (spec 01 §5.3) : deux liens, l'état est dit par `aria-current` et visible par le trait ; la vue ne change ni les filtres ni le contenu. */
 export function ViewToggle({ action, sp, view }: { action: string; sp: Record<string, string | string[] | undefined>; view: "galerie" | "liste" }) {
-  const grid = <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg>;
+  // Galerie : le carré quadrillé « ▦ » de la maquette (L4), dessiné pour ne pas dépendre des polices.
+  const grid = <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M5 5h14v14H5zM5 9.7h14M5 14.3h14M9.7 5v14M14.3 5v14" /></svg>;
   const list = <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 6h16M4 12h16M4 18h16" /></svg>;
   return (
     <span className="inline-flex gap-2" data-testid="view-toggle">

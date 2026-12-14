@@ -51,7 +51,7 @@
 .mag-home .service { display: flex; align-items: center; justify-content: center; gap: 17px; text-align: left; color: var(--h-ink); min-height: 64px; }
 .mag-home .service + .service { border-left: 1px solid var(--h-line); }
 .mag-home .service > svg:first-child { width: 34px; height: 34px; color: var(--h-red); flex: none; }
-.mag-home .service > svg:last-child:not(:first-child) { width: 18px; height: 18px; color: var(--h-ink); margin-left: 8px; flex: none; }
+.mag-home .service > svg:last-child:not(:first-child) { width: 34px; height: 34px; color: var(--h-red); flex: none; }   /* L4 : la flèche de la maquette n'a pas la classe service-arrow : c'est « .service > svg », 34 px et rouge (da.css) */
 .mag-home .service h2 { font-size: 21px; font-weight: 640; letter-spacing: -.02em; line-height: 1.2; }
 .mag-home .service p { font-size: 13px; color: var(--h-muted); margin-top: 4px; }
 .mag-home a.service:hover h2 { color: var(--h-red); }
@@ -197,7 +197,7 @@
   .mag-home .service + .service { border-left: 0; border-top: 1px solid var(--h-line); padding-top: 12px; }
   .mag-home .service h2 { font-size: 18px; }
   .mag-home .service p { font-size: 12px; }
-  .mag-home .service > svg:first-child { width: 28px; height: 28px; }
+  .mag-home .service > svg, .mag-home .service > svg:last-child:not(:first-child) { width: 28px; height: 28px; }
   .mag-home .services-facts { justify-content: flex-start; padding: 0 8px; }
   .mag-home .campaign { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .mag-home .campaign .cover, .mag-home .campaign .campaign-side { grid-column: 1 / -1; }
