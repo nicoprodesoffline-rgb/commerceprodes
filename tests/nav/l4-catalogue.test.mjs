@@ -68,3 +68,15 @@ test("rubrique (arbitrage a-8febc3 de Nico) : plus d'illustration de catégorie 
   assert.match(read("components/catalog/atlas.tsx"), /record\?\.image_sha256\s*\?\s*<div className="cx-atlas-media"><MediaImage sha256=\{record\.image_sha256\}/, "l'atlas garde l'image de l'univers");
   assert.match(read("components/content/sections.tsx"), /imageSha: category\.image_sha256 \?\? null/, "les couvertures gardent l'image de la rubrique");
 });
+
+test("P2 PARCOURS (L4, ≤ 760) : les cibles de 44 px se chevauchent ; le cercle du cœur est au-dessus de « Comparer », aucun point du cercle ne déclenche l'autre bouton", () => {
+  // Hors de toute media query : vaut à 1440 (1 px de chevauchement) comme sous 760 px (6,5 px sur 27 avant correction).
+  const rule = /\n\.cx-fav > :first-child > span\[aria-hidden="true"\] \{ position: relative; z-index: 1; \}/.exec(catalogCss);
+  assert.ok(rule, "le cercle (et lui seul) du premier bouton passe devant");
+  assert.equal(catalogCss.lastIndexOf("@media", rule.index) < catalogCss.lastIndexOf("\n}", rule.index), true, "règle hors media query");
+  const card = read("components/catalog/catalog-card.tsx");
+  assert.match(card, /<div className="cx-fav" data-testid="card-actions">\s*<WishlistButton [^>]*variant="icon" \/>\s*<CompareButton /, "le cœur est bien le premier bouton");
+  // Calcul sous 760 px : la cible du cœur dépasse son cercle de (44 − 27) / 2 = 8,5 px ; la marge de −14 px met la cible de « Comparer » 14 − 8,5 = 5,5 px sur ce cercle.
+  const overlapOnHeartCircle = 14 - (44 - 27) / 2;
+  assert.ok(overlapOnHeartCircle > 0 && /\.cx-fav > \* \+ \* \{ margin-left: -14px; \}/.test(catalogCss), "sans la règle, « Comparer » recouvrirait le cercle du cœur");
+});
