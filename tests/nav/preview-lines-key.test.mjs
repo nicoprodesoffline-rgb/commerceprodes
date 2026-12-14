@@ -47,7 +47,7 @@ function hooks() {
     useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === "function" ? initial() : initial; return [slots[i], () => {}]; },
     useCallback(fn) { const i = cursor++; if (!(i in slots)) slots[i] = fn; return slots[i]; },
     useMemo(fn, deps) { const i = cursor++; if (!(i in slots) || changed(slots[i].deps, deps)) slots[i] = { deps, value: fn() }; return slots[i].value; },
-    useEffect(fn, deps) { const i = cursor++; if (!(i in slots) || changed(slots[i], deps)) { runs += 1; slots[i] = deps; } },
+    useEffect(_fn, deps) { const i = cursor++; if (!(i in slots) || changed(slots[i], deps)) { runs += 1; slots[i] = deps; } },
   };
   return { react, render: (f) => { cursor = 0; return f(); }, runs: () => runs };
 }

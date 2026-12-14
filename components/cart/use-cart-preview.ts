@@ -5,7 +5,7 @@
  * commande. Différé de 300 ms après chaque changement, annulé si le panier change entre-temps. États : chargement,
  * prêt, refusé (4xx, codes C0), indisponible (503 : catalogue ou configuration, le panier est conservé), réseau.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCart, type DraftLine } from "@/components/cart/cart-provider";
 import { previewCart } from "@/components/site/api";
 import type { PreviewJson } from "@/lib/site-business/client-types";
@@ -30,8 +30,15 @@ export function usePreview<L extends DraftLine>(lines: L[], ready: boolean, ackS
   const [state, setState] = useState<PreviewState>({ kind: "loading" });
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
+  // Les lignes comptent par leur contenu (article, axes, quantité), pas par l'identité du tableau : le brouillon de devis est relu en un nouveau tableau à chaque
+  // écriture, y compris quand l'utilisateur confirme les nouveaux prix (ack_sequence) ; relancer l'aperçu à ce moment désactivait « Envoyer » 300 ms et plus pour
+  // des lignes inchangées (gate PC sur 8c03e460, order-flow « catalogue changé avant l'envoi quote »). Un vrai changement relance toujours l'aperçu.
+  const key = JSON.stringify(lines.map((l) => [lineIdentity(l), l.quantity]));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const held = useMemo(() => lines, [key]);
 
   useEffect(() => {
+    const lines = held;
     if (!ready) return;
     if (lines.length === 0) {
       setState({ kind: "empty" });
@@ -54,7 +61,7 @@ export function usePreview<L extends DraftLine>(lines: L[], ready: boolean, ackS
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [lines, ready, tick]);
+  }, [held, ready, tick]);
 
   // Entre une modification des lignes et l'effet qui relance l'aperçu, l'ancien aperçu ne les décrit plus : il n'est jamais montré comme confirmé.
   const shown: PreviewState = !ready || (state.kind === "ready" && !previewMatches(state.preview, lines)) ? { kind: "loading" } : state;
