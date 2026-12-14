@@ -179,7 +179,7 @@ export function DrawerBody({ onClose }: { onClose: () => void }) {
                     {/* Pas-à-pas V5 (#tiroir .pas 32 × 34, .pas-champ 38 × 34) : carré ; boutons de 44 × 44 px gardés par padding et marge négative (6 px en hauteur, 12 px vers l'extérieur). */}
                     <div className="inline-flex h-[34px] items-center border border-line-strong bg-white" role="group" aria-label={`Quantité de ${l.family_name}`}>
                       <button type="button" aria-label="Diminuer la quantité" onClick={() => (l.quantity <= 1 ? remove(i) : setQuantity(i, l.quantity - 1))} className="-my-[6px] -ml-[12px] h-[44px] w-[44px] bg-clip-content py-[6px] pl-[12px] hover:bg-surface">−</button>
-                      <span className="tabular inline-flex h-8 w-[38px] items-center justify-center border-x border-line-strong text-sm" aria-live="polite">{l.quantity}</span>
+                      <span className="tabular inline-flex h-8 min-w-[38px] items-center justify-center border-x border-line-strong px-1 text-sm" aria-live="polite">{l.quantity}</span>
                       <button type="button" aria-label="Augmenter la quantité" onClick={() => setQuantity(i, Math.min(MAX_QUANTITY, l.quantity + 1))} className="-my-[6px] -mr-[12px] h-[44px] w-[44px] bg-clip-content py-[6px] pr-[12px] hover:bg-surface">+</button>
                     </div>
                     <p className={`tabular text-right text-sm ${st.kind === "priced" ? "font-semibold" : "text-ink-2"}`} data-testid="drawer-line-price">
