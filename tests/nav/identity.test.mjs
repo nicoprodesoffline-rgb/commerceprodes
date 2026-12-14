@@ -167,7 +167,9 @@ test("pied V5 : tous les liens des quatre colonnes sont des liens de liste, à 2
   for (const [, before, attrs] of links) assert.equal(before, "<li>", `lien hors liste, sans hauteur de cible : ${attrs}`);
   // Boîte de 24 px (21,6 + 2 × 1,2) et interligne visuel V5 de 21,6 px par la marge négative ; jamais de ::after (la garde mesure la boîte de l'élément).
   const css = read("app/globals.css");
-  assert.match(css, /\.site-footer li a \{ display: inline-block; line-height: 21\.6px; padding-block: 1\.2px; margin-block: -1\.2px; vertical-align: top; \}/);
+  assert.match(css, /\.site-footer li a \{ display: inline-block; min-height: 24px; line-height: 21\.6px; padding-block: 1\.2px; margin-block: -1\.2px; vertical-align: top; \}/, "hauteur de 24 px garantie, l'arrondi au 1/64 de px ne la fait pas tomber à 23,97");
+  assert.match(css, /@media \(pointer: coarse\) \{ \.site-footer li a \{ min-height: 44px; margin-block: 0; \} \}/, "44 px en tactile, sans chevauchement");
+  assert.ok(css.indexOf("@media (pointer: coarse) { .site-footer li a") > css.indexOf(".site-footer li a { display"), "la règle tactile vient après la règle du pied");
   assert.match(css, /\.site-footer p, \.site-footer li \{[^}]*font-size: 12px; line-height: 1\.8;/);
   assert.match(css, /\.site-footer h3 \{[^}]*line-height: 1\.25; letter-spacing: -\.015em;/);
   assert.doesNotMatch(css, /\.site-footer[^{]*::after/);
