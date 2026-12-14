@@ -194,12 +194,11 @@ h1, h2, h3 { font-weight: 650; }
 .site-footer h3 { margin: 0 0 10px; font-size: 14px; font-weight: 620; line-height: 1.25; letter-spacing: -.015em; color: #202124; }
 .site-footer p, .site-footer li { margin: 0; font-size: 12px; line-height: 1.8; color: #62646a; overflow-wrap: anywhere; }
 .site-footer a:hover { text-decoration: underline; }
-/* WCAG 2.5.8 (axe target-size, storefront.ui « aucune cible < 24 px ») : la boîte du lien fait 24 px (21,6 + 2 × 1,2 de padding) ;
-   la marge négative rend l'interligne visuel V5 de 21,6 px (design-v5 #pied .footer li). Jamais de ::after : la garde mesure la boîte de l'élément. */
-/* min-height garantit 24 px pleins : 21,6 et 1,2 s'arrondissent au 1/64 de px (21,59 + 2 × 1,19 = 23,97), et la garde compare à 24 sans arrondi. */
-.site-footer li a { display: inline-block; min-height: 24px; line-height: 21.6px; padding-block: 1.2px; margin-block: -1.2px; vertical-align: top; }
-/* Tactile : cible de 44 px comme le reste du site (règle pointer: coarse plus haut), sans marge négative ni chevauchement entre liens voisins. */
-@media (pointer: coarse) { .site-footer li a { min-height: 44px; margin-block: 0; } }
+/* WCAG 2.5.8 : boîte de 24 px pleins ET pas de 24 px, sans marge négative. Le pas V5 de 21,6 px fait chevaucher les boîtes voisines
+   (2,4 px) et axe target-size le refuse (U7 rouge sur 8c03e460) : l'interligne des listes du pied reste à 24 px. Jamais de ::after. */
+.site-footer li a { display: inline-block; min-height: 24px; line-height: 24px; vertical-align: top; }
+/* Tactile : cible de 44 px comme le reste du site (règle pointer: coarse plus haut), sans chevauchement entre liens voisins. */
+@media (pointer: coarse) { .site-footer li a { min-height: 44px; } }
 .site-footer-pages { margin-top: 0; }
 
 /* Surtitres (« Votre sélection », « Devis express », « À votre écoute ») : leur classe « overline » est aussi un utilitaire Tailwind qui trace

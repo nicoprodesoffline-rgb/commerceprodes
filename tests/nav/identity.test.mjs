@@ -165,10 +165,13 @@ test("pied V5 : tous les liens des quatre colonnes sont des liens de liste, à 2
   assert.ok(links.length >= 17, `liens rendus : ${links.length}`);
   for (const href of ["/recherche", "/catalogue", "/favoris", "/comparer", "/devis", "/aide", "/p/page-essai"]) assert.ok(links.some(([, , attrs]) => attrs.includes(`href="${href}"`)), `lien ${href} rendu`);
   for (const [, before, attrs] of links) assert.equal(before, "<li>", `lien hors liste, sans hauteur de cible : ${attrs}`);
-  // Boîte de 24 px (21,6 + 2 × 1,2) et interligne visuel V5 de 21,6 px par la marge négative ; jamais de ::after (la garde mesure la boîte de l'élément).
+  // Boîte de 24 px et pas de 24 px : aucune marge négative (le chevauchement de boîtes voisines fait refuser axe target-size, U7 sur 8c03e460) ; jamais de ::after.
   const css = read("app/globals.css");
-  assert.match(css, /\.site-footer li a \{ display: inline-block; min-height: 24px; line-height: 21\.6px; padding-block: 1\.2px; margin-block: -1\.2px; vertical-align: top; \}/, "hauteur de 24 px garantie, l'arrondi au 1/64 de px ne la fait pas tomber à 23,97");
-  assert.match(css, /@media \(pointer: coarse\) \{ \.site-footer li a \{ min-height: 44px; margin-block: 0; \} \}/, "44 px en tactile, sans chevauchement");
+  assert.match(css, /\.site-footer li a \{ display: inline-block; min-height: 24px; line-height: 24px; vertical-align: top; \}/, "boîte de 24 px pleins, pas de 24 px");
+  assert.match(css, /@media \(pointer: coarse\) \{ \.site-footer li a \{ min-height: 44px; \} \}/, "44 px en tactile");
+  const footerLinkRules = [...css.matchAll(/\.site-footer li a \{[^}]*\}/g)].map((m) => m[0]);
+  assert.equal(footerLinkRules.length, 2, "la règle du pied et sa règle tactile");
+  for (const rule of footerLinkRules) assert.doesNotMatch(rule, /margin(?:-block|-top|-bottom)?:\s*-/, `aucune marge négative sur les liens du pied : ${rule}`);
   assert.ok(css.indexOf("@media (pointer: coarse) { .site-footer li a") > css.indexOf(".site-footer li a { display"), "la règle tactile vient après la règle du pied");
   assert.match(css, /\.site-footer p, \.site-footer li \{[^}]*font-size: 12px; line-height: 1\.8;/);
   assert.match(css, /\.site-footer h3 \{[^}]*line-height: 1\.25; letter-spacing: -\.015em;/);
