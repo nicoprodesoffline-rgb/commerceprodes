@@ -38,6 +38,7 @@ const { axesLabel } = load("lib/format.ts");
 const { lookUp } = load("lib/site-catalog/family-lookup.ts");
 const { VariantSelector } = load("components/product/variant-selector.tsx");
 const { openingKey } = load("lib/site-catalog/conditionnement.ts");
+const { splitAccessories } = load("lib/site-catalog/variant-choice.ts");
 const { ReceiptDetails } = load("components/checkout/receipt-details.tsx");
 
 const AXES = [{ axis_key: "type", label: "Type" }, { axis_key: "dimension", label: "Dimensions" }];
@@ -103,40 +104,32 @@ const fieldsets = (tree) => nodes(tree, (n) => n.type === "fieldset");
 const accessoryInputs = (tree) => nodes(tree, (n) => n.type === "input" && n.props.name?.endsWith("-accessoire"));
 
 for (const names of [["Housse inventée", "Coussin inventé"], ["Housse inventée"]]) {
-  test(`« Choix de l'accessoire », ${names.length} accessoire(s) : affiché et grisé sur le produit, actif après « Accessoire » dans « Type » (Owner, 110e série)`, () => {
+  test(`famille mixte, ${names.length} accessoire(s) : les sélecteurs ne portent que le produit ; les accessoires passent sous le produit (Owner, DA5 du 03/12, remplace la 110e série)`, () => {
     const { items, schema } = mixed(names);
+    const split = splitAccessories(schema, items);
+    assert.deepEqual(split.schema.map((a) => a.axis), ["coloris"], "ni « Type », ni « accessoire » parmi les sélecteurs");
+    assert.deepEqual(split.items.map((i) => i.public_item_key), ["PI-P1", "PI-P2"]);
+    assert.deepEqual(split.accessories.map((i) => i.variant_axes.accessoire), names, "les accessoires, dans l'ordre publié");
+    assert.equal(split.schema[0].values.includes("rv-none"), false);
     const calls = [];
-    const onProduct = VariantSelector({ options: schema, items, selectedKey: "PI-P1", onSelect: (k) => calls.push(k) });
-    assert.deepEqual(fieldsets(onProduct).map((n) => n.props["data-axis"]), ["type", "coloris", "accessoire"], "Type en premier ; le choix de l'accessoire toujours affiché");
-    const html = renderToStaticMarkup(onProduct);
-    assert.match(html, /Choix de l(’|'|&#x27;)accessoire/);
-    assert.equal(html.toLowerCase().includes("rv-none"), false);
-    const locked = fieldsets(onProduct).find((n) => n.props["data-axis"] === "accessoire");
-    assert.equal(locked.props["data-locked"], "true");
-    assert.ok(locked.props["aria-describedby"], "le groupe grisé est décrit");
-    assert.match(html, /Choisissez « Accessoire » dans « Type » pour choisir un accessoire\./, "un texte dit pourquoi c'est grisé");
-    const greyed = accessoryInputs(onProduct);
-    assert.deepEqual(greyed.map((n) => n.props.value), names, "le nom de chaque accessoire est visible");
-    assert.deepEqual(greyed.map((n) => [n.props["aria-disabled"], n.props.checked]), names.map(() => ["true", false]));
-    greyed[0].props.onChange(); // non sélectionnable tant que Type ≠ Accessoire
-    greyed[0].props.onClick();
-    assert.deepEqual(calls, []);
-    // « Accessoire » dans « Type » : on passe sur le premier accessoire.
-    nodes(onProduct, (n) => n.type === "input" && n.props.value === "Accessoire")[0].props.onChange();
-    assert.deepEqual(calls, ["PI-A0"]);
-    // Sur un accessoire : le groupe est actif, l'accessoire affiché est coché, le texte « grisé » a disparu.
-    const onAccessory = VariantSelector({ options: schema, items, selectedKey: "PI-A0", onSelect: (k) => calls.push(k) });
-    const active = fieldsets(onAccessory).find((n) => n.props["data-axis"] === "accessoire");
-    assert.equal(active.props["data-locked"], undefined);
-    assert.equal(renderToStaticMarkup(onAccessory).includes("Choisissez « Accessoire »"), false);
-    const inputs = accessoryInputs(onAccessory);
-    assert.deepEqual(inputs.map((n) => [n.props.value, n.props["aria-disabled"], n.props.checked]), names.map((name, n) => [name, undefined, n === 0]));
-    if (names.length === 2) {
-      inputs[1].props.onChange(); // on choisit lequel
-      assert.deepEqual(calls, ["PI-A0", "PI-A1"]);
-    }
+    const tree = VariantSelector({ options: split.schema, items: split.items, selectedKey: "PI-P1", onSelect: (k) => calls.push(k) });
+    assert.deepEqual(fieldsets(tree).map((n) => n.props["data-axis"]), ["coloris"]);
+    assert.deepEqual(accessoryInputs(tree), [], "aucun choix d'accessoire dans les sélecteurs");
+    const html = renderToStaticMarkup(tree);
+    assert.equal(/Choix de l|Accessoire|rv-none/i.test(html), false, html);
+    // Un clic sur un coloris ne peut mener qu'à un produit.
+    nodes(tree, (n) => n.type === "input" && n.props.value === "bleu")[0].props.onChange();
+    assert.deepEqual(calls, ["PI-P2"]);
   });
 }
+
+test("famille sans accessoire, ou faite seulement d'accessoires : la famille reste telle quelle", () => {
+  const { items, schema } = mixed([]);
+  assert.deepEqual(splitAccessories(schema, items), { schema, items, accessories: [] });
+  const only = mixed(["Housse inventée"]).items.slice(0, 1);
+  assert.equal(splitAccessories(schema, only).accessories.length, 0);
+  assert.deepEqual(splitAccessories([{ axis: "coloris", values: ["rouge"] }], items).accessories, [], "sans axe « type », rien n'est un accessoire");
+});
 
 test("ouverture de la fiche sur le produit principal (« Type » = « Produit »), même quand les accessoires viennent avant par leur identifiant (Owner, 109e série)", () => {
   const { items, schema } = mixed(["Housse inventée", "Coussin inventé"]);
@@ -156,16 +149,15 @@ test("ouverture de la fiche sur le produit principal (« Type » = « Produit »
   assert.equal(openingKey(items.slice(0, 2), schema, undefined), "PI-A0");
 });
 
-test("un axe produit nommé « Type de … » (type_assise) placé avant « type » ne remplace pas l'axe Type : ouverture et grisé suivent « type »", () => {
+test("un axe produit nommé « Type de … » (type_assise) placé avant « type » ne remplace pas l'axe Type : ouverture et partage suivent « type »", () => {
   const axes = [{ axis_key: "type_assise", label: "Type de siège" }, ...MIXED_AXES];
   const at = (key, assise, coloris, type, accessoire) => ({ public_item_key: key, variant_axes: { type_assise: assise, coloris, type, accessoire } });
   const items = [at("PI-A0", "rv-none", "rv-none", "Accessoire", "Housse inventée"), at("PI-P1", "Fixe", "rouge", "Produit", "rv-none"), at("PI-P2", "Pivotant", "rouge", "Produit", "rv-none")];
   const schema = selectorAxes({ ...FAMILY, axes, items });
   assert.equal(openingKey(items, schema, undefined), "PI-P1");
-  const onAccessory = VariantSelector({ options: schema, items, selectedKey: "PI-A0", onSelect() {} });
-  assert.deepEqual(accessoryInputs(onAccessory).map((n) => [n.props["aria-disabled"], n.props.checked]), [[undefined, true]], "actif sur l'accessoire");
-  const onProduct = VariantSelector({ options: schema, items, selectedKey: "PI-P1", onSelect() {} });
-  assert.deepEqual(accessoryInputs(onProduct).map((n) => n.props["aria-disabled"]), ["true"], "grisé sur le produit");
+  const split = splitAccessories(schema, items);
+  assert.deepEqual(split.schema.map((a) => a.axis), ["type_assise", "coloris"], "« Type de siège » reste un sélecteur du produit");
+  assert.deepEqual(split.accessories.map((i) => i.public_item_key), ["PI-A0"]);
 });
 
 test("famille sans axe « type » : un axe nommé « accessoire » n'est jamais grisé", () => {

@@ -26,8 +26,10 @@ test("coque publique : politique média branchée et bandeau interne retiré", (
   assert.doesNotMatch(layout, /staging-banner/);
   assert.doesNotMatch(header, /démonstration|staging-banner|dataLabel/);
   assert.match(layout, /<MediaPolicyProvider showImages=\{imagesAllowed\(catalog\?\.meta\.data_label\)\}>/);
-  assert.match(header, /width=\{48\} height=\{48\}/);
-  assert.match(read("components/layout/utility-bar.tsx"), /bg-brand/);
+  // V5, spec 01 UX-C02 §2.1 : logo (symbole 37 px) et ligne utilitaire blanche à trait fin.
+  assert.match(header, /width=\{37\} height=\{37\}/);
+  assert.doesNotMatch(read("components/layout/utility-bar.tsx"), /bg-brand/);
+  assert.match(read("app/globals.css"), /\.site-utility \{ background: #fff; border-bottom: 1px solid #dedfe1;/);
   assert.match(read("components/layout/live-search.tsx"), /MediaImage/);
   assert.doesNotMatch(read("components/layout/live-search.tsx"), /<img\b/);
 });
@@ -151,6 +153,64 @@ test("pied public : aucune métadonnée technique, indisponibilité compréhensi
   assert.doesNotMatch(html, forbidden);
 });
 
+test("pied V5 : tous les liens des quatre colonnes sont des liens de liste, à 24 px de haut au moins (WCAG 2.5.8, axe target-size)", () => {
+  const { SiteFooter } = load("components/layout/footer.tsx", { ...stubs, "next/navigation": { usePathname: () => "/" } });
+  const shop = { openingHours: "Lun–Ven", deliveryNotice: "Livraison", phone: "01 00 00 00 00", email: "contact@exemple.test", address: "1 rue d'essai", footerLinks: [{ label: "Aide", url: "/aide" }] };
+  const html = renderToStaticMarkup(React.createElement(SiteFooter, {
+    meta: null, basis: "NOT_DECLARED", shop, universe: [{ slug: "page-essai", title: "Page d'essai" }], delivery: true,
+    shopEntries: [{ href: "/gamme-pro-intens", label: "PRO-INTENS®" }, { href: "/promotions", label: "Promotions" }],
+  }));
+  const links = [...html.matchAll(/(.{0,4})<a ([^>]*)>/g)].filter(([, , attrs]) => !/class="site-brand"/.test(attrs));
+  // 6 (Le catalogue) + 4 (Nos services) + 5 fixes, 1 lien de réglage et 1 page éditoriale (Informations) ; « Mon compte » dépend de la configuration.
+  assert.ok(links.length >= 17, `liens rendus : ${links.length}`);
+  for (const href of ["/recherche", "/catalogue", "/favoris", "/comparer", "/devis", "/aide", "/p/page-essai"]) assert.ok(links.some(([, , attrs]) => attrs.includes(`href="${href}"`)), `lien ${href} rendu`);
+  for (const [, before, attrs] of links) assert.equal(before, "<li>", `lien hors liste, sans hauteur de cible : ${attrs}`);
+  // Boîte de 24 px et pas de 24 px : aucune marge négative (le chevauchement de boîtes voisines fait refuser axe target-size, U7 sur 8c03e460) ; jamais de ::after.
+  const css = read("app/globals.css");
+  assert.match(css, /\.site-footer li a \{ display: inline-block; min-height: 24px; line-height: 24px; vertical-align: top; \}/, "boîte de 24 px pleins, pas de 24 px");
+  assert.match(css, /@media \(pointer: coarse\) \{ \.site-footer li a \{ min-height: 44px; \} \}/, "44 px en tactile");
+  const footerLinkRules = [...css.matchAll(/\.site-footer li a \{[^}]*\}/g)].map((m) => m[0]);
+  assert.equal(footerLinkRules.length, 2, "la règle du pied et sa règle tactile");
+  for (const rule of footerLinkRules) assert.doesNotMatch(rule, /margin(?:-block|-top|-bottom)?:\s*-/, `aucune marge négative sur les liens du pied : ${rule}`);
+  assert.ok(css.indexOf("@media (pointer: coarse) { .site-footer li a") > css.indexOf(".site-footer li a { display"), "la règle tactile vient après la règle du pied");
+  assert.match(css, /\.site-footer p, \.site-footer li \{[^}]*font-size: 12px; line-height: 1\.8;/);
+  assert.match(css, /\.site-footer h3 \{[^}]*line-height: 1\.25; letter-spacing: -\.015em;/);
+  assert.doesNotMatch(css, /\.site-footer[^{]*::after/);
+});
+
+test("L1 socle V5 : fil d'Ariane 12 px, liens de 30 px à l'œil dans une cible de 44 px (rendu serveur)", () => {
+  const { Breadcrumbs } = load("components/layout/breadcrumbs.tsx", stubs);
+  const html = renderToStaticMarkup(React.createElement(Breadcrumbs, { items: [{ label: "Accueil", href: "/" }, { label: "Catalogue", href: "/catalogue" }, { label: "Banc" }] }));
+  assert.match(html, /<nav aria-label="Fil d&#x27;Ariane" class="mb-4 text-xs text-ink-2">/);
+  const links = [...html.matchAll(/<a [^>]*class="([^"]*)"/g)].map((m) => m[1].split(" "));
+  assert.equal(links.length, 2);
+  for (const c of links) { assert.ok(c.includes("min-h-[44px]"), "cible de 44 px gardée"); assert.ok(c.includes("-my-[7px]"), "44 − 2 × 7 = 30 px dans le flux"); }
+  assert.match(html, /aria-current="page"[^>]*>Banc</);
+});
+
+test("L1 socle V5 : Panier en pilule encadrée, recherche à 42 px sous 700, surtitres sans trait, pastille Sélection gardée à zéro dans la barre basse", () => {
+  const css = read("app/globals.css");
+  assert.match(css, /\.site-head-cart \[data-testid="cart-button"\] \{ padding: 0 14px; border: 1px solid var\(--color-line\); border-radius: 8px; font-size: 14px; font-weight: 400; \}/);
+  const below700 = css.slice(css.indexOf("@media (max-width: 700px)"));
+  assert.match(below700, /\.site-head-cart \[data-testid="cart-button"\] \{ min-height: 38px; \}/);
+  assert.match(below700, /\.site-search-submit \{ height: 42px; \}/);
+  assert.match(css, /^\.overline \{ text-decoration-line: none; \}/m, "règle hors couche, plus forte que l'utilitaire Tailwind « overline »");
+  assert.match(read("components/layout/mobile-bottom-nav.tsx"), /<SelectionCount className="site-bottom-count" showZero \/>/);
+  assert.match(read("components/layout/header-actions.tsx"), /if \(n === 0 && !showZero\) return null;/);
+  assert.match(read("components/layout/header-actions.tsx"), /<SelectionCount className="site-fav-count" \/>/, "l'en-tête reste sans pastille à zéro (V5)");
+});
+
+test("barre utilitaire V5 : ses liens sont dans .site-utility-links, à 24 px de haut au moins dans une rangée de 32 px (WCAG 2.5.8)", () => {
+  const { UtilityBar } = load("components/layout/utility-bar.tsx", stubs);
+  const html = renderToStaticMarkup(React.createElement(UtilityBar, {}));
+  const nav = html.match(/<nav aria-label="Liens utiles" class="site-utility-links">(.*?)<\/nav>/);
+  assert.ok(nav, "liens utiles rendus dans .site-utility-links");
+  for (const href of ["/contact", "/faq"]) assert.match(nav[1], new RegExp(`<a href="${href}"`));
+  const css = read("app/globals.css");
+  assert.match(css, /\.site-utility-links a \{ display: inline-flex; align-items: center; min-height: 24px; \}/);
+  assert.match(css, /\.site-utility-row \{ height: 32px;/);
+});
+
 test("FAQ : question fiscale seulement quand les prix sont déclarés HT", async () => {
   for (const basis of ["NOT_DECLARED", "HT"]) {
     const Page = load("app/faq/page.tsx", {
@@ -174,8 +234,9 @@ test("accueil vide : pas de section produits ou catégories vide, ni image de re
     "@/lib/site-catalog/clock": { serverNowUtc: () => "" },
     "@/lib/site-catalog/listing-price": { familyPrice: () => null },
     "@/lib/site-catalog/basis": { catalogBasis: () => "NOT_DECLARED" },
+    "@/components/home/home.css": {},
   }).default;
   const html = renderToStaticMarkup(await Home());
   assert.doesNotMatch(html, /id="categories"|id="familles"|trust-bar|<img|media-missing/);
-  assert.match(html, /quote-banner/);
+  assert.match(html, /data-testid="service-quote"/); // V5, 01 UX-C03 §2 : le devis passe par le service « Devis sur mesure » (décision EC D)
 });

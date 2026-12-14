@@ -2,7 +2,7 @@
  * Paliers SELL de la variante choisie : CHAQUE ligne est la sélection C0 `selectPrice` d'un palier publié à
  * l'instant serveur (`priceRows`, lib/site-catalog/view.ts, revue A2 F-04), ou le code C0 qui l'empêche.
  * Aucun calcul, aucun test local de date ou de quantité. `selectedRateId` = fenêtre retenue par le SERVEUR pour la
- * quantité saisie (aperçu), jamais déduite localement. Attributs `data-rate-id` / `data-tier` / `data-unavailable`
+ * quantité saisie (aperçu), jamais déduite localement ; sa ligne est gris neutre avec un trait encre, jamais rouge (V5, 02 §9.1). Attributs `data-rate-id` / `data-tier` / `data-unavailable`
  * conservés (tests A2).
  */
 import { basisLabel, money, quantityRange } from "@/components/site/format";
@@ -17,7 +17,8 @@ export type PriceGridRow = {
   tax_basis_or_status: string | null;
   quantity_min: number;
   quantity_max: number | null;
-  validity_label: string | null;
+  /** Dates de la fenêtre (`priceRows`) : jamais publiées ni affichées ; la projection de la fiche et de la lecture E7 les retire. */
+  validity_label?: string | null;
   /** Promotion (paquet B) : la nature de la fenêtre retenue, le prix barré fourni par le Calculateur (jamais calculé) et l'économie par lot qui en découle. */
   promo?: boolean;
   reference_amount?: string | null;
@@ -38,7 +39,7 @@ export function PriceGrid({ rows, selectedRateId, caption = "Prix selon la quant
   return (
     <div className="min-w-0">
       <table className="tabular w-full border-collapse text-sm">
-        <caption className="mb-3 text-left text-sm font-semibold">{caption}</caption>
+        <caption className="mb-2 text-left text-[13px] font-semibold">{caption}</caption>
         <thead>
           <tr className="border-b border-line-strong text-left text-xs text-ink-2">
             <th scope="col" className="py-3 pr-3 font-medium">Quantité</th>
@@ -54,22 +55,24 @@ export function PriceGrid({ rows, selectedRateId, caption = "Prix selon la quant
                 data-rate-id={r.rate_id ?? undefined}
                 data-tier={r.tier_quantity}
                 aria-current={current ? "true" : undefined}
-                className={`border-b border-line ${current ? "bg-signal-subtle" : ""}`}
+                className={`border-b border-line ${current ? "bg-[#eaeae8] shadow-[inset_2px_0_#404144]" : ""}`}
               >
-                <td className="py-3 pr-3">
+                {/* L3 (maquette V5 .tier-table) : lignes compactes, « Quantité choisie » en petit sur la ligne. L'en-tête de colonnes reste (arbitrage de Nico). */}
+                <td className="py-2 pr-2.5 pl-2.5 text-xs leading-snug">
                   {quantityRange(r.quantity_min, r.quantity_max)}
-                  {current && <span className="mt-1 block text-xs font-medium text-signal">Quantité choisie</span>}
+                  {/* Une espace avant la mention (lue d'un seul tenant sinon) ; elle compte dans les 7 px de la maquette. */}
+                  {current && <>{" "}<span className="ml-1 text-[10px] font-medium text-[#454648]">Quantité choisie</span></>}
                   {r.economy && <span className="mt-1 block text-xs font-medium text-signal" data-testid="economy">Vous économisez {money(r.economy)}{pack ? " par lot" : ""}</span>}
                 </td>
-                <td className="py-3 text-right font-semibold">
+                <td className="py-2 pr-2.5 text-right font-semibold leading-snug">
                   {r.reference_amount && <s className="mr-2 font-normal text-ink-3" data-testid="reference-price">{money(r.reference_amount)}</s>}
-                  {money(r.unit_amount ?? "")}{showBasis && <> <span className="font-normal">{basisLabel(r.tax_basis_or_status)}</span></>}
+                  {money(r.unit_amount ?? "")}{showBasis && <> <span>{basisLabel(r.tax_basis_or_status)}</span></>}
                 </td>
               </tr>
             ) : (
               <tr key={`t${r.tier_quantity}`} data-tier={r.tier_quantity} data-unavailable={r.error_codes.join(",")} className="border-b border-line">
-                <td className="py-3 pr-3">{quantityRange(r.quantity_min, r.quantity_max)}</td>
-                <td className="py-3 text-right text-ink-2">{r.error_codes.includes("QUOTE_ONLY") ? "Prix sur devis" : "Prix sur demande"}</td>
+                <td className="py-2 pr-2.5 pl-2.5 text-xs leading-snug">{quantityRange(r.quantity_min, r.quantity_max)}</td>
+                <td className="py-2 pr-2.5 text-right leading-snug text-ink-2">{r.error_codes.includes("QUOTE_ONLY") ? "Prix sur devis" : "Prix sur demande"}</td>
               </tr>
             );
           })}

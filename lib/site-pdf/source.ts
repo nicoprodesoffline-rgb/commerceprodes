@@ -1,12 +1,20 @@
 import { price } from "@/components/site/format";
 import { catalogOrNull } from "@/lib/site-catalog/page";
-import { familyPrice } from "@/lib/site-catalog/listing-price";
+import { familyPrice, familyUnpriced } from "@/lib/site-catalog/listing-price";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
 import { mediaViews } from "@/lib/site-catalog/media-view";
 import { cachedMedia } from "@/lib/site-catalog/media-cache";
 import { getCatalogSource } from "@/lib/site-catalog/source";
+import { packValue } from "@/lib/site-catalog/conditionnement";
+import { descriptionRest } from "@/lib/site-catalog/description";
+import { buyBoxItem } from "@/lib/site-catalog/family-lookup";
+import { deliveryDelayText } from "@/lib/site-catalog/merchandising";
+import { isReservedLabel } from "@/lib/site-catalog/pastille";
+import { priceRows } from "@/lib/site-catalog/view";
+import { categoryCrumbs } from "@/components/site/catalog-views";
+import { publicOrigin } from "@/lib/seo/seo";
 import { getActiveContentV2 } from "@/lib/site-content/v2-source";
-import { pdfLayoutFromContent, selectPhotos, type PdfInput } from "./model";
+import { pdfLayoutFromContent, pdfVariant, selectPhotos, type PdfInput } from "./model";
 
 export async function resolveFamilyPdf(key: string): Promise<PdfInput | null> {
   // Aucune interprétation de chemin ni résolution par nom : comparaison exacte au catalogue servi.
@@ -21,11 +29,20 @@ export async function resolveFamilyPdf(key: string): Promise<PdfInput | null> {
   const from = familyPrice(catalog, family, instant);
   const source = await getCatalogSource();
   const selected = layout.blocks.includes("images") ? selectPhotos(family, mediaViews(catalog.c0Generation.snapshot), layout.extra_photos) : [];
+  // Maquette 09 : mêmes projections que la fiche web (paliers `priceRows`, prix d'appel `familyPrice`, fil d'Ariane, référence courte) ; aucun montant calculé ici.
+  const rowsOf = (item: (typeof family.items)[number]) => priceRows(catalog.c0Generation, item, instant);
+  const site = publicOrigin(process.env.SITE_PUBLIC_ORIGIN);
   return {
     familyKey: key, name: family.name,
-    description: [family.description_short, family.description_long].filter(Boolean).join("\n\n"),
-    characteristics: family.characteristics ?? [],
+    summary: family.description_short ?? "",
+    description: descriptionRest(family.description_short ?? "", family.description_long ?? ""),
+    characteristics: (family.characteristics ?? []).filter(c => !isReservedLabel(c.label) && c.value.trim() !== "").map(c => ({ label: c.label, value: c.value })),
     price: from ? `À partir de ${price(from.amount, from.basis)}${from.pack ? ` · ${from.pack}` : ""}` : null,
+    unpriced: from ? null : familyUnpriced(catalog, family, instant),
+    variants: family.items.map(item => pdfVariant(buyBoxItem(family, item, { rowsOf, drawnOf: () => ({}) }), packValue(item.variant_axes), item.pack)),
+    crumbs: categoryCrumbs(catalog, family.primary_category_key).map(c => c.label),
+    site: site ? site.replace(/^https?:\/\//, "") : null,
+    delivery: deliveryDelayText(family),
     priceDay: instant.slice(0, 10), layout,
     photos: selected.map(d => ({ ...d, load: async () => {
       // Le cache d'images existant peut répondre ; la génération PDF n'y ajoute aucun buffer.

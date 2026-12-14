@@ -406,10 +406,17 @@ describe("BC3 — boutique sur génération ACTIVE réelle (base SITE, receiver 
       const body = JSON.parse(found.text);
       assert.ok(body.results.length >= 1 && body.results.length <= 8);
       assert.equal(body.results[0].slug, "chaise-demo");
-      assert.deepEqual(Object.keys(body.results[0]).sort(), ["category", "imageSha", "name", "priceText", "slug"], "rien d'autre que ce qui est publié et affiché");
+      // V5, 01 §2.3 : `href` n'est pas une donnée nouvelle, c'est l'adresse de la fiche calculée par le SITE (la famille, ou CET article pour une référence exacte publiée).
+      assert.deepEqual(Object.keys(body.results[0]).sort(), ["category", "href", "imageSha", "name", "priceText", "slug"], "rien d'autre que ce qui est publié et affiché");
+      for (const r of body.results) assert.equal(r.href, `/famille/${r.slug}`, "recherche par mots : la fiche de la famille, jamais une adresse externe");
       const ref = await get("/api/site/search?q=PI-00000001R");
       assert.equal(JSON.parse(ref.text).results[0].slug, "chaise-demo");
-      for (const q of ["PI-000001", "pi-000001", "PI-1"]) assert.equal(JSON.parse((await get(`/api/site/search?q=${q}`)).text).results[0]?.slug, "chaise-demo", `forme courte ${q}`);
+      assert.equal(JSON.parse(ref.text).results[0].href, "/famille/chaise-demo?article=PI-00000001R", "référence exacte publiée : la fiche ouverte sur CET article (01 §2.3)");
+      for (const q of ["PI-000001", "pi-000001", "PI-1"]) {
+        const short = JSON.parse((await get(`/api/site/search?q=${q}`)).text).results[0];
+        assert.equal(short?.slug, "chaise-demo", `forme courte ${q}`);
+        assert.equal(short?.href, "/famille/chaise-demo?article=PI-00000001R", `forme courte ${q} : l'adresse garde la clé longue publiée`);
+      }
       assert.equal(JSON.parse((await get("/api/site/search?q=PI-999999")).text).results.length, 0, "forme courte inconnue : aucun résultat");
       const evil = await get(`/api/site/search?q=${encodeURIComponent('<script>alert(1)</script>"><img src=x onerror=alert(2)>')}`);
       assert.equal(evil.status, 200);

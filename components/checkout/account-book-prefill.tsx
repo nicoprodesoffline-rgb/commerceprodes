@@ -33,7 +33,8 @@ export function useAccountBook(enabled: boolean, mode: "quote" | "order", curren
     if (!enabled) return;
     let live = true;
     fetch("/api/compte/carnet", { cache: "no-store" }).then(async (r) => {
-      if (!r.ok || !live) return;
+      // Corps lu même en erreur : laissé en plan, le navigateur garde la requête ouverte (escape.ui du 14/12).
+      if (!r.ok || !live) { void r.arrayBuffer().catch(() => undefined); return; }
       const data: AccountBookData | null = (await r.json()).book ?? null;
       if (!data || !live) return;
       setBook(data);

@@ -1,25 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CategorySidebar } from "@/components/catalog/category-sidebar";
+import "@/components/catalog/catalog.css";
+import { CatalogCards, catalogCardData } from "@/components/catalog/catalog-card";
+import { CatStrip, CategoryChildren, FilterLayout, ViewToggle } from "@/components/catalog/listing-layout";
+import { CatalogIndex } from "@/components/catalog/catalog-index";
+import { Atlas } from "@/components/catalog/atlas";
 import { ListingControls } from "@/components/catalog/listing-controls";
 import { ListingSort } from "@/components/catalog/listing-sort";
 import { Pager } from "@/components/catalog/pager";
 import { QuickOrder } from "@/components/catalog/quick-order";
-import { FamilyGrid } from "@/components/home/family-card";
+import { StudioArea } from "@/components/catalog/studio";
+import { onlineRequestClosed } from "@/components/checkout/closed-notice";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { categoryCrumbs, familyCard, navigationOf } from "@/components/site/catalog-views";
+import { categoryCrumbs, navigationOf } from "@/components/site/catalog-views";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
 import { applyFilters, pageFilters as filtersOf, parseFilterChoice } from "@/lib/site-catalog/filters";
 import { listFamilies, parseListingQuery } from "@/lib/site-catalog/listing";
 import { count } from "@/components/site/format";
-import { isPromoNow, novelFamilies } from "@/lib/site-catalog/merchandising";
+import { novelFamilies } from "@/lib/site-catalog/merchandising";
 import { orderRubric } from "@/lib/site-catalog/rubric-order";
-import { rubricImage } from "@/lib/site-catalog/rubric-image";
 import { getShopSettings } from "@/lib/site-shop/source";
 import { familyPrice } from "@/lib/site-catalog/listing-price";
 import { catalogForPage } from "@/lib/site-catalog/page";
-import { MediaImage } from "@/components/site/media-image";
+import { catalogBasis } from "@/lib/site-catalog/basis";
 import { absolute, categoryPath, publicOrigin } from "@/lib/seo/seo";
 
 export const dynamic = "force-dynamic";
@@ -52,26 +56,29 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const nav = navigationOf(catalog);
   const cat = nav.node(key);
   if (!cat) notFound();
+  const now = serverNowUtc();
+  const shop = await getShopSettings();
+  const noveltySlugs = new Set(novelFamilies(catalog.families, now, shop.noveltyDays, shop.noveltyCount).map((f) => f.slug));
+  // Atlas D (spec 01 UX-C04) : un univers (racine) se parcourt d'abord ; sa liste de familles est à ?produits=1. Les autres rubriques sont des listes.
+  const productsView = typeof sp["produits"] === "string";
+  if (cat.parentKey === null && !productsView) return <Atlas catalog={catalog} nav={nav} root={cat} now={now} novelties={noveltySlugs} />;
+  const context: Record<string, string> = cat.parentKey === null ? { produits: "1" } : {};
   const children = nav.visibleChildren(cat.key);
   const slugs = new Set(nav.familySlugs(cat.key));
   // Ordre par défaut = celui que la Factory a donné à la rubrique (cercle 3, 3.21) ; le tri choisi par le visiteur reste possible.
   const bySlug = new Map(catalog.families.map((f) => [f.slug, f]));
   const record = catalog.categories.find((c) => c.category_key === key);
-  const now = serverNowUtc();
   // CA-5 : l'ordre par défaut de la rubrique (gamme propre, promotions, nouveautés, le reste ; le rangement à la main joue à l'intérieur de chaque groupe), à l'instant servi.
-  const shop = await getShopSettings();
-  const noveltySlugs = new Set(novelFamilies(catalog.families, now, shop.noveltyDays, shop.noveltyCount).map((f) => f.slug));
   const allFamilies = orderRubric(nav.familySlugs(cat.key).flatMap((slug) => { const f = bySlug.get(slug); return f && slugs.has(slug) ? [f] : []; }), key, now, noveltySlugs);
-  // CA-6 a : l'image choisie dans la Factory, sinon celle de la première famille dans l'ordre de la rubrique (avant les filtres et le tri du visiteur).
-  const image = rubricImage(record?.image_sha256, allFamilies);
   // 4.27 : les filtres se calculent sur toutes les familles listées (sous-arbre) ; OU dans un filtre, ET entre filtres et avec le prix.
   const groups = filtersOf(allFamilies);
   const families = applyFilters(allFamilies, groups, choice);
   const listing = listFamilies(families, query, (f) => familyPrice(catalog, f, now));
-  const pageParams: Record<string, string> = {};
+  const pageParams: Record<string, string> = { ...context };
   if (query.minRaw.trim() !== "") pageParams["prix_min"] = query.minRaw;
   if (query.maxRaw.trim() !== "") pageParams["prix_max"] = query.maxRaw;
   if (query.sort !== "pertinence") pageParams["tri"] = query.sort;
+  if (query.view === "liste") pageParams["vue"] = "liste";
   const pageFilters: Record<string, string[]> = {};
   for (const g of groups) {
     const chosen = (choice[g.param] ?? []).filter((v) => g.options.some((o) => o.value === v));
@@ -82,56 +89,46 @@ export default async function CategoryPage({ params, searchParams }: { params: P
     const anchor = nav.anchor(f.primary_category_key);
     if (anchor === null || !nav.chain(anchor).some((n) => n.key === key)) notes[f.slug] = "classée aussi ici";
   }
+  const rootKey = nav.chain(nav.anchor(key) ?? key)[0]?.key ?? null;
+  const cards = listing.rows.map((r) => catalogCardData(r.family, { catalog, nav, now, novelties: noveltySlugs, price: r.price, note: notes[r.family.slug] }));
   return (
-    <div className="space-y-6">
+    <div className="cx-main space-y-0">
       <Breadcrumbs items={[{ label: "Accueil", href: "/" }, ...categoryCrumbs(catalog, key)]} />
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold">{cat.name}</h1>
-        {(record?.intro_text || image) && (
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start" data-testid="category-intro">
-            {image && <div className="w-full sm:w-64 sm:shrink-0" data-image-source={image.source}><MediaImage sha256={image.sha256} alt={cat.name} className="aspect-[4/3] w-full rounded-[14px] border border-line" /></div>}
-            {record?.intro_text && <p className="max-w-[70ch] whitespace-pre-line text-ink-2 [overflow-wrap:anywhere]">{record.intro_text}</p>}
-          </div>
-        )}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <p role="status" className="min-w-0 text-sm text-ink-2" data-testid="category-count">{count(listing.total)} famille{listing.total > 1 ? "s" : ""} dans cette catégorie.</p>
-          {allFamilies.length > 0 && <ListingSort formId="category-filters" sort={query.sort} />}
+      <div className="cx-title"><div><h1>{cat.name}</h1></div></div>
+      <CategoryChildren items={children.map((c) => ({ key: c.key, name: c.name }))} />
+      {/* Arbitrage a-8febc3 de Nico : plus d'illustration de catégorie sous le titre (elle poussait les produits d'environ 90 px) ; l'image reste à l'atlas et aux couvertures. */}
+      {record?.intro_text && (
+        <div className="category-intro" data-testid="category-intro">
+          <p className="whitespace-pre-line [overflow-wrap:anywhere]">{record.intro_text}</p>
         </div>
-      </div>
-      {children.length > 0 && (
-        <nav aria-label="Sous-catégories" className="hidden lg:block">
-          <ul className="flex flex-wrap gap-2">
-            {children.map((c) => (
-              <li key={c.key}>
-                <Link href={`/categorie/${c.key}`} className="inline-flex min-h-[44px] items-center rounded-full border border-line-strong bg-white px-3 text-sm hover:bg-surface">
-                  {c.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
       )}
-      <div className="flex flex-col gap-6 lg:flex-row">
-        <div className="min-w-0 space-y-4 lg:w-60 lg:shrink-0">
-          <CategorySidebar roots={nav.menu} current={key} subcategories={children.map((c) => ({ key: c.key, name: c.name }))} />
-          {allFamilies.length > 0 && <ListingControls formId="category-filters" action={`/categorie/${key}`} query={query} filters={groups} choice={choice} />}
-          <div className="hidden lg:block"><QuickOrder /></div>
-        </div>
-        <div className="min-w-0 flex-1 space-y-4">
-          {allFamilies.length === 0 ? (
-            <p className="rounded-[14px] border border-line bg-white p-4 text-ink-2">
-              Aucune famille dans cette catégorie pour le moment.
-            </p>
-          ) : listing.rows.length === 0 ? (
-            <p role="status" className="rounded-[14px] border border-line bg-white p-4 text-ink-2">Aucune famille ne correspond à ces filtres.</p>
-          ) : (
-            <FamilyGrid prices families={listing.rows.map((r) => ({ ...familyCard(r.family), from: r.price, promo: isPromoNow(r.family, now) }))} label={`Familles de la catégorie ${cat.name}`} notes={notes} />
-          )}
-          <Pager action={`/categorie/${key}`} params={{ ...pageParams, ...pageFilters }} page={listing.page} pages={listing.pages} />
-          {/* Sur mobile, la commande rapide passe après les produits (elle gardait trois blocs avant la liste) */}
-          <div className="lg:hidden"><QuickOrder /></div>
-        </div>
-      </div>
+      <CatStrip roots={nav.menu.map((n) => ({ key: n.key, name: n.name }))} current={rootKey} subcategories={children.map((c) => ({ key: c.key, name: c.name }))} />
+      <FilterLayout
+        filters={<>
+          {allFamilies.length > 0 && <ListingControls formId="category-filters" action={`/categorie/${key}`} query={query} filters={groups} choice={choice} basis={catalogBasis(allFamilies)} hidden={{ ...context, ...(query.view === "liste" ? { vue: "liste" } : {}) }} />}
+          <div className="mt-4 hidden lg:block"><QuickOrder /></div>
+        </>}
+        toolbar={<>
+          <div className="cx-left"><p role="status" className="cx-total" data-testid="category-count">{count(listing.total)} famille{listing.total > 1 ? "s" : ""} dans cette catégorie.</p></div>
+          {allFamilies.length > 0 && <div className="cx-right"><ListingSort formId="category-filters" sort={query.sort} /><ViewToggle action={`/categorie/${key}`} sp={sp} view={query.view} /></div>}
+        </>}
+      >
+        {/* Studio F (01 UX-C06) : aperçu d'achat à droite des résultats, ouvert par la flèche d'une carte ou « Choisir le modèle » */}
+        <StudioArea quoteClosed={onlineRequestClosed()}>
+        {allFamilies.length === 0 ? (
+          <p className="cx-empty-state">Aucune famille dans cette catégorie pour le moment. <Link href="/recherche" className="underline">Voir tout le catalogue</Link></p>
+        ) : listing.rows.length === 0 ? (
+          <p role="status" className="cx-empty-state">Aucune famille ne correspond à ces filtres.</p>
+        ) : (
+          query.view === "liste"
+            ? <CatalogIndex cards={cards} label={`Familles de la catégorie ${cat.name}`} />
+            : <CatalogCards cards={cards} label={`Familles de la catégorie ${cat.name}`} />
+        )}
+        <div className="mt-6"><Pager action={`/categorie/${key}`} params={{ ...pageParams, ...pageFilters }} page={listing.page} pages={listing.pages} /></div>
+        </StudioArea>
+        {/* Sur mobile, la commande rapide passe après les produits (elle gardait trois blocs avant la liste) */}
+        <div className="mt-6 lg:hidden"><QuickOrder /></div>
+      </FilterLayout>
     </div>
   );
 }

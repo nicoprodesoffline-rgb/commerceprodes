@@ -49,12 +49,12 @@ test("les textes validés par le propriétaire sont présents : horaires (C5) et
   const defaults = fs.readFileSync(path.join(root, "lib/site-shop/settings.ts"), "utf8");
   assert.match(defaults, /Lun–Sam 8h30–19h/);
   assert.match(defaults, /Livraison incluse sur tout le catalogue/);
+  // V5, spec 01 UX-C02 §2.1 : la ligne utilitaire porte la vocation ; horaires et livraison incluse restent affichés, dans le pied de page.
   const bar = fs.readFileSync(path.join(root, "components/layout/utility-bar.tsx"), "utf8");
   assert.doesNotMatch(bar, /8h30/);
-  assert.match(bar, /shop\.openingHours/);
-  assert.match(bar, /shop\.deliveryNotice/);
   const footer = fs.readFileSync(path.join(root, "components/layout/footer.tsx"), "utf8");
   assert.doesNotMatch(footer, /8h30/);
   assert.match(footer, /shop\.openingHours/);
+  assert.match(footer, /shop\.deliveryNotice/);
   assert.doesNotMatch(footer, /Montant indicatif|base fiscale/, "plus de mention fiscale répétée dans le pied de page (une seule sous le total du panier)");
 });

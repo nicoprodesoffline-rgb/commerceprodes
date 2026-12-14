@@ -99,8 +99,12 @@ ne lit un média). Mêmes prix, mêmes codes, mêmes résultats ; un catalogue v
 - **Prix barré** : `reference_unit_amount`, fourni par le fichier du Calculateur, jamais calculé ; économie = `reference_unit_amount −
   unit_amount` ; absent, rien n'est barré (M03).
 - **Lot** : `item.pack = {paid_units, free_units}` pour « N achetés + M offerts » d'un seul produit ; `null` pour tout autre article.
-- **Caractéristiques** (C01–C03) : pour la recherche seulement, jamais en tableau sur la fiche ; `label` et `value` s'affichent
-  toujours échappés. Ce que les variantes publiées partagent est sur la famille, le reste sur la variante. La Factory n'en transmet
+- **Caractéristiques** (C01–C03) : servies à la recherche **et affichées** sur la fiche (onglet), dans le comparateur et sur les
+  cartes (mention Matière) — décision de l'Owner a-f055f9 (13/12) : « Oui, champs publics seulement ». Le SITE n'affiche que ce
+  qu'il reçoit ici, avec le même filtre que la recherche (rien d'interne), **hors les libellés réservés de `site_filters_v1` qui ne
+  s'affichent jamais comme caractéristique** (`Pastille`, `Teinte`, `Reflet`) ; une famille sans caractéristique « Matière » n'a
+  aucune mention sur sa carte (le SITE n'en fabrique pas). Aucun champ ni schéma nouveau. `label` et `value` s'affichent toujours
+  échappés. Ce que les variantes publiées partagent est sur la famille, le reste sur la variante. La Factory n'en transmet
   aucune qui nomme ou cite un fournisseur, une marque, une référence, une norme, une garantie ou un prix (règle C03, garde éditoriale) ;
   une caractéristique écartée ne bloque jamais la famille.
 
