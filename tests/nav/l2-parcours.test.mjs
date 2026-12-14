@@ -216,6 +216,17 @@ test("tiroir : pas-à-pas carré et compact (34 px visibles), boutons de 44 px d
   }
 });
 
+test("P3 PARCOURS : dans le tiroir, la quantité n'est pas enfermée dans une case fixe de 38 px ; la case s'élargit avec le nombre (10 000 ne déborde plus sur − et +)", () => {
+  const big = { ...A, quantity: 10000 };
+  const { mod } = drawerModule({ kind: "ready", preview: preview([priced(big, "10.00", "100000.00")]) }, [big]);
+  const group = nodes(mod.DrawerBody({ onClose() {} }), (n) => n.props?.role === "group")[0];
+  const qty = nodes(group, (n) => n.type === "span" && n.props?.["aria-live"] === "polite")[0];
+  assert.equal(text(qty), "10000");
+  assert.doesNotMatch(cls(qty), /(^|\s)w-\[38px\]/, "plus de largeur fixe");
+  assert.match(cls(qty), /\bmin-w-\[38px\]/, "38 px au moins : la case reste compacte pour une petite quantité");
+  assert.match(cls(qty), /\bpx-1\b/, "marge intérieure : le nombre ne touche pas les filets");
+});
+
 test("commande : formulaire sans encadré ; libellés des champs en gras 12 px (les choix à cocher gardent leur texte)", () => {
   const css = source("components/checkout/transaction.css");
   const main = css.match(/\.tx \.checkout-main \{[^}]*\}/)?.[0] ?? "";
