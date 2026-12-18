@@ -49,7 +49,7 @@ export const taskContexts = {
     ],
     verify: [
       "node scripts/agent_ops/review-pack.mjs",
-      "Nico review before production application",
+      "Owner review before production application",
     ],
   },
   infra: {
