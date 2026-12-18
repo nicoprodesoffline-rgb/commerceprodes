@@ -121,6 +121,14 @@ test("Q18-027 : les entrées suivent le bloc de la page de contenu, dans son ord
   assert.deepEqual(entries(await gammePage(null)), ["a", "b", "c"]);
 });
 
+test("Q18-027 : page créée dans l'éditeur (site_content.v2) : clé « /gamme-pro-intens », même page que /p/gamme-pro-intens, ordre coché respecté", async () => {
+  const { pageFromV2 } = load("lib/site-content/v2.ts");
+  const { editorialSlug } = load("lib/site-content/pages.ts");
+  const page = pageFromV2({ key: "00000000-0000-4000-8000-000000000001", slug: "/gamme-pro-intens", title: "Page inventée", revision: 1, nav: { show_in_bar: false, order: 0 }, sections: [{ type: "category_grid", data: { categories: ["b", "c", "a"] } }] });
+  assert.equal(editorialSlug(["gamme-pro-intens"]), page.slug, "adresse /p/… et clé lue par la gamme : la même page");
+  assert.deepEqual(entries(await gammePage(page.sections)), ["b", "c", "a"]);
+});
+
 test("Q18-019 : jusqu'à 4 vignettes par univers, décoratives ; aucune photo : la case reste sans vignettes", () => {
   const { UniverseIndex } = load("components/home/home-v5.tsx", { ...base, "@/components/catalog/catalog-card": { CardPrice: () => null }, "@/components/home/rail-arrows": { RailArrows: () => null } });
   const html = renderToStaticMarkup(React.createElement(UniverseIndex, { title: "Titre", universes: [{ key: "u", name: "Avec", imageShas: [sha(1), sha(2)] }, { key: "v", name: "Sans", imageShas: [] }] }));
