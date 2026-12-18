@@ -59,7 +59,7 @@ export function ReceiptDetails({ receipt, isOrder, hideTotal = false }: { receip
       </div>
       {receipt.total_amount ? (
         <p className="text-right font-semibold" data-testid="receipt-total">
-          Total des articles {money(receipt.total_amount)} {totalBasisLabel(bases)}
+          Total des articles {money(receipt.total_amount)} {totalBasisLabel(bases) || (bases.length > 0 ? "(base non précisée)" : "")}
         </p>
       ) : <p className="text-sm text-ink-2">Le montant de cette demande sera précisé sur le devis.</p>}
       {amounts && <div className="text-right"><ReceiptAmounts amounts={amounts} delivery={receipt.delivery} lines={lines} totalAmount={receipt.total_amount} /></div>}

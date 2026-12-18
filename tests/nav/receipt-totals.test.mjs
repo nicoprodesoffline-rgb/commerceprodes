@@ -63,4 +63,5 @@ test("base non précisée (revue QA, P3) : le total des articles n'est dit qu'un
   const out = text({ receipt: { lines: [line({ tax_basis_or_status: "UNQUALIFIED" })], total_amount: "100.00", amounts }, isOrder: true });
   assert.equal(out.match(/100,00/g).length, 3, "prix unitaire, total de la ligne, total des articles : une fois chacun");
   assert.equal(out.match(/Total des articles/g).length, 1);
+  assert.match(out, /Total des articles 100,00\s€ \(base non précisée\)/, "la base est dite, comme au panier");
 });
