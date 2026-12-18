@@ -402,7 +402,8 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     await page.goto(`${BASE}/panier`);
     await page.getByTestId("preview-problem").waitFor();
     assert.equal(await page.getByTestId("go-order").count(), 0);
-    assert.equal(await page.getByTestId("cart-total").innerText(), "…");
+    // UX-C15 (8840ae99, 13/12) : une panne de l'aperçu se dit « non vérifiable », distincte de la vérification en cours « … » (cart-summary.tsx).
+    assert.equal(await page.getByTestId("cart-total").innerText(), "non vérifiable");
     await fits(page, "503");
     await page.unroute("**/api/site/cart/preview");
     await page.route("**/api/site/cart/preview", (route) => route.abort("internetdisconnected"));
