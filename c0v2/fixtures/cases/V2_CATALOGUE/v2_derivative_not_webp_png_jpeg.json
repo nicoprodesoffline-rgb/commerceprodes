@@ -68,7 +68,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "47a3de13065f058be0bcdad788659c931b2503b1a4d8f3aa91b6862dba06180d"
+      "signature": "f3d32fc81d034bb62876623c4b20b2368290be7e2bc0ad02c0bfe7a94d545309"
     }
   },
   "notes": "A derivative is served: PNG, JPEG or WebP only. The original of a derived image may be any image type (TIFF here).",

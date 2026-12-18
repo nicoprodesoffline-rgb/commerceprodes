@@ -68,7 +68,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "11efe4206b5d97c07382e26bb1a8887e42e1d71cb16fbbe889a1b194edf3e140"
+      "signature": "1efa2f6a3e8edbfbc6ba9ee3ff19c2415b3799bf8cafd6f37a60314e422fb55c"
     }
   },
   "notes": "CA-5: own_range is true or false, never a text (and never the supplier or the word that decides it).",

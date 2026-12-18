@@ -273,6 +273,63 @@
       "notes": "A category image is a declared media, like a family image.",
       "outcome": "REJECTED"
     },
+    "V2_CATALOGUE.v2_commercial_state_absent": {
+      "accepted": false,
+      "error_codes": [
+        "SNAPSHOT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.keys"
+        ]
+      },
+      "notes": "p18 : la clé est toujours présente (null sans état), comme « pack ».",
+      "outcome": "REJECTED"
+    },
+    "V2_CATALOGUE.v2_commercial_state_on_request": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "p18 : « Prix sur demande » : l'article est publié sans prix ; le SITE affiche le devis, sans panier.",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CATALOGUE.v2_commercial_state_unavailable": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "p18 : « Temporairement indisponible » : l'article est publié, son prix n'est pas envoyé (prix masqué) ; panier fermé, devis possible.",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CATALOGUE.v2_commercial_state_unknown": {
+      "accepted": false,
+      "error_codes": [
+        "SNAPSHOT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.commercial_state"
+        ]
+      },
+      "notes": "p18 : l'état commercial est null, « on_request » ou « unavailable », liste fermée.",
+      "outcome": "REJECTED"
+    },
+    "V2_CATALOGUE.v2_commercial_state_with_windows": {
+      "accepted": false,
+      "error_codes": [
+        "SNAPSHOT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.commercial_state_windows"
+        ]
+      },
+      "notes": "p18 : un article qui a un état commercial ne porte aucune fenêtre de prix (ni la fenêtre « rq- » de la démo : l'état l'emporte).",
+      "outcome": "REJECTED"
+    },
     "V2_CATALOGUE.v2_coverage_proven": {
       "accepted": true,
       "error_codes": [],
