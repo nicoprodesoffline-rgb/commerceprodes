@@ -133,8 +133,13 @@ describe("3 niveaux", () => {
         await p.goto(BASE + "/");
         await openMenu(p);
         const panel = await p.locator('[data-testid="category-menu"] ul[data-level="1"]').first().evaluateHandle((ul) => ul.closest(".mega-panel"));
-        const box = await panel.asElement().boundingBox();
-        for (const [dx, dy] of [[6, box.height / 2], [box.width / 2, 6], [box.width - 6, box.height / 2], [box.width / 2, box.height - 6]]) {
+        // La hauteur du panneau suit le groupe affiché (un clic à gauche choisit un autre univers) : la boîte est remesurée avant CHAQUE clic, et le
+        // point visé doit être dans le panneau, sinon le clic serait un clic « en dehors ».
+        let box;
+        for (const at of [(b) => [6, b.height / 2], (b) => [b.width / 2, 6], (b) => [b.width - 6, b.height / 2], (b) => [b.width / 2, b.height - 6]]) {
+          box = await panel.asElement().boundingBox();
+          const [dx, dy] = at(box);
+          assert.ok(await panel.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [box.x + dx, box.y + dy]), `point (${Math.round(dx)},${Math.round(dy)}) dans le panneau`);
           await p.mouse.click(box.x + dx, box.y + dy);
           assert.equal(await button.getAttribute("aria-expanded"), "true", `clic sur la marge (${Math.round(dx)},${Math.round(dy)}) : le menu reste ouvert`);
         }
@@ -150,18 +155,30 @@ describe("3 niveaux", () => {
           await tbutton.tap();
           await tp.waitForSelector('[data-testid="category-menu"] ul[data-level="1"]', { state: "visible" });
           const tpanel = await tp.locator('[data-testid="category-menu"] ul[data-level="1"]').first().evaluateHandle((ul) => ul.closest(".mega-panel"));
-          const tbox = await tpanel.asElement().boundingBox();
-          // Les cibles font 44 px et le panneau peut défiler : une « marge » n'est testée que si, AU MOMENT du tap, le point visé est une zone non interactive
-          // du panneau (bandeau de recherche, pied du menu), et non un lien ou un bouton (V5 : le panneau est couvert par ses zones, spec 01 UX-C02 §2.2).
-          const candidates = [[6, 4], [tbox.width - 6, 4], [6, tbox.height / 2], [tbox.width - 6, tbox.height / 2], [tbox.width / 2, tbox.height - 6]];
+          // Au doigt, le navigateur attribue un appui à la cible voisine (ajustement tactile) : un point n'est une « marge » que dans le panneau et à 24 px au moins
+          // de tout lien, bouton ou champ. Le panneau peut bouger ou changer de hauteur : les points sont cherchés à nouveau avant CHAQUE appui.
+          const margins = () => tpanel.evaluate((panel) => {
+            const box = panel.getBoundingClientRect();
+            const targets = [...panel.querySelectorAll("a,button,input")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+            const clear = (x, y) => targets.every((r) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) >= 24);
+            const points = [];
+            for (let y = box.top + 4; y < Math.min(box.bottom, innerHeight) - 3; y += 6) {
+              for (let x = box.left + 4; x < box.right - 3; x += 6) {
+                const hit = document.elementFromPoint(x, y);
+                if (hit && panel.contains(hit) && clear(x, y) && points.every((q) => Math.hypot(q[0] - x, q[1] - y) >= 48)) points.push([x, y]);
+              }
+            }
+            return points;
+          });
           let tapped = 0;
-          for (const [dx, dy] of candidates) {
-            const isMargin = await tpanel.evaluate((panel, [x, y]) => { const hit = document.elementFromPoint(x, y); return !!hit && panel.contains(hit) && !hit.closest("a,button,input"); }, [tbox.x + dx, tbox.y + dy]);
-            if (!isMargin) continue;
+          for (let i = 0; i < 4; i += 1) {
+            const points = await margins();
+            if (points.length <= i) break;
+            const [x, y] = points[i];
             tapped += 1;
-            await tp.touchscreen.tap(tbox.x + dx, tbox.y + dy);
+            await tp.touchscreen.tap(x, y);
             await tp.waitForTimeout(150);
-            assert.equal(await tbutton.getAttribute("aria-expanded"), "true", `tap sur la marge (${Math.round(dx)},${Math.round(dy)}) : le menu reste ouvert`);
+            assert.equal(await tbutton.getAttribute("aria-expanded"), "true", `tap sur la marge (${Math.round(x)},${Math.round(y)}) : le menu reste ouvert`);
           }
           assert.ok(tapped >= 2, "au moins deux zones non interactives du panneau ont été touchées");
           await tp.touchscreen.tap(20, 700);
