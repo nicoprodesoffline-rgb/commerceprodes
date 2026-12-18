@@ -23,6 +23,7 @@ import { codeMessage } from "@/components/site/codes";
 import { axesText, price } from "@/components/site/format";
 import { useOpeningMetrics } from "@/components/site/use-opening-metrics";
 import { lineMessages } from "@/lib/site-business/cart-minimum";
+import { COMMERCIAL_STATE_LABEL, commercialMessage } from "@/lib/site-catalog/commercial-state";
 import type { PreviewLineJson } from "@/lib/site-business/client-types";
 import { DELIVERY_INCLUDED } from "@/lib/site-requests/amounts";
 import { lineIdentity } from "@/lib/site-accounts/cart-sync";
@@ -223,7 +224,7 @@ function QuoteLines({ lines, state, onRemove }: { lines: DraftLine[]; state: Pre
               <strong>{l.family_name}</strong>
               <small>{axesText(l.axes)} · Réf. {shortRef(l.public_item_key)}</small>
               <span>{l.quantity} × <LinePrice state={state} pl={pl} /></span>
-              {pl && !pl.accepted && !isQuoteOnly(pl) && <span className={belowMinimum(pl) || !isUnpriced(pl) ? "form-error" : "text-ink-2"} data-testid="line-problem" data-codes={pl.error_codes.join(" ")}>{lineMessages(pl, codeMessage).join(" ")}</span>}
+              {pl && !pl.accepted && !isQuoteOnly(pl) && <span className={belowMinimum(pl) || !isUnpriced(pl) ? "form-error" : "text-ink-2"} data-testid="line-problem" data-codes={pl.error_codes.join(" ")}>{lineMessages(pl, commercialMessage(pl.commercial_state, codeMessage)).join(" ")}</span>}
             </div>
             <button type="button" onClick={() => onRemove(i)} aria-label={`Retirer ${l.family_name} de la demande`}>×</button>
           </div>
@@ -241,6 +242,8 @@ function lineState(state: PreviewState, pl: PreviewLineJson | undefined): string
   if (state.kind !== "ready" || !pl) return "outage";
   if (pl.accepted) return "priced";
   if (isQuoteOnly(pl)) return "quote";
+  // Lot E1 (P2 de PARCOURS) : comme le panier et le tiroir, l'état commercial se dit avec le libellé de Nico.
+  if (pl.commercial_state && isUnpriced(pl)) return "commercial";
   return isUnpriced(pl) ? "unpriced" : "refused";
 }
 
@@ -250,6 +253,7 @@ function LinePrice({ state, pl }: { state: PreviewState; pl: PreviewLineJson | u
   if (kind === "outage") return <span className="text-ink-3">non vérifiable</span>;
   if (kind === "priced" && pl?.selection) return <span>{price(pl.selection.unit_amount, pl.selection.tax_basis_or_status)}</span>;
   if (kind === "quote") return <span>sur devis</span>;
+  if (kind === "commercial" && pl?.commercial_state) return <span>{COMMERCIAL_STATE_LABEL[pl.commercial_state]}</span>;
   if (kind === "unpriced") return <span>prix non disponible</span>;
   return <span>—</span>;
 }
