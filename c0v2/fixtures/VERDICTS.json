@@ -658,6 +658,63 @@
       "notes": "CA-3 (A.6-d1): paragraphs and links to pages of the SITE in a free text; nothing else is marked up.",
       "outcome": "ACTIVATED"
     },
+    "V2_CONTENT.content_with_tagline_and_legal_notice": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "The home tagline and the legal block, the latter on several lines.",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CONTENT.legal_notice_2000_code_points": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "A legal block of 2000 code points is the longest admitted.",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CONTENT.legal_notice_2001_code_points": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.legal_notice"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.legal_notice_blank": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.legal_notice"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.legal_notice_null": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.legal_notice"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
     "V2_CONTENT.maintenance_without_message": {
       "accepted": false,
       "error_codes": [
@@ -901,6 +958,80 @@
         ]
       },
       "notes": "CA-4: the source is one of the five the Owner retained.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.tagline_120_code_points": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "A tagline of 120 code points is the longest admitted.",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CONTENT.tagline_121_code_points": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.tagline"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.tagline_blank": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.tagline"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.tagline_empty": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.tagline"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.tagline_null": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.tagline"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.tagline_with_a_line_break": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.tagline"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
       "outcome": "REJECTED"
     },
     "V2_PDF_LAYOUT.absent": {

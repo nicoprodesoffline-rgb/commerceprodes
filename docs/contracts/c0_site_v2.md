@@ -169,7 +169,7 @@ le même canal que le catalogue : envoi, vérification, activation, accusé sign
 ```text
 { contract_version:"site_content.v2", publication_id, content_sequence:int>=1, generated_at_utc, catalogue_sequence:int|null,
   shop:{ phone|null, email|null, address|null, opening_hours|null, delivery_note|null, footer_links:[{label, path}],
-         novelty_days:1..365, novelty_count:1..200 },  (nouveautés N04 : au plus novelty_count familles arrivées depuis novelty_days jours ; départ 60 et 24)
+         novelty_days:1..365, novelty_count:1..200, tagline?:texte, legal_notice?:texte },  (nouveautés N04 : au plus novelty_count familles arrivées depuis novelty_days jours ; départ 60 et 24)
   announcement:{ text, link|null, starts_at_utc, ends_at_utc|null } | null,
   maintenance:{ active, message|null },            (active ⇒ message)
                                                    (CA-2 : « partielle » — le SITE garde le catalogue visible avec le message en bandeau et ferme seulement devis, commande et message ; la forme ne change pas)
@@ -182,6 +182,23 @@ le même canal que le catalogue : envoi, vérification, activation, accusé sign
                 extra_photos:0..8, retention_days:0..365, contact:texte|null } | null,
   payload_sha256 }
 ```
+
+**Maxime de l'accueil et bloc légal (`shop.tagline`, `shop.legal_notice`).** Deux clés facultatives de `shop`, indépendantes. Réglage
+rempli : la clé porte le texte ; réglage vide : la clé est **absente** (jamais `null`, jamais `""`).
+
+| Clé | Format | Absente |
+|---|---|---|
+| `tagline` | texte non blanc, sans retour à la ligne (CR, LF) ni tabulation, 120 points de code au plus | le SITE affiche sa maxime par défaut |
+| `legal_notice` | texte non blanc, retours à la ligne et tabulations admis, 2 000 points de code au plus | le SITE n'ajoute aucun bloc légal |
+
+`legal_notice` porte l'identité légale de l'éditeur du SITE ; le SITE l'affiche là où il montre cette identité (fiche produit PDF, page
+des mentions légales ; le choix des emplacements lui appartient) et ne la reconstruit pas des coordonnées. Texte littéral, jamais du
+HTML. La Factory n'en vérifie pas le fond ; le texte réel est confirmé par le propriétaire du SITE avant envoi, et aucun jeu d'essai
+ne porte de valeur réelle. Toute autre valeur refuse le contenu (`CONTENT_INVALID`, règle `shop.tagline` ou `shop.legal_notice`) ; toute
+autre clé reste refusée (`shop.keys`). Présentes, elles entrent dans `payload_sha256` ; absentes, l'envoi est identique à l'octet.
+L'aperçu d'une page (§4.5) ne porte pas `shop`. **Ordre de mise à jour** : un lecteur plus ancien refuse tout le contenu s'il reçoit
+l'une de ces clés ; le SITE qui les accepte est posé d'abord, puis la Factory ; avant de revenir à un SITE ancien, vider les réglages et
+envoyer le contenu.
 
 **Gabarit de fiche PDF (CA-8b).** `pdf_layout` est facultatif : absent ou `null`, le SITE ne propose pas de fiche PDF.
 Toutes les autres clés de l'enveloppe restent obligatoires ; une clé inconnue reste refusée (`envelope.keys`).

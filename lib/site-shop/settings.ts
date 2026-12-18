@@ -10,6 +10,9 @@ export type ShopSettings = {
   openingHours: string;
   deliveryNotice: string;
   footerLinks: ShopLink[];
+  /** Maxime de la ligne du haut (Q18-003) et bloc légal de l'éditeur (Q18-014), facultatifs au contrat ; vides s'ils ne sont pas publiés. */
+  tagline: string;
+  legalNotice: string;
   announcement: { text: string; link: string; start: string | null; end: string | null };
   maintenance: { active: boolean; message: string };
   /** Nouveautés (N04, N05) : durée en jours et nombre de familles au plus. */
@@ -24,6 +27,8 @@ export const DEFAULT_SHOP: ShopSettings = {
   openingHours: "Lun–Sam 8h30–19h",
   deliveryNotice: "Livraison incluse sur tout le catalogue",
   footerLinks: [],
+  tagline: "",
+  legalNotice: "",
   announcement: { text: "", link: "", start: null, end: null },
   maintenance: { active: false, message: "" },
   noveltyDays: 60,
@@ -53,6 +58,9 @@ export function parseShop(raw: unknown): ShopSettings {
     address: text(shop.address, DEFAULT_SHOP.address, 1000),
     openingHours: text(shop.opening_hours, DEFAULT_SHOP.openingHours, 200),
     deliveryNotice: text(shop.delivery_note, DEFAULT_SHOP.deliveryNotice, 300),
+    // Bornes du contrat en points de code (120 et 2 000) : le double en unités UTF-16, pour ne jamais couper un caractère.
+    tagline: text(shop.tagline, DEFAULT_SHOP.tagline, 240),
+    legalNotice: text(shop.legal_notice, DEFAULT_SHOP.legalNotice, 4000),
     footerLinks: links.flatMap((link): ShopLink[] => (isObject(link) && typeof link.label === "string" && link.label.trim() !== "" && safeLink(link.path) ? [{ label: link.label.trim().slice(0, 80), url: link.path }] : [])).slice(0, 12),
     announcement: {
       text: text(announcement.text, "", 300),

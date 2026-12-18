@@ -1,0 +1,25 @@
+{
+  "case_id": "V2_CONTENT.legal_notice_2000_code_points",
+  "data_label": "STAGING_FIXTURE",
+  "function": "evaluate_content",
+  "input": {
+    "ack_key_id": "c0-test-ack-01",
+    "active": null,
+    "catalogue": {
+      "$doc": "documents/V2_CATALOGUE/snapshot_v2_ready.json"
+    },
+    "content": {
+      "$bytes": "documents/V2_CONTENT/content_legal_notice_2000_code_points.json"
+    },
+    "keyring": {
+      "$doc": "keys/test_keyring.json"
+    },
+    "now_utc": "2026-11-17T07:00:00Z",
+    "transport": {
+      "key_id": "c0-test-publish-02",
+      "signature": "7c0a19779a5d2c99548e1ad4bfeb3c913e466eb6b41be9c1ecf79b09b961c028"
+    }
+  },
+  "notes": "A legal block of 2000 code points is the longest admitted.",
+  "scenario": "V2_CONTENT"
+}
