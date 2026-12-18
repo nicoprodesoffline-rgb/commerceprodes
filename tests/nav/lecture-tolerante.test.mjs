@@ -126,6 +126,19 @@ test("L2 — la liste des mises de côté est triée par family_key, une entrée
   assert.equal(read.doc.families.length, 8, "jamais un article seul retiré : la famille entière");
 });
 
+test("L2 — clé de famille illisible : family_key null, en dernier ; seules les clés d'article lisibles sont gardées, triées et uniques (contrat site_events.publication.v1 §3)", () => {
+  const doc = makeDoc(4, (d) => {
+    d.families[0].public_family_key = "PF-illisible";                 // family.public_family_key
+    d.families[0].items.push({ ...structuredClone(d.families[0].items[0]), public_item_key: "PI-illisible" });
+    d.families[2].name = "";                                         // family.name
+  });
+  const read = view.tolerantRead(doc);
+  assert.deepEqual(read.setAside, [
+    { family_key: familyKey(3), public_item_keys: [itemKey(3)], rule: "family.name" },
+    { family_key: null, public_item_keys: [itemKey(1)], rule: "family.public_family_key" },
+  ]);
+});
+
 test("L2 — un média fautif partagé met de côté CHAQUE famille qui le référence ; un média fautif que personne ne référence est retiré sans entrer dans la liste", () => {
   const doc = makeDoc(6, (d) => {
     mediaOf(d, 2).size = 31 * MO;
