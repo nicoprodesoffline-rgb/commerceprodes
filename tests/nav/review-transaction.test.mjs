@@ -145,7 +145,7 @@ test("R : base non précisée + livraison sur rendez-vous payante → le récapi
   assert.equal(byTestId(tree, "confirm-total").length, 0, "plus de montant à confirmer par une case");
   const recap = text(nodes(tree, (n) => typeof n.props?.className === "string" && /\bcheckout-summary\b/.test(n.props.className))[0]);
   assert.match(recap, /100,00\s€ \(base non précisée\)/);
-  assert.match(recap, /45,00\s€/, `livraison dite : « ${recap} »`);
+  assert.match(recap, /45,00\s€ HT/, `livraison dite avec sa base : « ${recap} »`);
   assert.doesNotMatch(recap, /TTC/);
 });
 
