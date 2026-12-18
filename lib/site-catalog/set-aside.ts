@@ -1,0 +1,106 @@
+/**
+ * Lecture tolérante d'une génération ACTIVE (mandat EC 18/12, arbitrages a-868bab / a-321388, DF-1844). Règle de Nico :
+ * « un produit ou une ligne non conforme ne peuvent pas bloquer toute une mise à jour du site, on doit envoyer ce qui
+ * fonctionne, mettre de coté ce qui ne fonctionne pas ».
+ *
+ * Le juge reste la forme du contrat v1 gelé (`shapeProblem` de c0/, inchangé), appliquée à la vue v1 du document :
+ * - unité mise de côté = la famille ENTIÈRE (règle family.*, item.*, window.*, ou média qu'elle référence par
+ *   `image_main_sha256` ou `public_media_refs`) ; jamais un article ni une fenêtre seuls ;
+ * - média fautif que personne ne référence : retiré, compté au journal, hors liste ;
+ * - médias que seules des familles écartées utilisaient : retirés ; ceux des catégories et des familles servies : gardés ;
+ * - registre d'identité : intact (une clé remplacée par un article écarté reste « remplacée », jamais un prix) ;
+ * - bloquent TOUT (`ok: false`, catalogue indisponible) : version inconnue, enveloppe, couverture, catégories,
+ *   compteurs, registre, « families » ou « media_refs » qui ne sont pas des listes, zéro famille restante.
+ * Le document reçu n'est jamais modifié ; aucun prix recalculé, rien d'inventé. La liste n'est transmise à personne
+ * (ni ACK ni Factory : transport à convenir par avenant de contrat).
+ */
+import type { Json } from "../../c0/ts/src/jsonc";
+import { shapeProblem } from "../../c0/ts/src/snapshot";
+
+type Obj = Record<string, unknown>;
+const isObj = (value: unknown): value is Obj => typeof value === "object" && value !== null && !Array.isArray(value);
+
+export type SetAsideEntry = { family_key: string; public_item_keys: string[]; rule: string };
+export type DroppedMedia = { sha256: string; rule: string };
+export type TolerantRead =
+  | { ok: true; doc: Obj; setAside: SetAsideEntry[]; droppedMedia: DroppedMedia[] }
+  | { ok: false; rule: string };
+
+/** SHA des médias qu'une famille référence, dans l'ordre : image principale, puis médias de ses articles. */
+function familyRefs(family: unknown): string[] {
+  if (!isObj(family)) return [];
+  const refs: string[] = [];
+  if (typeof family["image_main_sha256"] === "string") refs.push(family["image_main_sha256"]);
+  for (const item of Array.isArray(family["items"]) ? family["items"] : []) {
+    for (const ref of isObj(item) && Array.isArray(item["public_media_refs"]) ? item["public_media_refs"] : []) if (typeof ref === "string") refs.push(ref);
+  }
+  return refs;
+}
+
+function itemKeys(family: unknown): string[] {
+  const items = isObj(family) && Array.isArray(family["items"]) ? family["items"] : [];
+  return items.flatMap((item) => (isObj(item) && typeof item["public_item_key"] === "string" ? [item["public_item_key"]] : [])).sort();
+}
+
+const shaOf = (media: unknown): string | null => (isObj(media) && typeof media["sha256"] === "string" ? media["sha256"] : null);
+
+/**
+ * `project` : la vue v1 d'un document (identité pour un v1) ; `versions` : versions de contrat lisibles.
+ * Les familles et les médias de la vue sont à la même position que dans le document (projection élément par élément).
+ */
+export function readTolerant(doc: unknown, project: (doc: Obj) => Obj, versions: readonly string[]): TolerantRead {
+  if (!isObj(doc) || typeof doc["contract_version"] !== "string" || !versions.includes(doc["contract_version"])) return { ok: false, rule: "contract_version" };
+  const view = project(doc);
+  if (shapeProblem(view as unknown as Json) === null) return { ok: true, doc, setAside: [], droppedMedia: [] };
+  const families = view["families"];
+  const media = view["media_refs"];
+  if (!Array.isArray(families)) return { ok: false, rule: "families" };
+  if (!Array.isArray(media)) return { ok: false, rule: "media_refs" };
+  const skeleton: Obj = { ...view, families: [], media_refs: [] };
+  const structural = shapeProblem(skeleton as unknown as Json);
+  if (structural !== null) return { ok: false, rule: structural };
+
+  const mediaRules = media.map((entry) => shapeProblem({ ...skeleton, media_refs: [entry] } as unknown as Json));
+  const faultyBySha = new Map<string, string>();
+  media.forEach((entry, j) => {
+    const sha = shaOf(entry);
+    const rule = mediaRules[j];
+    if (sha !== null && rule !== null && rule !== undefined && !faultyBySha.has(sha)) faultyBySha.set(sha, rule);
+  });
+
+  const sourceFamilies = doc["families"] as unknown[];
+  const kept: number[] = [];
+  const setAside: SetAsideEntry[] = [];
+  families.forEach((family, i) => {
+    let rule = shapeProblem({ ...skeleton, families: [family] } as unknown as Json);
+    if (rule === null) for (const ref of familyRefs(family)) { const bad = faultyBySha.get(ref); if (bad !== undefined) { rule = bad; break; } }
+    if (rule === null) { kept.push(i); return; }
+    const key = isObj(family) && typeof family["public_family_key"] === "string" ? family["public_family_key"] : `#${i + 1}`;
+    setAside.push({ family_key: key, public_item_keys: itemKeys(family), rule });
+  });
+  if (kept.length === 0) return { ok: false, rule: "families.none_served" };
+
+  const servedFamilies = kept.map((i) => sourceFamilies[i]);
+  const used = new Set(servedFamilies.flatMap(familyRefs));
+  for (const category of Array.isArray(doc["categories"]) ? doc["categories"] : []) {
+    if (isObj(category) && typeof category["image_sha256"] === "string") used.add(category["image_sha256"]);
+  }
+  const asideRefs = new Set(families.filter((_, i) => !kept.includes(i)).flatMap(familyRefs));
+  const droppedMedia: DroppedMedia[] = [];
+  const sourceMedia = doc["media_refs"] as unknown[];
+  const servedMedia = sourceMedia.filter((entry, j) => {
+    const sha = shaOf(entry);
+    const rule = mediaRules[j];
+    if (rule !== null && rule !== undefined) {
+      if (sha === null || !asideRefs.has(sha)) droppedMedia.push({ sha256: sha ?? `#${j + 1}`, rule });
+      return false;
+    }
+    return sha === null || used.has(sha) || !asideRefs.has(sha);
+  });
+
+  const served: Obj = { ...doc, families: servedFamilies, media_refs: servedMedia };
+  const residual = shapeProblem(project(served) as unknown as Json);
+  if (residual !== null) return { ok: false, rule: residual };
+  setAside.sort((a, b) => (a.family_key < b.family_key ? -1 : a.family_key > b.family_key ? 1 : 0));
+  return { ok: true, doc: served, setAside, droppedMedia };
+}
