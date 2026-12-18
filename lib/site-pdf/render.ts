@@ -244,7 +244,7 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
         doc.x = M;
       }
     }
-    const legal = input.legal?.trim();
+    const legal = input.legal?.replace(/\r\n?/g, "\n").trim();
     if (legal && !exceeded) {
       sectionTitle("Informations légales", 24);
       doc.fillColor(INK_2).font(FONT).fontSize(8).text(T(legal), M, doc.y, { width: CW, lineGap: 1, paragraphGap: 4 });
