@@ -55,54 +55,80 @@ async function quote(email,createdAt){
 const exists=async id=>(await pool.query('SELECT 1 FROM site_account_user WHERE id=$1',[id])).rowCount===1;
 const mails=async id=>(await pool.query("SELECT id,body,subject,recipient,file_written_at FROM site_account_mail WHERE user_id=$1 AND kind='inactivity_notice' ORDER BY created_at",[id])).rows;
 const snapshot=async()=>JSON.stringify([(await pool.query('SELECT * FROM site_account_user ORDER BY id')).rows,(await pool.query('SELECT * FROM site_account_mail ORDER BY id')).rows,(await pool.query('SELECT * FROM site_account_purge_notice ORDER BY user_id')).rows,(await readdir(dir)).sort()]);
-const run=(now,{apply=true,over={}}={})=>purgeInactiveAccounts(pool,{...env,...over},{now,apply});
-const reset=()=>pool.query('DELETE FROM site_account_user');
+// Aucun transport réel n'existe dans le site : les essais en injectent un, explicitement. Sans lui, rien n'est écrit ni effacé.
+const sent=[];
+let clock=NOW;
+const fake={send:async message=>{sent.push(message);return clock;}};
+const run=(now,{apply=true,over={},transport=fake}={})=>{clock=now;return purgeInactiveAccounts(pool,{...env,...over},{now,apply,transport});};
+const reset=async()=>{sent.length=0;await pool.query('DELETE FROM site_account_user');};
 
-test('réglages : purge, effacement ou comptes éteints, ou messages hors du mode fichier → rien n’est fait', async()=>{
+test('réglages : purge, effacement ou comptes éteints → rien n’est fait', async()=>{
  await reset(); const old=await account(2000); const before=await snapshot();
  for(const over of [{SITE_ACCOUNT_PURGE_ENABLED:''},{SITE_ACCOUNT_PURGE_ENABLED:undefined},{SITE_ACCOUNT_ERASURE_ENABLED:''},{SITE_ACCOUNTS_ENABLED:''}]){
   const r=await run(NOW,{over}); assert.equal(r.state,'eteint'); assert.deepEqual([r.warned,r.purged],[[],[]]);
  }
- assert.equal((await run(NOW,{over:{SITE_ACK_MAIL_MODE:'garde'}})).state,'mail_hors_fichier');
- assert.equal(await snapshot(),before); assert.equal(await exists(old.id),true);
+ assert.equal(await snapshot(),before); assert.equal(await exists(old.id),true); assert.equal(sent.length,0);
 });
 
-test('compte actif, ou à 31 jours de l’échéance : rien ; à 30 jours : un préavis en fichier ; à 29 jours : pas de second', async()=>{
+test('P1 — sans envoi réel (mode fichier compris), même allumé et avec --apply : essai à blanc, rien d’écrit, aucun effacement possible', async()=>{
+ await reset(); const old=await account(3000), warned=await account(1095-30);
+ const before=await snapshot();
+ for(const mode of ['fichier','garde']){
+  const r=await run(NOW,{transport:undefined,over:{SITE_ACK_MAIL_MODE:mode}});
+  assert.equal(r.state,'sans_envoi_reel'); assert.deepEqual(r.purged,[]); assert.deepEqual(r.warned.sort(),[old.id,warned.id].sort());
+ }
+ assert.equal(await snapshot(),before);
+ await run(NOW); // préavis réellement envoyés par le transport injecté
+ const later30=await run(later(400),{transport:undefined});
+ assert.deepEqual(later30.purged,[]); assert.deepEqual([await exists(old.id),await exists(warned.id)],[true,true],'même avec une preuve d’envoi, sans transport : jamais');
+});
+
+test('compte actif, ou à 31 jours de l’échéance : rien ; à 30 jours : un préavis envoyé ; à 29 jours : pas de second', async()=>{
  await reset();
  const active=await account(10), j31=await account(1095-31), j30=await account(1095-30);
  const first=await run(NOW);
  assert.deepEqual(first.warned,[j30.id]); assert.deepEqual(first.purged,[]);
  assert.deepEqual([(await mails(active.id)).length,(await mails(j31.id)).length],[0,0]);
- const [mail]=await mails(j30.id);
- assert.equal(mail.recipient,j30.email); assert.ok(mail.file_written_at);
- assert.match(mail.body,/sera supprimé le 14\/04\/2030 faute d’activité/); assert.match(mail.body,/Connectez-vous/);
- assert.ok((await readdir(dir)).includes(`compte-${mail.id}.eml`));
+ assert.equal(sent.length,1); assert.equal(sent[0].to,j30.email);
+ assert.match(sent[0].body,/sera supprimé le 14\/04\/2030 faute d’activité/); assert.match(sent[0].body,/Connectez-vous/);
+ const proof=(await pool.query('SELECT delivered_at FROM site_account_purge_notice WHERE user_id=$1',[j30.id])).rows[0];
+ assert.equal(proof.delivered_at.toISOString(),NOW.toISOString(),'la preuve est l’heure rendue par le transport');
  const again=await run(later(1));
  assert.deepEqual(again.warned,[j31.id],'le compte à J-31 arrive à son tour');
  assert.equal((await mails(j30.id)).length,1,'jamais deux préavis pour la même échéance');
 });
 
-test('une demande récente, rattachée ou de la même adresse confirmée, compte comme une activité ; non confirmée, non', async()=>{
+test('une demande récente, rattachée ou de la même adresse confirmée, compte comme une activité', async()=>{
  await reset();
- const byMail=await account(2000), linked=await account(2000), unverified=await account(2000,{verified:false});
- await quote(byMail.email,ago(100)); await quote(unverified.email,ago(100));
+ const byMail=await account(2000), linked=await account(2000), idle=await account(2000);
+ await quote(byMail.email,ago(100));
  const ref=await quote('autre-adresse@example.invalid',ago(100));
  await pool.query("INSERT INTO site_account_request(user_id,kind,request_ref) VALUES($1,'quote_request',$2)",[linked.id,ref]);
- assert.deepEqual((await run(NOW)).warned,[unverified.id]);
+ assert.deepEqual((await run(NOW)).warned,[idle.id]);
 });
 
-test('sans préavis, jamais effacé, même très ancien : le premier passage prévient et laisse 30 jours entiers', async()=>{
- await reset(); const old=await account(3000);
- const first=await run(NOW);
- assert.deepEqual([first.warned,first.purged],[[old.id],[]]); assert.equal(await exists(old.id),true);
- assert.match((await mails(old.id))[0].body,/14\/04\/2030/);
- assert.deepEqual((await run(later(29))).purged,[]); assert.equal(await exists(old.id),true);
+test('compte jamais confirmé : ni préavis ni effacement, quel que soit son âge', async()=>{
+ await reset(); const never=await account(3000,{verified:false});
+ for(const now of [NOW,later(400)]){ const r=await run(now); assert.deepEqual([r.warned,r.purged,r.waiting],[[],[],[]]); }
+ assert.equal(await exists(never.id),true); assert.equal(sent.length,0); assert.equal((await mails(never.id)).length,0);
 });
 
-test('J0 après préavis : effacé par le chemin existant — ordre pour la Factory, coordonnées et préavis retirés, journal sans donnée personnelle', async t=>{
+test('envoi en échec ou sans heure valable : aucune preuve, aucun effacement ; l’envoi est repris au passage suivant', async()=>{
+ await reset(); const who=await account(3000);
+ for(const transport of [{send:async()=>{throw new Error('panne inventée');}},{send:async()=>undefined},{send:async()=>new Date('pas une date')}]){
+  const r=await run(NOW,{transport}); assert.deepEqual([r.warned,r.purged,r.failed],[[],[],[who.id]]);
+ }
+ const r=await run(later(40));
+ assert.deepEqual([r.warned,r.purged],[[who.id],[]],'40 jours après des échecs : on prévient, on n’efface pas');
+ assert.equal(await exists(who.id),true);
+ assert.deepEqual((await run(later(69))).purged,[]); assert.deepEqual((await run(later(70))).purged,[who.id]);
+});
+
+test('J0 après préavis envoyé : effacé par le chemin existant — ordre pour la Factory, coordonnées et préavis retirés, journal sans donnée personnelle', async t=>{
  await reset(); const old=await account(1095-30);
  const ref=await quote(old.email,ago(1095));
  await run(NOW); const [mail]=await mails(old.id);
+ assert.deepEqual((await run(later(29))).purged,[]);
  const logged=[]; for(const level of ['log','warn','error','info']) t.mock.method(console,level,(...a)=>logged.push(a.join(' ')));
  const done=await run(later(30));
  assert.deepEqual(done.purged,[old.id]); assert.equal(await exists(old.id),false);
@@ -125,20 +151,22 @@ test('une connexion après le préavis annule la purge ; trois ans plus tard, un
  assert.deepEqual(next.warned,[who.id]); assert.equal((await mails(who.id)).length,2);
 });
 
-test('essai à blanc : mêmes listes, rien d’écrit', async()=>{
+test('essai à blanc avec un transport : mêmes listes, rien d’écrit ni d’envoyé', async()=>{
  await reset(); const warn=await account(1095-30);
  const due=await account(1095-30); await run(NOW);
- const fresh=await account(1095-30); const before=await snapshot();
+ const fresh=await account(1095-30); const before=await snapshot(); sent.length=0;
  const r=await run(later(30),{apply:false});
  assert.equal(r.state,'a_blanc'); assert.deepEqual(r.warned,[fresh.id]); assert.deepEqual(r.purged.sort(),[warn.id,due.id].sort());
- assert.equal(await snapshot(),before);
+ assert.equal(await snapshot(),before); assert.equal(sent.length,0);
 });
 
-test('le script : à blanc par défaut, argument inconnu refusé', async()=>{
+test('le script n’a aucun transport : à blanc par défaut, et --apply n’écrit ni n’efface rien ; argument inconnu refusé', async()=>{
  await reset(); const old=await account(3000); const before=await snapshot();
  const script=path.join(root,'scripts/accounts/purge.mjs');
- const out=execFileSync(process.execPath,[script],{env:{...process.env,...env,SITE_DATABASE_URL:testUrl.href},encoding:'utf8'});
- assert.match(out,/a_blanc/); assert.ok(out.includes(old.id)); assert.doesNotMatch(out,/@example\.invalid/);
- assert.equal(await snapshot(),before);
- assert.throws(()=>execFileSync(process.execPath,[script,'--aplly'],{env:{...process.env,...env,SITE_DATABASE_URL:testUrl.href},stdio:'pipe'}));
+ const call=args=>execFileSync(process.execPath,[script,...args],{env:{...process.env,...env,SITE_DATABASE_URL:testUrl.href},encoding:'utf8',stdio:'pipe'});
+ assert.match(call([]),/a_blanc/);
+ const out=call(['--apply']);
+ assert.match(out,/sans_envoi_reel/); assert.match(out,/rien n’est écrit ni effacé/); assert.ok(out.includes(old.id)); assert.doesNotMatch(out,/@example\.invalid/);
+ assert.equal(await snapshot(),before); assert.equal(await exists(old.id),true);
+ assert.throws(()=>call(['--aplly']));
 });
