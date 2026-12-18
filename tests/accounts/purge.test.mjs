@@ -114,11 +114,11 @@ async function unconfirmed(age){
  return who;
 }
 
-test('jamais confirmée : à 29 jours rien ; à 31 jours effacée par le chemin existant, sans préavis, sans transport et sans aucun e-mail', async t=>{
+test('jamais confirmée : à 29 jours rien ; à 31 jours effacée par le chemin existant, sans préavis et sans aucun e-mail', async t=>{
  await reset(); const young=await unconfirmed(29), old=await unconfirmed(31), asGuest=await quote(old.email,ago(10));
  const logged=[]; for(const level of ['log','warn','error','info']) t.mock.method(console,level,(...a)=>logged.push(a.join(' ')));
  const files=(await readdir(dir)).length;
- const r=await run(NOW,{transport:null});
+ const r=await run(NOW);
  assert.deepEqual([r.unconfirmed,r.warned,r.purged,r.failed],[[old.id],[],[],[]]);
  assert.deepEqual([await exists(young.id),await exists(old.id)],[true,false]);
  assert.equal(sent.length,0); assert.equal((await readdir(dir)).length,files);
@@ -127,6 +127,19 @@ test('jamais confirmée : à 29 jours rien ; à 31 jours effacée par le chemin 
  assert.equal((await pool.query('SELECT coordinates_erased_at FROM site_quote_request WHERE quote_ref=$1',[asGuest])).rows[0].coordinates_erased_at,null,'une demande faite sans compte avec la même adresse n’est pas touchée');
  assert.doesNotMatch(logged.join('\n')+JSON.stringify(r),/@example\.invalid|Personne fictive/);
  assert.deepEqual((await run(later(2))).unconfirmed,[young.id],'à 31 jours à son tour, avec un transport aussi');
+});
+
+test('sans envoi réel de confirmation : allumée et avec --apply, rien n’est effacé à J+31 ; le journal le dit', async t=>{
+ await reset(); const old=await unconfirmed(31); const before=await snapshot();
+ const logged=[]; for(const level of ['log','warn','error','info']) t.mock.method(console,level,(...a)=>logged.push(a.join(' ')));
+ for(const mode of ['fichier','garde']){
+  const r=await run(NOW,{transport:null,over:{SITE_ACK_MAIL_MODE:mode}});
+  assert.deepEqual([r.state,r.unconfirmed],['sans_envoi_reel',[]]);
+ }
+ assert.equal(await snapshot(),before); assert.equal(await exists(old.id),true);
+ assert.match(logged.join('\n'),/effacement des inscriptions non confirmées impossible : aucun envoi réel de confirmation/);
+ assert.doesNotMatch(logged.join('\n'),/@example\.invalid|Personne fictive/);
+ const dry=await run(NOW,{apply:false,transport:null}); assert.deepEqual(dry.unconfirmed,[old.id],'l’essai à blanc liste');
 });
 
 test('confirmée à J+10 : jamais effacée par cette règle', async()=>{
@@ -201,7 +214,8 @@ test('le script n’a aucun transport : à blanc par défaut, et --apply n’éc
  assert.equal(await snapshot(),before); assert.equal(await exists(old.id),true);
  const never=await unconfirmed(3000);
  assert.ok((await (async()=>call([]))()).includes(never.id)); assert.equal(await exists(never.id),true,'à blanc par défaut');
- assert.match(call(['--apply']),/jamais confirmés[^\n]*: 1 /);
- assert.deepEqual([await exists(never.id),await exists(old.id)],[false,true]);
+ const applied=call(['--apply']);
+ assert.match(applied,/jamais confirmés[^\n]*: 0/);
+ assert.deepEqual([await exists(never.id),await exists(old.id)],[true,true],'le script n’a aucun transport : rien n’est effacé');
  assert.throws(()=>call(['--aplly']));
 });
