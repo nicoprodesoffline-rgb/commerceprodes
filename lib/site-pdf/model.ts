@@ -40,6 +40,8 @@ export interface PdfInput {
   variants?: PdfVariant[];
   unpriced?: UnpricedReason | null;
   delivery?: string | null;
+  /** Q18-014 : bloc légal, lu dans sa propre clé de réglage. Absent ou vide : aucune partie « Informations légales ». */
+  legal?: string | null;
 }
 
 type ViewRow = { selected: boolean; error_codes: string[]; unit_amount: string | null; tax_basis_or_status: string | null; quantity_min: number; quantity_max: number | null; reference_amount?: string | null };
@@ -107,7 +109,9 @@ export function fingerprint(input: PdfInput, photoShas: readonly string[]): stri
     // V1 : tout ce que la mise en page imprime en plus (fil, site, résumé, variantes, conditions).
     // Les variantes y entrent toujours : prix masqué, leur nombre et la référence d'une variante unique restent imprimés (P2-2 PARCOURS).
     v1: [input.crumbs ?? [], input.site ?? null, has("description") ? input.summary ?? "" : null, input.variants ?? [],
-      has("prix") ? [input.unpriced ?? null, input.delivery ?? null] : null],
+      has("prix") ? [input.unpriced ?? null, input.delivery ?? null] : null,
+      // Ajouté seulement quand il existe : sans lui, les fiches déjà gardées restent valables.
+      ...(input.legal ? [printableText(input.legal)] : [])],
   };
   return createHash("sha256").update(JSON.stringify(printed)).digest("hex");
 }

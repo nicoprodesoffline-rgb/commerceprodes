@@ -44,6 +44,7 @@ export async function resolveFamilyPdf(key: string): Promise<PdfInput | null> {
     crumbs: categoryCrumbs(catalog, family.primary_category_key).map(c => c.label),
     site: site ? site.replace(/^https?:\/\//, "") : null,
     delivery: deliveryDelayText(family),
+    // TODO Q18-014 : renseigner `legal` depuis la clé de réglage dédiée que l'avenant de contrat ajoutera (avec shop.tagline) ; identifiant DF à reporter ici.
     priceDay: instant.slice(0, 10), layout,
     photos: selected.map(d => printablePhoto(d, async () => {
       // Le cache d'images existant peut répondre ; la génération PDF n'y ajoute aucun buffer.
