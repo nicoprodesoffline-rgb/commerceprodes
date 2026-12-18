@@ -73,11 +73,14 @@ export class Submitter {
       // Stockage/crypto indisponible : la même instance garde sa clé, sans stocker les coordonnées ailleurs.
     }
     const r = await postJson<Record<string, unknown>>(path, rest === null ? { extras: { ...extras, idempotency_key: attempt.key } } : { request: { ...rest, idempotency_key: attempt.key }, extras });
-    if (r.network) return { kind: "network" };
+    if (r.network) return { kind: "network" };   // réponse perdue : la clé est gardée, le prochain envoi identique la réutilise
     const j = r.json ?? {};
     const verdict = (j["verdict"] ?? null) as { accepted?: boolean; error_codes?: string[]; superseded_by?: Record<string, string> } | null;
     const accepted = j["accepted"] === true || (j["accepted"] === undefined && verdict?.accepted === true);
     if (r.status === 200 && accepted && j["durable"] === true && typeof j["receipt_ref"] === "string") {
+      // Reçu (ou rejeu du même reçu) : la clé est effacée ; une nouvelle demande volontaire, même identique, part avec une nouvelle clé (revue QA).
+      if (this.last === attempt) this.last = null;
+      try { window.sessionStorage.removeItem(`prodes_site_submission_v1:${path}`); } catch { /* stockage indisponible */ }
       const outcome = j["outcome"];
       return {
         kind: "received",

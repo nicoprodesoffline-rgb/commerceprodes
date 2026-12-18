@@ -24,7 +24,7 @@ import { readActiveForUpdate } from "../site-db/generation";
 import { PERSISTENCE, appendLog, checkout, errorReason, httpStatusFor, json, jsonWithRaw, newAccessToken, opaqueRef, sha256OfBytes, type TxResponse } from "../site-transactions/common";
 import { DELIVERY_APPOINTMENT, DELIVERY_INCLUDED, priceDelivery, priceLine, totals, toCents, type DeliveryOption, type Lot } from "./amounts";
 import { buildEventV2, messagePayload, orderPayload, quotePayload, type EventLine, type ProductAbout } from "./event-v2";
-import { checkAddress, checkContact, checkCustomerRefs, checkMessage, checkPaymentMethod, checkPrivacyNotice, checkTerms, clean, type Address, type Contact, type Rule } from "./fields";
+import { checkAddress, checkContact, checkCustomerRefs, checkCustomerType, checkMessage, checkPaymentMethod, checkPrivacyNotice, checkTerms, clean, type Address, type Contact, type Rule } from "./fields";
 import { NUMBER_PREFIXES, formatNumber, yearOf, type RequestKind } from "./numbers";
 
 export interface RequestDeps {
@@ -54,7 +54,7 @@ const invalid = (base: Base, rules: Rule[]): TxResponse => refuse(base, 422, "RE
 /** Ce que le client a le droit d'envoyer en dehors du corps C0. Une clé inconnue est refusée (jamais ignorée). */
 const EXTRAS_KEYS = {
   quote_request: ["commerce_sequence", "privacy_notice", "website", "delivery_option", "total_ttc"],
-  order: ["commerce_sequence", "privacy_notice", "website", "delivery_option", "total_ttc", "addresses", "customer_refs", "payment_method", "terms"],
+  order: ["commerce_sequence", "privacy_notice", "website", "delivery_option", "total_ttc", "addresses", "customer_refs", "payment_method", "terms", "customer_type"],
   message: ["idempotency_key", "commerce_sequence", "privacy_notice", "website", "contact", "message", "product"],
 } as const;
 
@@ -72,7 +72,7 @@ export function decoy(base: Base, kind: RequestKind): TxResponse {
 function extrasFingerprint(extras: JsonObject): string {
   const preimage: JsonObject = {};
   // Q18-035, décision Owner : le TTC vu par le navigateur n'est ni contrôlé ni retenu ; il n'entre pas dans l'identité de la demande.
-  for (const key of Object.keys(extras)) if (key !== "website" && key !== "idempotency_key" && key !== "total_ttc") preimage[key] = extras[key] as Json;
+  for (const key of Object.keys(extras)) if (key !== "website" && key !== "idempotency_key" && key !== "total_ttc" && key !== "customer_type") preimage[key] = extras[key] as Json;   // type de client : contrôlé, ni gardé ni compté dans l'identité
   return digest(DOMAIN_EXTRAS, preimage);
 }
 
@@ -131,7 +131,9 @@ function readExtras(kind: "quote_request" | "order", extras: JsonObject, contact
     const rawBilling = extras["addresses"] !== undefined && isObject(extras["addresses"] as Json) ? (extras["addresses"] as JsonObject)["billing"] : null;
     const billing = rawBilling === null || rawBilling === undefined ? null : checkAddress(rawBilling as JsonObject);
     if (billing !== null) failIf(billing, problems);
-    const refs = checkCustomerRefs(extras["customer_refs"] as JsonObject | undefined);
+    const customerType = checkCustomerType(extras["customer_type"]);
+    failIf(customerType, problems);
+    const refs = checkCustomerRefs(extras["customer_refs"] as JsonObject | undefined, customerType.ok ? customerType.value : null);
     failIf(refs, problems);
     const method = checkPaymentMethod(extras["payment_method"]);
     failIf(method, problems);

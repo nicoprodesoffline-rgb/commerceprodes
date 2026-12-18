@@ -49,6 +49,9 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   // Profils V5 (03 UX-C18) : présentation seulement, jamais envoyés (aucun champ au contrat), aucun tarif différent. Entreprise par défaut, comme la V5.
   const [profile, setProfile] = useState<Profile>("Entreprise");
   const particulier = profile === "Particulier";
+  // Décision Owner (#130) : le profil part au serveur (extras.customer_type, contrôlé, non enregistré) ; « SIRET obligatoire » pour une collectivité.
+  const customerType = profile === "Particulier" ? "particulier" : profile === "Collectivité" ? "collectivite" : "entreprise";
+  const collectivite = customerType === "collectivite";
   const organisation = { label: particulier ? "Nom ou organisation" : "Organisation", hint: "" };   // Q18-038 : sans exemple
   const [method, setMethod] = useState<PaymentMethod | "">("");
   const [terms, setTerms] = useState(false);
@@ -60,7 +63,12 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   {
     if (!checkAddress({ ...delivery }).ok) errors["delivery-name"] = "Adresse de livraison : nom, adresse, code postal et ville sont obligatoires.";
     if (billingOther && !checkAddress({ ...billing }).ok) errors["billing-name"] = "Adresse de facturation : nom, adresse, code postal et ville sont obligatoires.";
-    if (!particulier && !checkCustomerRefs({ ...refs }).ok) errors["f-siret"] = refs.siret.replace(/[ .]/g, "") !== "" && !/^\d{14}$/.test(refs.siret.replace(/[ .]/g, "")) ? "SIRET : 14 chiffres attendus (laissez vide si vous ne l'avez pas)." : "Références : 60 caractères au maximum.";
+    const refsCheck = particulier ? null : checkCustomerRefs({ ...refs }, customerType);
+    if (refsCheck && !refsCheck.ok) {
+      errors["f-siret"] = refsCheck.rules.includes("siret_required") ? "SIRET : obligatoire pour une collectivité (14 chiffres)."
+        : refsCheck.rules.includes("siret_format") ? (collectivite ? "SIRET : 14 chiffres attendus." : "SIRET : 14 chiffres attendus (laissez vide si vous ne l'avez pas).")
+        : "Références : 60 caractères au maximum.";
+    }
     if (!checkPaymentMethod(method).ok) errors["f-payment-cheque"] = "Choisissez un mode de règlement.";
     if (!terms) errors["f-terms"] = "Acceptez les conditions générales de vente pour commander.";
   }
@@ -148,6 +156,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
                 // Particulier : les références d'organisation sont masquées, donc jamais envoyées (03 C18).
                 customer_refs: particulier ? { siret: "", order_number: "", service_code: "" } : { ...refs },
                 payment_method: method,
+                customer_type: customerType,
                 terms: { accepted: terms, cgv_version: shop.cgv_version },
               },
             );
@@ -218,11 +227,11 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
           </div>
           {billingOther && <AddressFields prefix="billing" nameLabel={particulier ? "Nom du destinataire" : undefined} legend="Adresse de facturation" value={billing} onChange={setBilling} error={errors["billing-name"]} showError={tried} />}
           {!particulier && <fieldset className="grid gap-4 sm:grid-cols-3">
-            <legend className="mb-2 text-lg font-semibold">Références de votre organisation <span className="text-sm font-normal text-ink-3">(facultatif)</span></legend>
-            {([["siret", "SIRET (14 chiffres)", 20, "f-siret"], ["order_number", "Numéro de bon de commande ou d'engagement", 60, "f-order_number"], ["service_code", "Code du service", 60, "f-service_code"]] as const).map(([key, label, max, id]) => (
+            <legend className="mb-2 text-lg font-semibold">Références de votre organisation{!collectivite && <> <span className="text-sm font-normal text-ink-3">(facultatif)</span></>}</legend>
+            {([["siret", collectivite ? "SIRET (14 chiffres, obligatoire)" : "SIRET (14 chiffres)", 20, "f-siret"], ["order_number", "Numéro de bon de commande ou d'engagement", 60, "f-order_number"], ["service_code", "Code du service", 60, "f-service_code"]] as const).map(([key, label, max, id]) => (
               <div key={key}>
                 <label htmlFor={id} className="block text-sm font-medium">{label}</label>
-                <input id={id} name={key} type="text" inputMode={key === "siret" ? "numeric" : undefined} maxLength={max} value={refs[key]} onChange={(e) => setRefs({ ...refs, [key]: e.target.value })}
+                <input id={id} name={key} type="text" inputMode={key === "siret" ? "numeric" : undefined} required={key === "siret" && collectivite ? true : undefined} maxLength={max} value={refs[key]} onChange={(e) => setRefs({ ...refs, [key]: e.target.value })}
                   aria-invalid={tried && key === "siret" && errors["siret"] ? true : undefined} className={`mt-1 block h-[44px] w-full rounded-[9px] border bg-white px-3 ${tried && key === "siret" && errors["siret"] ? "border-signal" : "border-line-strong"}`} />
                 {tried && key === "siret" && errors["siret"] && <p className="mt-1 text-sm text-signal">{errors["siret"]}</p>}
               </div>
