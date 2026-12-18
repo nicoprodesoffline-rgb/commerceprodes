@@ -1,4 +1,4 @@
-// Lot E1 (V5.2), contrat Factory ee4a7f8e1 (branche prix/etat-commercial) : `item.commercial_state` ∈ {null, "on_request", "unavailable"}, clé toujours présente.
+// Lot E1 (V5.2), contrat Factory ee4a7f8e1 (branche prix/etat-commercial) : `item.commercial_state` ∈ {null, "on_request", "unavailable"} ; clé facultative depuis le lot p18 (absente = null).
 // (1) Les 5 nouveaux cas du contrat donnent au RÉCEPTEUR du site les verdicts de VERDICTS.json.
 // (2) Ordre de pose : le site est mis à jour AVANT que la Factory n'envoie la clé. Une génération déjà active, publiée SANS la clé, doit rester servie :
 //     le site ne revalide pas le contrat à la lecture (lib/site-db/generation.ts : octets canoniques et empreinte seulement).
@@ -50,9 +50,12 @@ test("(1) les 5 cas « état commercial » du contrat : le récepteur rend le ve
     assert.equal(activated.headers["x-c0-outcome"], "ACTIVATED", caseId);
     const active = await siteDb.getActiveGeneration(pool);
     assert.equal(active.status, "ACTIVE", `${caseId} : relu en base, intègre`);
-    const states = active.snapshot.families.flatMap((f) => f.items).map((it) => it.commercial_state);
-    assert.ok(states.length > 0 && states.every((s) => s === null || s === "on_request" || s === "unavailable"), `${caseId} : clé présente sur chaque article`);
-    assert.ok(states.includes(caseId.endsWith("on_request") ? "on_request" : "unavailable"), `${caseId} : l'état du cas est servi`);
+    // Lot p18 « clé facultative » (contrat a909e8bb8, 1290f5a9d) : la clé peut manquer, absente = null ; sinon, liste fermée.
+    const items = active.snapshot.families.flatMap((f) => f.items);
+    const states = items.map((it) => ("commercial_state" in it ? it.commercial_state : null));
+    assert.ok(states.length > 0 && states.every((s) => s === null || s === "on_request" || s === "unavailable"), `${caseId} : état lisible sur chaque article (absente = null)`);
+    if (caseId.endsWith("_absent")) assert.ok(items.some((it) => !("commercial_state" in it)), `${caseId} : l'article sans la clé est servi tel quel`);
+    if (!caseId.endsWith("_absent")) assert.ok(states.includes(caseId.endsWith("on_request") ? "on_request" : "unavailable"), `${caseId} : l'état du cas est servi`);
   }
 });
 
