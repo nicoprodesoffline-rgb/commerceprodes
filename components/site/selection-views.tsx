@@ -17,7 +17,6 @@ import { KEYS, LIMITS, clearList, copyCompareSlot, removeCompareSlot, rememberRe
 import { useFamilies, useFamilyItems, type FamilyItemsJson } from "@/components/site/use-families";
 import { packValue } from "@/lib/site-catalog/conditionnement";
 import { TYPE_AXIS, splitAccessories } from "@/lib/site-catalog/variant-choice";
-import { COMMERCIAL_STATE_LABEL } from "@/lib/site-catalog/commercial-state";
 import type { PreviewLineJson } from "@/lib/site-business/client-types";
 import type { LookedUp } from "@/lib/site-catalog/family-lookup";
 
