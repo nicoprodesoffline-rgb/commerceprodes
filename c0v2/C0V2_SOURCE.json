@@ -12,5 +12,12 @@
     "c0v2/ts/tsconfig.json",
     "docs/contracts/c0_site_v2.md"
   ],
-  "note": "Copie sans modification (contrat v2) prise sur 78a1885be : shop.tagline et shop.legal_notice facultatifs (Q18-003 / Q18-014) ; lue par git show, sans fetch ni checkout. La v1 (c0/) est intacte. Recopie précédente : ee4a7f8e1 (commercial_state, lot p18)."
+  "note": "Copie sans modification (contrat v2) prise sur 78a1885be : shop.tagline et shop.legal_notice facultatifs (Q18-003 / Q18-014) ; lue par git show, sans fetch ni checkout. La v1 (c0/) est intacte. Recopie précédente : ee4a7f8e1 (commercial_state, lot p18).",
+  "partial_copy": {
+    "sha": "ab4fcf759",
+    "paths": [
+      "c0v2/ts/src/snapshot.ts"
+    ],
+    "reason": "Lot p18 : item.commercial_state facultative (absente = null). Seul snapshot.ts est recopié à l'identique ; fixtures, content.ts et docs/contracts/c0_site_v2.md attendent le SHA Factory commun aux deux lots (clé facultative + maxime et bloc légal), puis recopie complète à zéro écart."
+  }
 }

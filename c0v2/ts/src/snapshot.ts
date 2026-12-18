@@ -41,7 +41,9 @@ const FAMILY_OPTIONAL_KEYS = ["own_range"];
 const FAMILY_KEYS_WITHOUT_OPTIONAL = FAMILY_KEYS.filter((key) => !FAMILY_OPTIONAL_KEYS.includes(key));
 const AXIS_KEYS = ["axis_key", "label"];
 const ITEM_KEYS = ["public_item_key", "status", "variant_axes", "public_media_refs", "public_sell_price_windows", "pack", "characteristics", "commercial_state"];
-// Lot p18 (Nico 18/12) : l'état commercial d'un article, clé toujours présente, liste fermée ; non nul, aucune fenêtre de prix.
+// Lot p18 (Owner 18/12) : l'état commercial d'un article, liste fermée ; non nul, aucune fenêtre de prix. La clé est facultative :
+// absente = null (une Factory qui n'est pas réglée pour l'envoyer).
+const ITEM_KEYS_WITHOUT_OPTIONAL = ITEM_KEYS.filter((key) => key !== "commercial_state");
 const COMMERCIAL_STATES = ["on_request", "unavailable"];
 const WINDOW_KEYS = [
   "rate_id", "valid_from_utc", "valid_until_utc", "quantity_min", "quantity_max",
@@ -144,7 +146,7 @@ function shapeWindow(window: Json): void {
 }
 
 function shapeItem(value: Json): void {
-  need(f.exactKeys(value, ITEM_KEYS), "item.keys");
+  need(f.exactKeys(value, ITEM_KEYS) || f.exactKeys(value, ITEM_KEYS_WITHOUT_OPTIONAL), "item.keys");
   const item = obj(value);
   need(isKey(item["public_item_key"], "item"), "item.public_item_key");
   need(item["status"] === "READY", "item.status");
@@ -156,7 +158,7 @@ function shapeItem(value: Json): void {
   for (const ref of list(item["public_media_refs"], "item.public_media_refs")) need(f.isHex64(ref), "item.public_media_refs");
   const windows = list(item["public_sell_price_windows"], "item.public_sell_price_windows");
   for (const window of windows) shapeWindow(window);
-  const state = item["commercial_state"];
+  const state = item["commercial_state"] ?? null;
   need(state === null || (typeof state === "string" && COMMERCIAL_STATES.includes(state)), "item.commercial_state");
   need(state === null || windows.length === 0, "item.commercial_state_windows");
   const pack = item["pack"];
