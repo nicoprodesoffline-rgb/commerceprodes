@@ -107,10 +107,41 @@ test('une demande récente, rattachée ou de la même adresse confirmée, compte
  assert.deepEqual((await run(NOW)).warned,[idle.id]);
 });
 
-test('compte jamais confirmé : ni préavis ni effacement, quel que soit son âge', async()=>{
- await reset(); const never=await account(3000,{verified:false});
- for(const now of [NOW,later(400)]){ const r=await run(now); assert.deepEqual([r.warned,r.purged,r.waiting],[[],[],[]]); }
- assert.equal(await exists(never.id),true); assert.equal(sent.length,0); assert.equal((await mails(never.id)).length,0);
+/** Une inscription jamais confirmée, faite `age` jours avant NOW. */
+async function unconfirmed(age){
+ const who=await account(age,{verified:false});
+ await pool.query('UPDATE site_account_user SET "lastLoginAt"=NULL WHERE id=$1',[who.id]);
+ return who;
+}
+
+test('jamais confirmée : à 29 jours rien ; à 31 jours effacée par le chemin existant, sans préavis, sans transport et sans aucun e-mail', async t=>{
+ await reset(); const young=await unconfirmed(29), old=await unconfirmed(31), asGuest=await quote(old.email,ago(10));
+ const logged=[]; for(const level of ['log','warn','error','info']) t.mock.method(console,level,(...a)=>logged.push(a.join(' ')));
+ const files=(await readdir(dir)).length;
+ const r=await run(NOW,{transport:null});
+ assert.deepEqual([r.unconfirmed,r.warned,r.purged,r.failed],[[old.id],[],[],[]]);
+ assert.deepEqual([await exists(young.id),await exists(old.id)],[true,false]);
+ assert.equal(sent.length,0); assert.equal((await readdir(dir)).length,files);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_erasure_notice')).rows[0].n,0,'aucune adresse gardée : rien ne sera écrit à l’accusé');
+ assert.deepEqual((await pool.query('SELECT request_refs FROM site_account_erasure ORDER BY order_id DESC LIMIT 1')).rows[0].request_refs,[]);
+ assert.equal((await pool.query('SELECT coordinates_erased_at FROM site_quote_request WHERE quote_ref=$1',[asGuest])).rows[0].coordinates_erased_at,null,'une demande faite sans compte avec la même adresse n’est pas touchée');
+ assert.doesNotMatch(logged.join('\n')+JSON.stringify(r),/@example\.invalid|Personne fictive/);
+ assert.deepEqual((await run(later(2))).unconfirmed,[young.id],'à 31 jours à son tour, avec un transport aussi');
+});
+
+test('confirmée à J+10 : jamais effacée par cette règle', async()=>{
+ await reset(); const who=await unconfirmed(10);
+ await pool.query('UPDATE site_account_user SET "emailVerified"=true WHERE id=$1',[who.id]);
+ for(const now of [later(21),later(200)]) assert.deepEqual((await run(now)).unconfirmed,[]);
+ assert.equal(await exists(who.id),true);
+});
+
+test('jamais confirmée : éteint ou à blanc, rien n’est effacé ; l’essai à blanc la liste', async()=>{
+ await reset(); const who=await unconfirmed(400); const before=await snapshot();
+ assert.deepEqual((await run(NOW,{over:{SITE_ACCOUNT_PURGE_ENABLED:''}})).unconfirmed,[]);
+ const dry=await run(NOW,{apply:false,transport:null});
+ assert.deepEqual([dry.state,dry.unconfirmed],['a_blanc',[who.id]]);
+ assert.equal(await snapshot(),before); assert.equal(await exists(who.id),true);
 });
 
 test('envoi en échec ou sans heure valable : aucune preuve, aucun effacement ; l’envoi est repris au passage suivant', async()=>{
@@ -168,5 +199,9 @@ test('le script n’a aucun transport : à blanc par défaut, et --apply n’éc
  const out=call(['--apply']);
  assert.match(out,/sans_envoi_reel/); assert.match(out,/rien n’est écrit ni effacé/); assert.ok(out.includes(old.id)); assert.doesNotMatch(out,/@example\.invalid/);
  assert.equal(await snapshot(),before); assert.equal(await exists(old.id),true);
+ const never=await unconfirmed(3000);
+ assert.ok((await (async()=>call([]))()).includes(never.id)); assert.equal(await exists(never.id),true,'à blanc par défaut');
+ assert.match(call(['--apply']),/jamais confirmés[^\n]*: 1 /);
+ assert.deepEqual([await exists(never.id),await exists(old.id)],[false,true]);
  assert.throws(()=>call(['--aplly']));
 });
