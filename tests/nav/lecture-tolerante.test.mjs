@@ -168,6 +168,21 @@ test("L2 — image de rubrique fautive (revue QA, P3-a) : retirée, comptée « 
   assert.deepEqual(rubricImage(served.image_sha256, [{ image_main_sha256: sha("origine-1") }]), { sha256: sha("origine-1"), source: "automatic" }, "sinon l'image automatique (CA-6), jamais l'image retirée");
 });
 
+test("L2 — image de rubrique fautive AUSSI utilisée par une famille écartée (revue QA, P3-a bis) : la rubrique ne la désigne plus non plus", () => {
+  const rubric = base.categories.find((c) => c.image_sha256);
+  const doc = makeDoc(3, (d) => {
+    Object.assign(d.media_refs.find((m) => m.sha256 === rubric.image_sha256), { derivatives: [], mime: "image/png", size: 21 * MO });
+    d.families[1].items[0].public_media_refs = [rubric.image_sha256];   // la famille 2 la référence aussi : elle est écartée
+  });
+  const read = view.tolerantRead(doc);
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.setAside.map((s) => [s.family_key, s.rule]), [[familyKey(2), "media.size"]]);
+  const served = read.doc.categories.find((c) => c.category_key === rubric.category_key);
+  assert.equal(served.image_sha256, null, "jamais une rubrique qui désigne une image non servie");
+  assert.equal(view.servedIndex(read.doc).has(rubric.image_sha256), false);
+  assert.deepEqual(read.droppedMedia, [{ sha256: rubric.image_sha256, rule: "media.size", referenced_by: "category" }], "comptée « rubrique » au journal");
+});
+
 test("L2 — un média sain partagé avec une famille écartée reste servi pour les autres", () => {
   const doc = makeDoc(3, (d) => {
     d.families[0].items[0].public_media_refs = [sha("origine-2")];
