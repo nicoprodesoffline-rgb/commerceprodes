@@ -26,11 +26,11 @@ type Path = "/api/site/quote" | "/api/site/order" | "/api/site/message";
 
 /**
  * Empreinte de la clé d'envoi : ce que le serveur GARDE de la demande (lignes, quantités, axes, contact, message, règlement, adresses, CGV…).
- * Ni montants ni séquence de catalogue : le serveur les réécrit (Q18-035, décision Owner). Une réponse perdue suivie d'un changement de prix
+ * Ni montants ni séquence de catalogue : le serveur les réécrit (Q18-035, décision Owner). Ni type de client : contrôlé, jamais gardé (#130). Une réponse perdue suivie d'un changement de prix
  * renvoie donc la MÊME clé, et le serveur rend le même reçu au lieu d'une seconde commande (revue QA, P3-a).
  */
 function identity(request: Request | null, extras: Record<string, unknown>): string {
-  const { total_ttc: _ttc, ...keptExtras } = extras;
+  const { total_ttc: _ttc, customer_type: _type, ...keptExtras } = extras;
   if (request === null) return JSON.stringify({ request: null, extras: keptExtras });
   const { catalogue_sequence: _seq, total_amount: _total, lines, ...keptRequest } = request as Record<string, unknown>;
   const keptLines = Array.isArray(lines)

@@ -232,8 +232,8 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
               <div key={key}>
                 <label htmlFor={id} className="block text-sm font-medium">{label}</label>
                 <input id={id} name={key} type="text" inputMode={key === "siret" ? "numeric" : undefined} required={key === "siret" && collectivite ? true : undefined} maxLength={max} value={refs[key]} onChange={(e) => setRefs({ ...refs, [key]: e.target.value })}
-                  aria-invalid={tried && key === "siret" && errors["siret"] ? true : undefined} className={`mt-1 block h-[44px] w-full rounded-[9px] border bg-white px-3 ${tried && key === "siret" && errors["siret"] ? "border-signal" : "border-line-strong"}`} />
-                {tried && key === "siret" && errors["siret"] && <p className="mt-1 text-sm text-signal">{errors["siret"]}</p>}
+                  aria-invalid={tried && key === "siret" && errors["siret"] ? true : undefined} aria-describedby={tried && key === "siret" && errors["siret"] ? "f-siret-error" : undefined} className={`mt-1 block h-[44px] w-full rounded-[9px] border bg-white px-3 ${tried && key === "siret" && errors["siret"] ? "border-signal" : "border-line-strong"}`} />
+                {tried && key === "siret" && errors["siret"] && <p id="f-siret-error" className="mt-1 text-sm text-signal">{errors["siret"]}</p>}
               </div>
             ))}
           </fieldset>}
