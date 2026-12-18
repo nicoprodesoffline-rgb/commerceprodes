@@ -37,7 +37,7 @@ export function SiteFooter({ meta, shop = DEFAULT_SHOP, universe = [], shopEntri
           <ul>
             <li><Link href="/recherche">Tous les produits</Link></li>
             <li><Link href="/catalogue">Tous les univers</Link></li>
-            {range && <li><Link href={range.href}>Gamme {range.label}</Link></li>}
+            {range && <li><Link href={range.href}>{range.label}</Link></li>}
             {promotions && <li><Link href={promotions.href}>{promotions.label}</Link></li>}
             <li><Link href="/favoris">Ma sélection</Link></li>
             <li><Link href="/comparer">Comparateur</Link></li>

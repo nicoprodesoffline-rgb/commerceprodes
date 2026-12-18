@@ -57,3 +57,10 @@ test("pied : le style des titres est porté par h2 avec les mêmes valeurs, plus
   assert.match(css, /^h1, h2, h3 \{ font-weight: 650; \}/m);
   assert.doesNotMatch(read("app/layout.tsx").match(/<main[\s\S]*?<\/main>/)?.[0] ?? "", /SiteFooter/, "le pied est hors de <main>");
 });
+
+test("Q18-006 : le pied dit l'entrée de la gamme comme le menu, une seule fois « gamme » (libellé reçu, sans préfixe ajouté)", () => {
+  const { SiteFooter } = load("components/layout/footer.tsx", stubs);
+  const html = renderToStaticMarkup(React.createElement(SiteFooter, { meta: null, basis: "NOT_DECLARED", shopEntries: [{ href: "/gamme-pro-intens", label: "La gamme PRO-INTENS®" }] }));
+  assert.match(html, /<a href="\/gamme-pro-intens">La gamme PRO-INTENS®<\/a>/);
+  assert.doesNotMatch(html, /Gamme La gamme/);
+});
