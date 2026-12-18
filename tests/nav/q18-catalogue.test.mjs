@@ -65,7 +65,7 @@ test("Q18-029 : liste sans filtres ni barre des univers ; un filtre d'adresse ne
   assert.doesNotMatch(html, /data-testid="(listing-controls|catstrip)"|aria-label="Filtres"/);
   assert.match(html, /data-testid="listing-sort"/);
   assert.match(html, /data-testid="view-toggle"/);
-  assert.match(html, /<form id="f" action="\/x" method="get">/);
+  assert.match(html, /class="cx-right">(?:(?!<\/div>)[\s\S])*<form id="f" class="contents" action="\/x" method="get">/, "le formulaire du tri est rangé avec lui");
   assert.doesNotMatch(html, /prix_min|matiere/);
 });
 

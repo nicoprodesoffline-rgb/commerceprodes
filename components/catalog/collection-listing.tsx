@@ -91,12 +91,17 @@ export function CollectionListing({ catalog, base, action, sp, now, novelties, f
         filters={!bare && base.length > 0 && <ListingControls formId={formId} action={action} query={query} filters={groups} choice={choice} basis={catalogBasis(base)} {...(query.view === "liste" ? { hidden: { vue: "liste" } } : {})} {...(filterSet === "prix-promo" ? { search: query.q } : {})} />}
         toolbar={<>
           <div className="cx-left"><p role="status" className="cx-total" data-testid="collection-count">{count(listing.total)} famille{listing.total > 1 ? "s" : ""} {noun}.</p></div>
-          {base.length > 0 && <div className="cx-right"><ListingSort formId={formId} sort={query.sort} /><ViewToggle action={action} sp={shown} view={query.view} /></div>}
-          {bare && base.length > 0 && (
-            <form id={formId} action={action} method="get">
-              {query.view === "liste" && <input type="hidden" name="vue" value="liste" />}
-              <noscript><button type="submit" className="cx-action">Trier</button></noscript>
-            </form>
+          {base.length > 0 && (
+            <div className="cx-right">
+              <ListingSort formId={formId} sort={query.sort} /><ViewToggle action={action} sp={shown} view={query.view} />
+              {/* Sans colonne de filtres, le tri a son propre formulaire, rangé avec lui pour ne pas compter comme un bloc de la barre. */}
+              {bare && (
+                <form id={formId} action={action} method="get" className="contents">
+                  {query.view === "liste" && <input type="hidden" name="vue" value="liste" />}
+                  <noscript><button type="submit" className="cx-action">Trier</button></noscript>
+                </form>
+              )}
+            </div>
           )}
         </>}
       >
