@@ -24,6 +24,24 @@ export type Outcome =
 type Request = { contract_version: "site_business.v1"; kind: "quote_request" | "order"; idempotency_key?: string } & Record<string, unknown>;
 type Path = "/api/site/quote" | "/api/site/order" | "/api/site/message";
 
+/**
+ * Empreinte de la clé d'envoi : ce que le serveur GARDE de la demande (lignes, quantités, axes, contact, message, règlement, adresses, CGV…).
+ * Ni montants ni séquence de catalogue : le serveur les réécrit (Q18-035, décision Owner). Une réponse perdue suivie d'un changement de prix
+ * renvoie donc la MÊME clé, et le serveur rend le même reçu au lieu d'une seconde commande (revue QA, P3-a).
+ */
+function identity(request: Request | null, extras: Record<string, unknown>): string {
+  const { total_ttc: _ttc, ...keptExtras } = extras;
+  if (request === null) return JSON.stringify({ request: null, extras: keptExtras });
+  const { catalogue_sequence: _seq, total_amount: _total, lines, ...keptRequest } = request as Record<string, unknown>;
+  const keptLines = Array.isArray(lines)
+    ? lines.map((l) => {
+        const { rate_id: _r, unit_amount: _u, line_total: _t, displayed: _d, ...line } = l as Record<string, unknown>;
+        return line;
+      })
+    : lines;
+  return JSON.stringify({ request: { ...keptRequest, lines: keptLines }, extras: keptExtras });
+}
+
 export class Submitter {
   private last: { payload: string; key: string } | null = null;
   private inFlight: { payload: string; promise: Promise<Outcome> } | null = null;
@@ -31,7 +49,7 @@ export class Submitter {
   /** Devis et commande : `request` = le corps C0 ; `extras` = ce que le C0 ne connaît pas. Demande libre : `request` = null, la clé d'idempotence est posée dans `extras`. */
   send(path: Path, request: Request | null, extras: Record<string, unknown>): Promise<Outcome> {
     const { idempotency_key: _ignored, ...rest } = request ?? ({} as Request);
-    const payload = JSON.stringify({ request: request === null ? null : rest, extras });
+    const payload = identity(request === null ? null : (rest as Request), extras);
     if (this.inFlight?.payload === payload) return this.inFlight.promise;
     const promise = this.sendOnce(path, request === null ? null : (rest as Request), extras, payload).finally(() => {
       if (this.inFlight?.promise === promise) this.inFlight = null;
