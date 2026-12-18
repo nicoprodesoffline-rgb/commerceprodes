@@ -61,18 +61,16 @@ test("L3 : Ma sélection et Comparer en liens texte sur la fiche (sans cadre, ci
   assert.match(classOf(html, "button"), /\bborder\b/, "sans variante : le dessin d'avant (cartes de l'accueil, studio, sélection)");
 });
 
-test("L3 : Fiche PDF et Une question ? en liens texte avec icône ; la fiche passe la variante « link » ; la pastille est collée au-dessus du nom", () => {
+test("L3 puis Q18-016 : « Une question ? » reste un lien texte, la fiche produit passe en bouton ; la pastille est collée au-dessus du nom", () => {
   const { PdfDownload } = load("components/product/pdf-download.tsx");
   const html = renderToStaticMarkup(React.createElement(PdfDownload, { familyKey: "PF-INVENTE", layout: {} }));
   assert.match(html, /<svg aria-hidden="true"/);
-  assert.match(html, /Fiche PDF/);
-  assert.doesNotMatch(classOf(html, "a"), /underline|\bborder\b/);
-  // Relecture PARCOURS (P3, 14/12) : la cible reste de 44 px ; la marge négative garde la ligne visible de 34 px.
+  assert.match(html, /Fiche produit/);
+  // Relecture PARCOURS (P3, 14/12) : la cible reste de 44 px. Le retour Q18-016 du 18/12 remplace le lien texte par un bouton encadré.
   assert.match(classOf(html, "a"), /min-h-\[44px\]/);
-  assert.match(classOf(html, "a"), /-my-\[5px\]/);
   const page = read("app/famille/[slug]/page.tsx");
-  assert.match(page, /<WishlistButton [^>]*variant="link"/);
-  assert.match(page, /<CompareButton [^>]*variant="link"/);
+  assert.match(page, /<WishlistButton [^>]*variant="action"/);
+  assert.match(page, /<CompareButton [^>]*variant="action"/);
   const ask = page.slice(page.indexOf('data-testid="ask-about-product"') - 300, page.indexOf('data-testid="ask-about-product"'));
   assert.doesNotMatch(ask, /\bborder\b/);
   assert.match(ask, /min-h-\[44px\] -my-\[5px\]/, "« Une question ? » garde une cible de 44 px");
