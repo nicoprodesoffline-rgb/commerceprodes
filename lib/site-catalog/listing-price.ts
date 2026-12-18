@@ -7,7 +7,7 @@
  */
 import type { Catalog, Family } from "./catalog";
 import { cents, type FamilyPrice } from "./listing";
-import { packValue } from "./conditionnement";
+import { lotValue } from "./conditionnement";
 import { QUOTE_ONLY_CODE } from "./quote-only";
 import { commercialStateOf } from "./commercial-state";
 import { priceRows } from "./view";
@@ -26,7 +26,7 @@ export function familyPrice(catalog: Catalog, family: Family, nowUtc: string): F
     for (const row of rows) {
       if (!row.selected || row.unit_amount === null) continue;
       const c = cents(row.unit_amount);
-      if (c !== null && (best === null || c < best.c)) best = { amount: row.unit_amount, basis: row.tax_basis_or_status, c, pack: packValue(item.variant_axes), reference: row.reference_amount ?? null, tier: row.tier_quantity };
+      if (c !== null && (best === null || c < best.c)) best = { amount: row.unit_amount, basis: row.tax_basis_or_status, c, pack: lotValue(item.variant_axes), reference: row.reference_amount ?? null, tier: row.tier_quantity };
     }
   }
   return best === null ? null : {

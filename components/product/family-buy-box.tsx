@@ -19,7 +19,7 @@ import { startQuote } from "@/components/checkout/quote-draft";
 import { AccessoryPicker, firstTierPrice, type AccessoryQuote } from "@/components/product/accessory-picker";
 import { minimumQuantity, quantityMessage, readQuantity } from "@/components/product/minimum-quantity";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
-import { openingKey, packValue } from "@/lib/site-catalog/conditionnement";
+import { lotValue, openingKey } from "@/lib/site-catalog/conditionnement";
 import { ACCESSORY_AXIS, TYPE_AXIS, isShown, splitAccessories } from "@/lib/site-catalog/variant-choice";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import { PriceGrid, type PriceGridRow } from "@/components/product/price-grid";
@@ -357,7 +357,7 @@ export function FamilyBuyBox({
 
   if (!item) return <p>Ce produit est momentanément indisponible.</p>;
   // Item d'un conditionnement (lot, X+Y) : son prix est celui de l'article entier, jamais un prix à l'unité (le montant C0 s'appelle `unit_amount` : on n'écrit pas « l'unité »).
-  const pack = packValue(item.variant_axes);
+  const pack = lotValue(item.variant_axes);
   const inCart = lines.find((l) => l.public_item_key === item.public_item_key);
   // « Prix sur devis » (fenêtre `rq-`) : aucun montant, pas d'« Ajouter au panier » ; la demande de devis part directement de la fiche.
   const quoteOnly =
@@ -436,9 +436,9 @@ export function FamilyBuyBox({
   }
 
   const count = wanted.length;
-  // Libellé du prix (V5, ecrans.js) : « Prix du conditionnement » et le nom du conditionnement, sauf la valeur « à l'unité » ; « chacun », la grille et
-  // « Pour N × lot » suivent tout conditionnement (jamais « l'unité » pour un article de conditionnement, 02 §9.1).
-  const isPack = pack !== null && pack !== "à l'unité";
+  // Libellé du prix (V5, ecrans.js) : « Prix du conditionnement » et le nom du conditionnement, « chacun », la grille et « Pour N × lot » pour un lot
+  // (jamais « l'unité » pour un lot, 02 §9.1). L'unité (`lotValue` nul : « Unitaire ») se dit comme un article sans conditionnement.
+  const isPack = pack !== null;
   // Prochain palier (02 §9.1) : le seuil et le vrai prix publié du palier suivant, seulement quand le prix courant est confirmé.
   const nextTier = priced && quantity !== null ? item.rows.find((r) => r.selected && r.unit_amount && r.quantity_min > quantity) ?? null : null;
   // Un seul prix sans prix barré : pas de grille (02 §9.1).

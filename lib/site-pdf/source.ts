@@ -5,7 +5,7 @@ import { serverNowUtc } from "@/lib/site-catalog/clock";
 import { mediaViews } from "@/lib/site-catalog/media-view";
 import { cachedMedia } from "@/lib/site-catalog/media-cache";
 import { getCatalogSource } from "@/lib/site-catalog/source";
-import { packValue } from "@/lib/site-catalog/conditionnement";
+import { lotValue } from "@/lib/site-catalog/conditionnement";
 import { descriptionRest } from "@/lib/site-catalog/description";
 import { buyBoxItem } from "@/lib/site-catalog/family-lookup";
 import { deliveryDelayText } from "@/lib/site-catalog/merchandising";
@@ -40,7 +40,7 @@ export async function resolveFamilyPdf(key: string): Promise<PdfInput | null> {
     characteristics: (family.characteristics ?? []).filter(c => !isReservedLabel(c.label) && c.value.trim() !== "").map(c => ({ label: c.label, value: c.value })),
     price: from ? `À partir de ${price(from.amount, from.basis)}${from.pack ? ` · ${from.pack}` : ""}` : null,
     unpriced: from ? null : familyUnpriced(catalog, family, instant),
-    variants: family.items.map(item => pdfVariant(buyBoxItem(family, item, { rowsOf, drawnOf: () => ({}) }), packValue(item.variant_axes), item.pack)),
+    variants: family.items.map(item => pdfVariant(buyBoxItem(family, item, { rowsOf, drawnOf: () => ({}) }), lotValue(item.variant_axes), item.pack)),
     crumbs: categoryCrumbs(catalog, family.primary_category_key).map(c => c.label),
     site: site ? site.replace(/^https?:\/\//, "") : null,
     delivery: deliveryDelayText(family),
