@@ -75,3 +75,25 @@ test("autre contenu (quantité changée) : nouvelle clé, jamais un rejeu d'une 
   await s.send("/api/site/order", order("11.00", 7, 11), extras("145.20"));
   assert.notEqual(keyOf(h.posted[1]), keyOf(h.posted[0]));
 });
+
+// Revue QA (lot SIRET) : après un reçu, la clé est effacée ; une re-commande volontaire identique repart avec une NOUVELLE clé (jamais l'ancien reçu).
+test("après un reçu : la même commande renvoyée volontairement part avec une nouvelle clé ; une réponse perdue garde la sienne", async () => {
+  const store = new Map();
+  globalThis.window = { sessionStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } };
+  const posted = [];
+  let n = 0;
+  let reply = { network: true };
+  const api = { newIdempotencyKey: (kind) => `${kind}:cle:${String(++n).padStart(4, "0")}`, postJson: async (path, body) => { posted.push(body); return reply; } };
+  const S = load("components/checkout/submit.ts", { "@/components/site/api": api });
+  const s = new S.Submitter();
+  await s.send("/api/site/order", order("11.00", 7), extras("132.00"));            // réponse perdue
+  reply = { status: 200, json: { accepted: true, durable: true, outcome: "RECEIVED", receipt_ref: "ORD-x", number: "CMD-2026-000001", lines: [] } };
+  const got = await s.send("/api/site/order", order("11.00", 7), extras("132.00")); // même clé, reçu
+  assert.equal(got.kind, "received");
+  assert.equal(keyOf(posted[1]), keyOf(posted[0]), "réponse perdue : même clé");
+  await s.send("/api/site/order", order("11.00", 7), extras("132.00"));            // re-commande volontaire
+  assert.notEqual(keyOf(posted[2]), keyOf(posted[1]), "après un reçu : nouvelle clé");
+  const again = new (load("components/checkout/submit.ts", { "@/components/site/api": api }).Submitter)();   // page rechargée après le reçu
+  await again.send("/api/site/order", order("11.00", 7), extras("132.00"));
+  assert.notEqual(keyOf(posted[3]), keyOf(posted[1]), "ni dans un autre chargement de la page");
+});

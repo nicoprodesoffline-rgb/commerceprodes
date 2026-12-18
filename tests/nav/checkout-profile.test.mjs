@@ -106,7 +106,7 @@ test("trois profils exclusifs, Entreprise par défaut ; Particulier → « Nom o
   assert.doesNotMatch(text(t), /Références de votre organisation/);
 });
 
-test("Particulier sans « Nom ou organisation » : refus près du champ ; avec : envoi conforme, organisation_name tel que saisi, références non envoyées, profil non envoyé", async () => {
+test("Particulier sans « Nom ou organisation » : refus près du champ ; avec : envoi conforme, organisation_name tel que saisi, références non envoyées, profil envoyé seulement comme code customer_type (décision Owner, #130)", async () => {
   const o = order();
   o.render();
   profileButton(o.render(), "Particulier").props.onClick();
@@ -130,7 +130,8 @@ test("Particulier sans « Nom ou organisation » : refus près du champ ; avec :
   const { r, e } = o.seen.sent[0];
   assert.equal(r.contact.organisation_name, "Marie Durand");
   assert.deepEqual(e.customer_refs, { siret: "", order_number: "", service_code: "" });
-  assert.doesNotMatch(JSON.stringify({ r, e }), /Particulier|Entreprise|Collectivit/, "le profil n'est jamais envoyé");
+  assert.doesNotMatch(JSON.stringify({ r, e }), /Particulier|Entreprise|Collectivit/, "jamais le libellé d'écran du profil");
+  assert.equal(e.customer_type, "particulier", "le profil part comme code, contrôlé par le serveur, non enregistré");
 });
 
 // Garde demandée par EC (recette PC du 14/12, écart (a)) : quel que soit le profil choisi, le flux rend la grille V5 (.checkout-layout) avec le récapitulatif
@@ -146,4 +147,55 @@ test("profil choisi (Entreprise, Particulier, Collectivité) : la grille .checko
     const children = React.Children.toArray(grids[0].props.children).map((c) => c.props?.className ?? "");
     assert.ok(children.some((c) => /\bcheckout-summary\b/.test(c)) && children.some((c) => /\bcheckout-main\b/.test(c)), `${label} : ${children.join(" | ")}`);
   }
+});
+
+// Décision Owner (#130) : « SIRET obligatoire, TVA facultative » pour une collectivité. L'écran envoie le profil choisi (extras.customer_type, lu par le
+// serveur, non enregistré) ; le SIRET est marqué obligatoire et contrôlé près du champ pour une collectivité seulement. Valeurs inventées.
+function filled(profile) {
+  const o = order();
+  o.render();
+  profileButton(o.render(), profile).props.onClick();
+  let t = o.render();
+  o.seen.contactProps.onChange({ ...o.seen.contactProps.value, organisation_name: "Mairie inventée", contact_name: "Contact inventé", email: "c@example.invalid" });
+  o.seen.address.onChange({ name: "Services techniques", line1: "1 rue Inventée", line2: "", postal_code: "00000", city: "Ville-Inventée" });
+  t = o.render();
+  nodes(t, (n) => n.type === "input" && n.props.name === "payment_method" && n.props.value === "virement")[0].props.onChange();
+  t = o.render();
+  nodes(t, (n) => n.type === "input" && n.props.id === "f-terms")[0].props.onChange({ target: { checked: true } });
+  return o;
+}
+const siretInput = (t) => nodes(t, (n) => n.type === "input" && n.props.id === "f-siret")[0];
+const submitForm = async (t) => nodes(t, (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
+
+test("Collectivité : SIRET marqué obligatoire ; vide → refus près du champ, rien envoyé ; rempli → envoyé avec customer_type « collectivite »", async () => {
+  const o = filled("Collectivité");
+  let t = o.render();
+  assert.match(text(t), /SIRET \(14 chiffres, obligatoire\)/);
+  assert.equal(siretInput(t).props.required, true);
+  await submitForm(t);
+  t = o.render();
+  assert.equal(o.seen.sent.length, 0, "refusé avant l'envoi");
+  assert.match(text(t), /SIRET : obligatoire pour une collectivité \(14 chiffres\)\./);
+  assert.equal(siretInput(t).props["aria-invalid"], true);
+  siretInput(t).props.onChange({ target: { value: "123 456 789 00012" } });
+  t = o.render();
+  await submitForm(t);
+  assert.equal(o.seen.sent.length, 1);
+  assert.equal(o.seen.sent[0].e.customer_type, "collectivite");
+  assert.equal(o.seen.sent[0].e.customer_refs.siret, "123 456 789 00012");
+});
+
+test("Entreprise : SIRET facultatif (vide accepté), envoyé avec customer_type « entreprise » ; Particulier : « particulier »", async () => {
+  const e = filled("Entreprise");
+  let t = e.render();
+  assert.doesNotMatch(text(t), /obligatoire\)/);
+  assert.notEqual(siretInput(t).props.required, true);
+  await submitForm(t);
+  assert.equal(e.seen.sent.length, 1);
+  assert.equal(e.seen.sent[0].e.customer_type, "entreprise");
+  const p = filled("Particulier");
+  t = p.render();
+  await submitForm(t);
+  assert.equal(p.seen.sent.length, 1);
+  assert.equal(p.seen.sent[0].e.customer_type, "particulier");
 });
