@@ -80,7 +80,7 @@ test('prix publiés seulement : chaque montant imprimé vient de priceRows (tari
 test('pdfVariant : référence courte, axes publiés, lot X+Y tel que publié, palier non chiffré', () => {
   const v = pdfVariant(view(7, [quote(1), { ...quote(5), error_codes: ['PRICE_WINDOW_UNAVAILABLE'] }], [{ label: 'Coloris', value: 'Rouge' }, { label: 'Conditionnement', value: 'Lot de 10' }]), 'Lot de 10', { paid_units: 10, free_units: 2 });
   assert.deepEqual(v, { reference: 'PI-000407', label: 'Coloris : Rouge · Conditionnement : Lot de 10', pack: true, offer: '10 achetés + 2 offerts',
-    rows: [{ quantity: '1 et plus', amount: null, reference: null, status: 'Prix sur devis' }, { quantity: '5 et plus', amount: null, reference: null, status: 'Prix sur demande' }] });
+    rows: [{ quantity: '1 × Lot de 10 et plus', amount: null, reference: null, status: 'Prix sur devis' }, { quantity: '5 × Lot de 10 et plus', amount: null, reference: null, status: 'Prix sur demande' }] });
   assert.equal(pdfVariant(view(1, []), null, { paid_units: 1, free_units: 1 }).offer, '1 acheté + 1 offert');
 });
 

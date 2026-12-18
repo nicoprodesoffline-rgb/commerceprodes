@@ -69,7 +69,7 @@ test("fiche : un article « Unitaire » est à l'unité partout — libellé, to
   assert.match(html, />Prix unitaire</);
   assert.doesNotMatch(html, /Prix du conditionnement|price-pack|chacun|× Unitaire/);
   assert.match(html, /Pour 10 ?: <strong>/);
-  assert.match(html, /Prochain palier : dès 22 unités, [^<]*l'unité\./);
+  assert.match(html, /Prochain palier : dès 22 unités - [^<]*chacun\./);
 });
 
 test("fiche : un lot reste un lot", () => {
@@ -77,7 +77,7 @@ test("fiche : un lot reste un lot", () => {
   assert.match(html, />Prix du conditionnement</);
   assert.match(html, /data-testid="price-pack">Lot de 10</);
   assert.match(html, /Pour 10 × Lot de 10/);
-  assert.match(html, /Prochain palier : dès 22, [^<]*chacun\./);
+  assert.match(html, /Prochain palier : dès 22 × Lot de 10 - [^<]*chacun\./);
 });
 
 test("comparateur : « Unitaire » est un prix unitaire ; un lot est nommé", () => {

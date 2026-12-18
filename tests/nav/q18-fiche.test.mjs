@@ -77,8 +77,8 @@ test("Q18-023 : « Ma sélection » compacte — deux colonnes sur téléphone, 
   assert.match(wishlist, /<CompareButton [^>]*variant="action"/);
 });
 
-test("Q18-053 : le seuil du prochain palier dit son unité ; un conditionnement garde « dès N », son seuil n'est pas converti", () => {
-  assert.match(read("components/product/family-buy-box.tsx"), /Prochain palier : dès \{nextTier\.quantity_min\}\{isPack \? "" : " unités"\}, /);
+test("Q18-053 : le seuil du prochain palier dit son unité ; un conditionnement est nommé, son seuil n'est pas converti", () => {
+  assert.match(read("components/product/family-buy-box.tsx"), /Prochain palier : \{nextTierFrom\(nextTier\.quantity_min, pack\)\} - /);
 });
 
 test("Q18-025 : le comparateur reçoit le résumé publié (jamais inventé) et montre les caractéristiques en plus lisible", () => {

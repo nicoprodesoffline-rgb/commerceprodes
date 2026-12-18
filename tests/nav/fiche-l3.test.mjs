@@ -108,7 +108,7 @@ test("L3 : grille de prix compacte, « Quantité choisie » en petit sur la lign
   const chosen = /<span class="([^"]*)">Quantité choisie<\/span>/.exec(current);
   assert.ok(chosen, "la ligne choisie le dit");
   assert.doesNotMatch(chosen[1], /\bblock\b/, "sur la même ligne que la quantité");
-  assert.match(current.replace(/<[^>]+>/g, ""), /1 à 4 Quantité choisie/, "une espace sépare la quantité de la mention (relecture PARCOURS, P3)");
+  assert.match(current.replace(/<[^>]+>/g, ""), /1 à 4 unités Quantité choisie/, "une espace sépare la quantité de la mention (relecture PARCOURS, P3)");
   assert.match(chosen[1], /text-\[10px\]/);
   for (const td of current.match(/<td class="[^"]*"/g)) assert.match(td, /\bpy-2\b/, "lignes compactes");
 });
