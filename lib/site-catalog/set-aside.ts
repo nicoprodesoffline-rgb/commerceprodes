@@ -7,6 +7,7 @@
  * - unité mise de côté = la famille ENTIÈRE (règle family.*, item.*, window.*, ou média qu'elle référence par
  *   `image_main_sha256` ou `public_media_refs`) ; jamais un article ni une fenêtre seuls ;
  * - média fautif que personne ne référence : retiré, compté au journal, hors liste ;
+ * - image de rubrique fautive : retirée, la rubrique servie sans elle (`image_sha256: null`), comptée au journal, hors liste ;
  * - médias que seules des familles écartées utilisaient : retirés ; ceux des catégories et des familles servies : gardés ;
  * - registre d'identité : intact (une clé remplacée par un article écarté reste « remplacée », jamais un prix) ;
  * - bloquent TOUT (`ok: false`, catalogue indisponible) : version inconnue, enveloppe, couverture, catégories,
@@ -23,7 +24,8 @@ const isObj = (value: unknown): value is Obj => typeof value === "object" && val
 
 /** Entrée du contrat `site_events.publication.v1` §3 : `family_key` null seulement si la clé est illisible ; clés d'article lisibles, triées, uniques. */
 export type SetAsideEntry = { family_key: string | null; public_item_keys: string[]; rule: string };
-export type DroppedMedia = { sha256: string; rule: string };
+/** Média fautif retiré sans écarter de famille : `category` = image choisie d'une rubrique (la rubrique est servie sans elle), `none` = personne ne le référence. */
+export type DroppedMedia = { sha256: string; rule: string; referenced_by: "category" | "none" };
 export type TolerantRead =
   | { ok: true; doc: Obj; setAside: SetAsideEntry[]; droppedMedia: DroppedMedia[] }
   | { ok: false; rule: string };
@@ -85,9 +87,11 @@ export function readTolerant(doc: unknown, project: (doc: Obj) => Obj, versions:
 
   const servedFamilies = kept.map((i) => sourceFamilies[i]);
   const used = new Set(servedFamilies.flatMap(familyRefs));
+  const rubricImages = new Set<string>();
   for (const category of Array.isArray(doc["categories"]) ? doc["categories"] : []) {
-    if (isObj(category) && typeof category["image_sha256"] === "string") used.add(category["image_sha256"]);
+    if (isObj(category) && typeof category["image_sha256"] === "string") rubricImages.add(category["image_sha256"]);
   }
+  for (const sha of rubricImages) used.add(sha);
   const asideRefs = new Set(families.filter((_, i) => !kept.includes(i)).flatMap(familyRefs));
   const droppedMedia: DroppedMedia[] = [];
   const sourceMedia = doc["media_refs"] as unknown[];
@@ -95,13 +99,17 @@ export function readTolerant(doc: unknown, project: (doc: Obj) => Obj, versions:
     const sha = shaOf(entry);
     const rule = mediaRules[j];
     if (rule !== null && rule !== undefined) {
-      if (sha === null || !asideRefs.has(sha)) droppedMedia.push({ sha256: sha ?? `#${j + 1}`, rule });
+      if (sha === null || !asideRefs.has(sha)) droppedMedia.push({ sha256: sha ?? `#${j + 1}`, rule, referenced_by: sha !== null && rubricImages.has(sha) ? "category" : "none" });
       return false;
     }
     return sha === null || used.has(sha) || !asideRefs.has(sha);
   });
 
-  const served: Obj = { ...doc, families: servedFamilies, media_refs: servedMedia };
+  // Une rubrique dont l'image a été retirée n'y renvoie plus (jamais un lien vers des octets non servis).
+  const removedRubricImages = new Set(droppedMedia.filter((m) => m.referenced_by === "category").map((m) => m.sha256));
+  const categories = removedRubricImages.size === 0 || !Array.isArray(doc["categories"]) ? doc["categories"]
+    : doc["categories"].map((c) => (isObj(c) && typeof c["image_sha256"] === "string" && removedRubricImages.has(c["image_sha256"]) ? { ...c, image_sha256: null } : c));
+  const served: Obj = { ...doc, categories, families: servedFamilies, media_refs: servedMedia };
   const residual = shapeProblem(project(served) as unknown as Json);
   if (residual !== null) return { ok: false, rule: residual };
   // Ordre du contrat : family_key croissant, null en dernier (tri stable : les null gardent l'ordre du document).

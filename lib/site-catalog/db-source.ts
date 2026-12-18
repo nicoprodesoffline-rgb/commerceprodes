@@ -64,11 +64,15 @@ function servedDoc(active: ActiveGeneration & { snapshot: object }): object {
   }
   // Dérivé déterministe d'un document vérifié, gelé : mêmes garanties pour la réutilisation de la Generation (select-price).
   if (doc !== active.snapshot) markVerified(doc);
+  const dropped = (label: string, by: "category" | "none"): string => {
+    const rules = read.droppedMedia.filter((m) => m.referenced_by === by).map((m) => m.rule);
+    return `, ${rules.length} ${label}${rules.length > 0 ? ` (${tally(rules)})` : ""}`;
+  };
   if (read.setAside.length > 0 || read.droppedMedia.length > 0) {
     console.warn(`[site-catalog] génération ${active.catalogue_sequence} : ${read.setAside.length} famille(s) mise(s) de côté` +
       (read.setAside.length > 0 ? ` (${tally(read.setAside.map((s) => s.rule))})` : "") +
-      `, ${read.droppedMedia.length} média(s) non référencé(s) fautif(s) retiré(s)` +
-      (read.droppedMedia.length > 0 ? ` (${tally(read.droppedMedia.map((m) => m.rule))})` : ""));
+      dropped("image(s) de rubrique fautive(s) retirée(s), rubrique servie sans elle", "category") +
+      dropped("média(s) non référencé(s) fautif(s) retiré(s)", "none"));
   }
   lastSetAside = { catalogue_sequence: active.catalogue_sequence, set_aside: read.setAside };
   servedDocs.set(active.snapshot, doc);

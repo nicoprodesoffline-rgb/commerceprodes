@@ -12,7 +12,7 @@ import { countQuoteSubmit } from "../site-metrics/store";
 import { Generation, MAX_BYTES, selectPrice, validateOrderSubmit, validateQuoteRequest, type BusinessResult } from "../../c0/ts/src/business";
 import { isHex64, isToken } from "../../c0/ts/src/formats";
 import { canonicalBytes, digest, isObject, parseBytes, type Json, type JsonObject } from "../../c0/ts/src/jsonc";
-import { asV1 } from "../site-catalog/v1-view";
+import { asV1, tolerantRead } from "../site-catalog/v1-view";
 import { displayName } from "../site-catalog/display-name";
 import { isShown } from "../site-catalog/variant-choice";
 import { QUOTE_ONLY_CODE, isQuoteOnlyRate } from "../site-catalog/quote-only";
@@ -247,7 +247,9 @@ export async function submitRequest(deps: RequestDeps, kind: RequestKind, bytes:
         return await finish(json(httpStatusFor([QUOTE_ONLY_CODE]), { ...base, durable: false, accepted: false, outcome: "REJECTED", error_codes: [QUOTE_ONLY_CODE], superseded_by: {}, verdict: null }), { operation, outcome: "REJECTED", error_codes: [QUOTE_ONLY_CODE] });
       }
       // (4) Montants calculés ICI (jamais ceux du navigateur) : lignes, livraison, totaux.
-      const index = catalogueIndex(active.snapshot);
+      // Libellés et lots : le document SERVI (familles mises de côté retirées), comme les prix lus par `asV1` (revue QA de la lecture tolérante, P2).
+      const served = tolerantRead(active.snapshot);
+      const index = catalogueIndex(served.ok ? served.doc : active.snapshot);
       const eventLines: EventLine[] = [];
       for (const l of c0Lines) {
         const priced = kind === "order" ? true : l["priced"] === true;
