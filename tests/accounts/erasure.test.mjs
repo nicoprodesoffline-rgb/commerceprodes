@@ -240,7 +240,7 @@ test('effacer son compte : réauthentification, tout supprimé d’un coup, suiv
   const notes=(await readdir(dir)).filter(f=>f.startsWith('compte-effacement-'));
   assert.equal(notes.length,1);
   const eml=await readFile(path.join(dir,notes[0]),'utf8');
-  assert.match(Buffer.from(eml.split('\r\n\r\n')[1].replace(/\s/g,''),'base64').toString(),/Destinataire d'essai : alice\.effacement@example\.invalid\n\nVotre compte PRODES est effacé/);
+  assert.match(Buffer.from(eml.split('\r\n\r\n')[1].replace(/\s/g,''),'base64').toString(),/Destinataire d'essai : alice\.effacement@example\.invalid\n\nVotre compte PRODES est effacé, ainsi que vos coordonnées dans vos demandes\./,'compte avec des demandes : le texte long');
   assert.deepEqual(await traces(alice),[],'plus aucune trace de l’adresse en base');
   const queued=(await pool.query('SELECT name, due_at FROM site_account_erasure_file')).rows;
   assert.equal(queued.length,1); assert.equal(queued[0].name,notes[0]);
@@ -275,6 +275,9 @@ test('deuxième preuve active : le code est exigé ; compte sans demande : aucun
  assert.equal(await orders(),beforeOrders,'aucun ordre pour la Factory');
  assert.equal(await notes(),beforeNotes+1,'le message « effacé » est écrit tout de suite, sans attendre d’accusé');
  assert.deepEqual(await traces(carla),[],'l’adresse n’est gardée dans aucune table');
+ const bodies=await Promise.all((await readdir(dir)).filter(f=>f.startsWith('compte-effacement-')).map(async f=>Buffer.from((await readFile(path.join(dir,f),'utf8')).split('\r\n\r\n')[1].replace(/\s/g,''),'base64').toString()));
+ const mine=bodies.find(b=>b.includes(carla));
+ assert.equal(mine,`Destinataire d'essai : ${carla}\n\nVotre compte PRODES est effacé.`,'compte sans demande : la phrase courte, rien sur des demandes');
  assert.match(readFileSync(path.join(root,'components/account/account-erasure.tsx'),'utf8'),/has\("effectue"\)/);
 });
 
