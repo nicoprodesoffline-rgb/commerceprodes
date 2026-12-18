@@ -111,7 +111,9 @@ async function scan(pool: Pool, env: Env, now: Date, report: PurgeReport, transp
         const due = new Date(Math.max(row.activity.getTime() + INACTIVE_DAYS * DAY, now.getTime() + WARNING_DAYS * DAY));
         if (!transport || await warn(pool, env, row, due, now, transport)) report.warned.push(row.id);
       } else if (now >= row.due_at! && now.getTime() >= row.delivered_at.getTime() + WARNING_DAYS * DAY) {
-        if (!transport || await eraseAccount(pool, env, row.id, stillDue(row.id, row.activity))) report.purged.push(row.id);
+        // Sans transport réel, rien n’est « effacé » : le compte reste en attente. Seul l’essai à blanc liste ce qui le serait.
+        if (!transport) (report.state === "sans_envoi_reel" ? report.waiting : report.purged).push(row.id);
+        else if (await eraseAccount(pool, env, row.id, stillDue(row.id, row.activity))) report.purged.push(row.id);
       } else report.waiting.push(row.id);
     } catch {
       report.failed.push(row.id);
