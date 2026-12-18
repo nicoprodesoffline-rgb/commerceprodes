@@ -4,9 +4,15 @@ import { NO_AXIS_VALUE, axisValue, money, parisDate, price, totalBasisLabel, uni
 import { packValue } from "@/lib/site-catalog/conditionnement";
 import { lotText } from "@/lib/site-requests/amounts";
 import { shortRef } from "@/lib/site-catalog/short-ref";
+import { ReceiptAmounts } from "@/components/checkout/receipt-amounts";
+import type { Totals } from "@/components/checkout/submit";
 
 type ReceiptLine = { item_label?: string; lot?: { bought: number; free: number } | null; line_tva?: string | null; public_item_key: string; variant_axes: Record<string, string>; quantity: number; priced?: boolean; unit_amount?: string | null; tax_basis_or_status?: string | null; line_total?: string | null };
-export type ReceiptData = { lines?: ReceiptLine[]; total_amount?: string | null; created_at_utc?: string; catalogue_sequence?: number | null };
+export type ReceiptData = {
+  lines?: ReceiptLine[]; total_amount?: string | null; created_at_utc?: string; catalogue_sequence?: number | null;
+  /** Montants et livraison FIGÉS à l'envoi (demandes avec coordonnées) ; absents d'un ancien reçu. */
+  amounts?: Totals | null; delivery?: { option: string; label: string; amount_ht: string; amount_tva: string } | null;
+};
 
 /** Données figées renvoyées par le serveur, communes à l'envoi et à la consultation. Aucun total recalculé. */
 export function ReceiptDetails({ receipt, isOrder, hideTotal = false }: { receipt: ReceiptData; isOrder: boolean; hideTotal?: boolean }) {
@@ -15,6 +21,8 @@ export function ReceiptDetails({ receipt, isOrder, hideTotal = false }: { receip
   const bases = lines.filter((l) => l.unit_amount).map((l) => l.tax_basis_or_status);
   const common = uniformBasis(bases);
   const anyPack = lines.some((l) => packValue(l.variant_axes) !== null); // conditionnement : montant de l'article entier, pas un prix unitaire
+  // Reçu relu (/recu) : les totaux figés, comme à la confirmation (qui les affiche au-dessus : `hideTotal`). Ancien reçu sans montants : rien d'inventé.
+  const amounts = !hideTotal && receipt.amounts ? receipt.amounts : null;
   // Q18-047 : le nom du produit, figé dans le reçu au moment de la demande (`item_label`). Un ancien reçu sans nom figé garde sa variante, rien d'inventé.
   const named = lines.some((l) => typeof l.item_label === "string" && l.item_label !== "");
   const variantText = (l: ReceiptLine): string =>
@@ -51,9 +59,10 @@ export function ReceiptDetails({ receipt, isOrder, hideTotal = false }: { receip
       </div>
       {receipt.total_amount ? (
         <p className="text-right font-semibold" data-testid="receipt-total">
-          Total {hideTotal ? "des lignes " : ""}{money(receipt.total_amount)} {totalBasisLabel(bases)}
+          Total {hideTotal || amounts ? "des lignes " : ""}{money(receipt.total_amount)} {totalBasisLabel(bases)}
         </p>
       ) : <p className="text-sm text-ink-2">Le montant de cette demande sera précisé sur le devis.</p>}
+      {amounts && <div className="text-right"><ReceiptAmounts amounts={amounts} delivery={receipt.delivery} lines={lines} totalAmount={receipt.total_amount} /></div>}
     </div>
   );
 }
