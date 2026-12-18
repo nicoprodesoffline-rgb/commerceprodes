@@ -90,7 +90,8 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     }
     const done = await eraseAccount(pool, env, user.id);
     if (!done) return refusal(BAD_LOGIN, 401);
-    return expireCookies(response({ state: "en_cours", suivi: `/compte/effacement#suivi=${done.token}` }));
+    // Aucune demande, donc aucun ordre : rien à suivre, c'est fait.
+    return expireCookies(response(done.orders.length ? { state: "en_cours", suivi: `/compte/effacement#suivi=${done.token}` } : { state: "effectue", suivi: "/compte/effacement#effectue=1" }));
   }
   async function consume(req: Request, action: "confirm" | "reset", body: Record<string, unknown>) {
     if (typeof body.token !== "string" || body.token.length > 256 || body.token.length < 20) return refusal("Lien invalide ou périmé. Demandez un nouveau lien.", 400);

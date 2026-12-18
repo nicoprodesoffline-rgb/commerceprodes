@@ -67,7 +67,10 @@ export function AccountErasureStatus() {
   const [link, setLink] = useState("");
   const [copied, setCopied] = useState("");
   useEffect(() => {
-    const token = new URLSearchParams(window.location.hash.slice(1)).get("suivi") ?? "";
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    // Compte sans aucune demande : effacé d'un coup, sans lien de suivi ni date gardée.
+    if (hash.has("effectue")) { setState({ state: "effectue", requested_at: "" }); return; }
+    const token = hash.get("suivi") ?? "";
     setLink(window.location.href);
     if (!token) { setMessage("Ouvrez le lien de suivi complet qui vous a été donné à l’effacement du compte."); return; }
     post("effacement", { suivi: token }).then(r => { if (r.ok) setState(r.data as State); else setMessage(typeof r.data.message === "string" ? r.data.message : "Réessayez dans un instant."); });
@@ -77,10 +80,10 @@ export function AccountErasureStatus() {
   const done = state.state === "effectue";
   return <section className="mx-auto max-w-2xl" data-testid="account-erasure-status">
     <h1 className="text-3xl">{done ? "Effacement effectué" : "Effacement en cours"}</h1>
-    <p className="mt-4">{done
+    <p className="mt-4">{done && !state.requested_at ? "Votre compte est supprimé." : done
       ? "Votre compte est supprimé, et vos coordonnées sont effacées de vos demandes, sur le site et chez PRODES. Les numéros et montants de vos demandes restent chez PRODES."
       : "Votre compte est supprimé du site, et vos coordonnées sont effacées de vos demandes sur le site. PRODES les efface maintenant dans ses propres dossiers ; revenez sur ce lien pour voir la fin."}</p>
-    <p className="mt-3 text-ink-2">Demande faite le {date(state.requested_at)}.</p>
+    {state.requested_at && <p className="mt-3 text-ink-2">Demande faite le {date(state.requested_at)}.</p>}
     {!done && <div className="mt-6 rounded-[9px] bg-surface p-4">
       <p className="font-semibold">Gardez ce lien : c’est le seul moyen de suivre l’effacement.</p>
       <p className="mt-2 break-all font-mono text-sm">{link}</p>

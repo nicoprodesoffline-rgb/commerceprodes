@@ -75,6 +75,9 @@ export async function erasureHousekeeping(pool: Pool, env: Env = process.env): P
  * Efface le compte `userId` (session déjà vérifiée et réauthentifiée par l'appelant, ou purge après préavis). `guard` est relu une fois le
  * compte verrouillé. `null` : le compte n'existe plus, ou la garde a refusé. `notify: false` : aucune adresse gardée, donc aucun message
  * « effacement effectué » (inscription jamais confirmée : l'adresse n'a jamais été prouvée).
+ *
+ * Contrat : un compte sans aucune demande liée est effacé SANS ordre vers la Factory (`orders` vide au retour) ; la liste est lue dans la
+ * même transaction que la suppression, la clôture n'attend aucun accusé, et le message de fin est écrit tout de suite.
  */
 export async function eraseAccount(pool: Pool, env: Env, userId: string, guard?: (client: PoolClient) => Promise<boolean>, { notify = true }: { notify?: boolean } = {}): Promise<ErasureResult | null> {
   const client = await pool.connect();
@@ -96,8 +99,8 @@ export async function eraseAccount(pool: Pool, env: Env, userId: string, guard?:
     const token = randomBytes(32).toString("base64url");
     const statusHash = hash(token);
     const orders: string[] = [];
-    // Un ordre par tranche de 500 références (contrat) ; un compte sans demande donne un ordre vide.
-    for (let start = 0; start === 0 || start < refs.length; start += MAX_REFS) {
+    // Un ordre par tranche de 500 références (contrat) ; aucune demande : aucun ordre.
+    for (let start = 0; start < refs.length; start += MAX_REFS) {
       const { rows } = await client.query<{ order_id: string }>(
         `INSERT INTO site_account_erasure (order_id, requested_at, request_refs, status_hash)
            SELECT 'AE-' || to_char(now() AT TIME ZONE 'UTC', 'YYYY') || '-' || lpad(nextval('site_account_erasure_number')::text, 6, '0'),
@@ -112,6 +115,7 @@ export async function eraseAccount(pool: Pool, env: Env, userId: string, guard?:
     if (notify) await keepAddressForNotice(client, statusHash, row.email);
     await client.query("COMMIT");
     client.release(); released = true;
+    if (notify && orders.length === 0) await writeNoticeNow(pool, env, statusHash);
     await erasureHousekeeping(pool, env);
     return { token, orders };
   } catch (error) {
@@ -185,6 +189,21 @@ async function writeNotice(client: PoolClient, env: Env, statusHash: string): Pr
     }
   }
   return file;
+}
+
+/** Sans ordre, pas d'accusé à attendre : le message part après la suppression. Un échec ne la défait pas ; l'adresse s'oublie à sept jours. */
+async function writeNoticeNow(pool: Pool, env: Env, statusHash: string): Promise<void> {
+  const client = await pool.connect();
+  let written: string | null = null;
+  try {
+    await client.query("BEGIN");
+    written = await writeNotice(client, env, statusHash);
+    await client.query("COMMIT");
+  } catch {
+    await client.query("ROLLBACK").catch(() => undefined);
+    if (written) await unlink(/* turbopackIgnore: true */ written).catch(() => undefined);
+    console.error("[site-accounts] ACCOUNT_ERASURE_NOTICE_DEFERRED");
+  } finally { client.release(); }
 }
 
 /** L'accusé de la Factory pour un ordre. Le même accusé renvoyé est accepté de nouveau ; un autre accusé pour un ordre fermé est refusé. */

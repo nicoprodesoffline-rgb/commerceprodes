@@ -59,7 +59,7 @@ after(async()=>{if(pool) await pool.end(); if(created) await admin.query(`DROP D
 
 const H='a'.repeat(64);
 let seq=0;
-async function request(kind,email,{pdf=false}={}){
+async function request(kind,email,{pdf=false,acked=true}={}){
  seq++; const ref=`${kind==='order'?'O':'Q'}-effacement-${seq}`; const number=`${kind==='order'?'CMD':'DEV'}-2026-${String(seq).padStart(6,'0')}`;
  const contact={organisation:'Mairie fictive',name:`Personne ${seq}`,email,phone:null};
  const client=await pool.connect();
@@ -67,12 +67,12 @@ async function request(kind,email,{pdf=false}={}){
   await client.query('BEGIN');
   const table=kind==='order'?'site_order':'site_quote_request', col=kind==='order'?'order_ref':'quote_ref';
   if(kind==='order') { const o=await client.query(`INSERT INTO site_order (order_ref,idempotency_key,request_fingerprint,catalogue_sequence,contact,currency,total_amount,total_cents,status,access_token_sha256,created_at_utc,number,privacy_notice,amounts,acked_at,document_kind,document_pdf,document_sha256,document_deposited_at)
-    VALUES ($1,$2,$3,1,$4,'EUR','20.00',2000,'RECEIVED',$3,'2026-11-02T10:00:00Z',$5,'v1',$6,now(),$7,$8,$9,$10) RETURNING id`,
+    VALUES ($1,$2,$3,1,$4,'EUR','20.00',2000,'RECEIVED',$3,'2026-11-02T10:00:00Z',$5,'v1',$6,${acked?'now()':'NULL'},$7,$8,$9,$10) RETURNING id`,
     [ref,`idem-${ref}`,H,contact,number,{total_ht:'20.00',total_tva:'4.00',total_ttc:'24.00'},pdf?'bon_de_commande':null,pdf?Buffer.from(`%PDF-1.4 ${ref}`):null,pdf?H:null,pdf?new Date():null]);
    await client.query(`INSERT INTO site_order_line (order_id,line_no,public_item_key,variant_axes,quantity,catalogue_sequence,rate_id,unit_amount,unit_cents,currency,tax_basis_or_status,offer_price_version_public,line_total,line_total_cents,item_label)
     VALUES ($1,1,'PI-012345678','{}',2,1,'rate-1','10.00',1000,'EUR','HT','v1','20.00',2000,'Article fictif')`,[o.rows[0].id]);
   } else { const q=await client.query(`INSERT INTO site_quote_request (quote_ref,idempotency_key,request_fingerprint,contact,status,access_token_sha256,created_at_utc,number,privacy_notice,amounts,acked_at,document_kind,document_pdf,document_sha256,document_deposited_at)
-    VALUES ($1,$2,$3,$4,'RECEIVED',$3,'2026-11-01T10:00:00Z',$5,'v1',$6,now(),$7,$8,$9,$10) RETURNING id`,
+    VALUES ($1,$2,$3,$4,'RECEIVED',$3,'2026-11-01T10:00:00Z',$5,'v1',$6,${acked?'now()':'NULL'},$7,$8,$9,$10) RETURNING id`,
     [ref,`idem-${ref}`,H,contact,number,{total_ht:'10.00',total_tva:'2.00',total_ttc:'12.00'},pdf?'demande_de_devis':null,pdf?Buffer.from(`%PDF-1.4 ${ref}`):null,pdf?H:null,pdf?new Date():null]);
    await client.query(`INSERT INTO site_quote_line (quote_id,line_no,public_item_key,variant_axes,quantity,priced,item_label) VALUES ($1,1,'PI-012345678','{}',2,false,'Article fictif')`,[q.rows[0].id]);
   }
@@ -281,8 +281,8 @@ test('deuxième preuve active : le code est exigé ; compte sans demande : aucun
 test('compte avec une demande encore non lue par la Factory, jamais ouverte dans le compte : ordre normal avec sa référence', async()=>{
  const dina='dina.effacement@example.invalid';
  const cookies=await account(dina);
- const q=await request('quote_request',dina);
- await pool.query('UPDATE site_quote_request SET acked_at=NULL WHERE quote_ref=$1',[q.ref]);
+ const q=await request('quote_request',dina,{acked:false});
+ assert.equal((await pool.query('SELECT acked_at FROM site_quote_request WHERE quote_ref=$1',[q.ref])).rows[0].acked_at,null);
  const r=await call('effacer',{body:{password},cookies}); assert.equal(r.status,200); assert.equal(r.body.state,'en_cours');
  assert.ok((await readOrders()).doc.orders.some(o=>o.request_refs.includes(q.ref)));
 });
