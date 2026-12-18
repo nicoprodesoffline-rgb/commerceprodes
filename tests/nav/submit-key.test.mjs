@@ -97,3 +97,13 @@ test("après un reçu : la même commande renvoyée volontairement part avec une
   await again.send("/api/site/order", order("11.00", 7), extras("132.00"));
   assert.notEqual(keyOf(posted[3]), keyOf(posted[1]), "ni dans un autre chargement de la page");
 });
+
+// Revue QA (lot SIRET, P3) : le type de client n'est pas gardé par le serveur ; il n'entre pas dans la clé d'envoi.
+test("réponse perdue puis profil changé (Entreprise → Collectivité) : même clé, une seule commande", async () => {
+  const h = harness();
+  const s = new (h.reload().Submitter)();
+  await s.send("/api/site/order", order("11.00", 7), { ...extras("132.00"), customer_type: "entreprise" });
+  await s.send("/api/site/order", order("11.00", 7), { ...extras("132.00"), customer_type: "collectivite" });
+  assert.equal(keyOf(h.posted[1]), keyOf(h.posted[0]));
+  assert.equal(h.posted[1].extras.customer_type, "collectivite", "le type envoyé reste celui de l'écran");
+});

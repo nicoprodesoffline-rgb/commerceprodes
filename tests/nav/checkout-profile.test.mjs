@@ -199,3 +199,16 @@ test("Entreprise : SIRET facultatif (vide accepté), envoyé avec customer_type 
   assert.equal(p.seen.sent.length, 1);
   assert.equal(p.seen.sent[0].e.customer_type, "particulier");
 });
+
+test("message SIRET relié au champ par aria-describedby (revue QA, lot SIRET)", async () => {
+  const o = filled("Collectivité");
+  let t = o.render();
+  await submitForm(t);
+  t = o.render();
+  const input = siretInput(t);
+  const id = input.props["aria-describedby"];
+  assert.ok(id, "aria-describedby posé");
+  const message = nodes(t, (n) => n.props?.id === id)[0];
+  assert.ok(message, "l'élément décrit existe");
+  assert.match(text(message), /SIRET : obligatoire pour une collectivité/);
+});
