@@ -7,6 +7,7 @@ import { refreshAccountTexts } from "./texts";
 import { checkTurnstile } from "./turnstile";
 import { accountRequestsEnabled, linkRequests, listRequests, readDocument, readRequest } from "./requests";
 import { BOOK_WRITES, accountBookEnabled, addAddress, checkBookWrite, readBook, removeAddress, updateAddress, updateProfile } from "./book";
+import { ERASURE_CLOSED, eraseAccount, erasureEnabled, erasureState } from "./erasure";
 import { accountLimit } from "../site-ratelimit/accounts";
 import { CART_BODY_LIMIT, accountCartEnabled, ownerToken, parseCartBody, readCart, saveCart } from "./cart";
 import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
@@ -18,7 +19,11 @@ const REGISTERED = "Si cette adresse peut ouvrir un compte, nous venons de vous 
 const totpQr = (uri: string): string => `data:image/svg+xml;base64,${Buffer.from(renderSVG(uri, { border: 2 })).toString("base64")}`;
 const BAD_LOGIN = "Connexion refusée. Vérifiez vos informations ou retrouvez votre accès.";
 const TEMPORARY = "Service momentanément indisponible, réessayez dans un instant.";
-const POSTS = new Set(["register", "login", "logout", "request-reset", "resend-confirm", "confirm", "reset", "two-factor/enable", "two-factor/disable", "two-factor/verify-totp", "two-factor/verify-backup-code", "two-factor/generate-backup-codes"]);
+// Cercle C, PR 8 : la fermeture du compte exige le mot de passe, et le code quand la deuxième preuve est active.
+const REAUTH = "Mot de passe ou code refusé : votre compte n’est pas effacé.";
+const REAUTH_CODE = "Saisissez aussi le code de votre application, ou un code de secours.";
+const UNKNOWN_LINK = "Ce lien de suivi est inconnu. Vérifiez l’adresse complète du lien.";
+const POSTS = new Set(["effacer", "effacement", "register", "login", "logout", "request-reset", "resend-confirm", "confirm", "reset", "two-factor/enable", "two-factor/disable", "two-factor/verify-totp", "two-factor/verify-backup-code", "two-factor/generate-backup-codes"]);
 const PADDED = new Set(["register", "login", "request-reset", "resend-confirm"]);
 const response = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { "cache-control": "no-store", "pragma": "no-cache" } });
 const refusal = (message: string, status: number): Response => response({ message }, status);
@@ -56,6 +61,36 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
     const touched = await pool.query('UPDATE site_account_session SET "lastSeenAt"=now() WHERE id=$1 AND "expiresAt">now() AND "createdAt">now()-interval \'7 days\' AND "lastSeenAt">now()-interval \'1 day\' RETURNING id', [data.session.id]);
     if (!touched.rowCount) { await pool.query('DELETE FROM site_account_session WHERE id=$1', [data.session.id]); return { result, data: null }; }
     return { result, data };
+  }
+  /** Les cookies du compte, rendus caducs avec la session supprimée (les noms de BetterAuth avec le préfixe du site). */
+  function expireCookies(target: Response): Response {
+    const secure = accountConfig(env).secure;
+    for (const name of ["session_token", "two_factor", "dont_remember"]) {
+      for (const full of [`prodes-account.${name}`, ...(secure ? [`__Secure-prodes-account.${name}`] : [])]) {
+        target.headers.append("set-cookie", `${full}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`);
+      }
+    }
+    return target;
+  }
+  /** Fermer son compte : session confirmée, mot de passe revérifié, code exigé si la deuxième preuve est active ; puis tout d'un coup. */
+  async function erase(req: Request, body: Record<string, unknown>): Promise<Response> {
+    if (!erasureEnabled(env)) return refusal(ERASURE_CLOSED, 404);
+    const state = await session(req);
+    const user = state.data?.user as { id: string; twoFactorEnabled?: boolean } | undefined;
+    if (!user) return refusal(BAD_LOGIN, 401);
+    if (typeof body.password !== "string" || !body.password || body.password.length > 128) return refusal(REAUTH, 401);
+    const cookie = req.headers.get("cookie");
+    try { await getAuth().api.verifyPassword({ body: { password: body.password }, headers: new Headers(cookie ? { cookie } : {}) }); }
+    catch { return refusal(REAUTH, 401); }
+    if (user.twoFactorEnabled) {
+      const code = typeof body.code === "string" ? body.code.trim() : "";
+      if (!code || code.length > 64) return refusal(REAUTH_CODE, 401);
+      const checked = await invoke(body.backup === true ? "two-factor/verify-backup-code" : "two-factor/verify-totp", req, { code, trustDevice: false });
+      if (!checked.ok) return refusal(REAUTH, 401);
+    }
+    const done = await eraseAccount(pool, env, user.id);
+    if (!done) return refusal(BAD_LOGIN, 401);
+    return expireCookies(response({ state: "en_cours", suivi: `/compte/effacement#suivi=${done.token}` }));
   }
   async function consume(req: Request, action: "confirm" | "reset", body: Record<string, unknown>) {
     if (typeof body.token !== "string" || body.token.length > 256 || body.token.length < 20) return refusal("Lien invalide ou périmé. Demandez un nouveau lien.", 400);
@@ -131,6 +166,13 @@ export function createAccountService(pool: Pool, env: Env, challenge: typeof che
       await refreshAccountTexts(pool);
     }
     if (action === "confirm" || action === "reset") return consume(req, action, body);
+    if (action === "effacer") return erase(req, body);
+    if (action === "effacement") {
+      if (!erasureEnabled(env)) return refusal(ERASURE_CLOSED, 404);
+      const token = typeof body.suivi === "string" ? body.suivi : "";
+      const found = token.length >= 20 && token.length <= 128 ? await erasureState(pool, token, env) : null;
+      return found ? response(found) : refusal(UNKNOWN_LINK, 404);
+    }
     if (action === "register") {
       const user = registration(body); if (!user) return refusal("Complétez le nom, l’e-mail, le téléphone, votre catégorie et un mot de passe de 15 à 128 caractères.", 400);
       const result = await invoke("sign-up/email", req, user);
