@@ -14,7 +14,7 @@ import type { PreviewJson } from "@/lib/site-business/client-types";
 import type { PublicCommerce } from "@/lib/site-commerce/public";
 
 /**
- * Total des lignes chiffrées, SEULE source du montant « Total hors taxes (lignes) » du récapitulatif et du total du panier et du tiroir (décision (b) d'EC, recette
+ * Total des lignes chiffrées, SEULE source du montant « Total des articles HT » du récapitulatif et du total du panier et du tiroir (décision (b) d'EC, recette
  * visuelle du 13/12) : somme en centimes entiers des `line_total` que l'aperçu renvoie pour ses lignes acceptées (validate.ts les calcule et garde le total d'un aperçu
  * partiel). Aucun prix recalculé. `null` si aucune ligne n'est chiffrée ou si une ligne acceptée n'a pas de `line_total`.
  */
@@ -59,7 +59,7 @@ export function TaxTotals({ preview, commerce, option = "incluse", appointmentHi
   }
   return (
     <dl className="border-t border-line bg-surface px-3 py-3 text-sm" data-testid="tax-totals">
-      <div className="flex justify-between gap-2"><dt>Total hors taxes</dt><dd className="tabular" data-testid="total-ht-lines">{linesTotal === null ? "—" : money(linesTotal)}</dd></div>
+      <div className="flex justify-between gap-2"><dt>Total des articles HT</dt><dd className="tabular" data-testid="total-ht-lines">{linesTotal === null ? "—" : money(linesTotal)}</dd></div>
       <div className="flex justify-between gap-2">
         <dt>{option !== DELIVERY_APPOINTMENT && appointmentHint ? "Livraison" : delivery.label}</dt>
         <dd className="tabular" data-testid="delivery-line">{option === DELIVERY_APPOINTMENT ? `${money(delivery.amount_ht)} HT` : "incluse"}</dd>

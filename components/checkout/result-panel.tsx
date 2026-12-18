@@ -44,7 +44,7 @@ export function ResultPanel({ outcome, onRetry, cartKept = false, cartOrderable 
         )}
         {outcome.amounts && !unqualified && (
           <p className="mt-1 text-sm" data-testid="receipt-amounts">
-            Total hors taxes {money(outcome.amounts.total_ht)} · TVA {money(outcome.amounts.total_tva)} · <strong>Total toutes taxes comprises {money(outcome.amounts.total_ttc)}</strong>
+            Total hors taxes {money(outcome.amounts.total_ht)} · TVA {money(outcome.amounts.total_tva)} · <strong>Total TTC {money(outcome.amounts.total_ttc)}</strong>
             {outcome.amounts.excludes_quote_lines ? " (hors lignes sur devis)" : ""}
           </p>
         )}
