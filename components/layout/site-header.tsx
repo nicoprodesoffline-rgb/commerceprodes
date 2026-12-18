@@ -25,7 +25,7 @@ export function SiteHeader({ categories, shop = DEFAULT_SHOP, shopEntries = [], 
             <Image src="/logo-prodes.png" alt="" width={37} height={37} priority />
             <span>PRODES</span>
           </Link>
-          <Suspense fallback={null}><LiveSearch /></Suspense>
+          <Suspense fallback={<div className="site-search invisible" aria-hidden="true" data-testid="search-placeholder" />}><LiveSearch /></Suspense>
           <HeaderActions quoteHref={quoteHref} />
         </div>
       </div>
