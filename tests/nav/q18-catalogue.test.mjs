@@ -81,6 +81,9 @@ test("Q18-030 : recherche, prix et promotion seulement ; taux réels arrondis à
   assert.equal(cards(list("prix-promo", { promo: ["25", "33"] })), 3);
   assert.equal(cards(list("prix-promo", { promo: "99" })), 9, "taux inconnu : ignoré");
   assert.equal(cards(list("prix-promo", { q: "borne" })), 1);
+  assert.match(list("prix-promo", { q: "borne" }), /data-testid="active-filters"><li>Recherche : borne<\/li>/, "la recherche en cours est citée");
+  assert.match(list("prix-promo", { q: "borne" }), /href="\/x" class="cx-link" data-testid="filters-reset"|data-testid="filters-reset"[^>]*href="\/x"/, "« Réinitialiser » l'efface comme les autres");
+  assert.doesNotMatch(list("prix-promo", { q: "   " }), /data-testid="active-filters"/);
   assert.match(list("prix-promo", { q: "introuvable" }), /Aucune famille ne correspond à ces filtres\./);
   assert.equal(cards(list("tout", { q: "borne" })), 9, "les autres collections n'ont pas de recherche");
 });
@@ -97,6 +100,7 @@ test("Q18-026, 029, 030 : les pages demandent le bon jeu de filtres ; le bandeau
   const gamme = read("app/gamme-pro-intens/page.tsx");
   assert.match(gamme, /filterSet="aucun"/);
   assert.match(gamme, /<h1 id="gamme-h">Gamme PRO-INTENS®<\/h1>/);
+  assert.match(gamme, /\{ label: "Gamme PRO-INTENS®" \}/, "le fil d'Ariane porte aussi le ®");
   assert.doesNotMatch(gamme.replace(/\/\*[\s\S]*?\*\//g, ""), /Notre gamme propriétaire|Chorus Pro|NF certifié|gamme-count/);
   assert.match(read("app/nouveautes/page.tsx"), /filterSet="prix-promo"/);
 });

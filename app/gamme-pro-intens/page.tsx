@@ -55,7 +55,7 @@ export default async function ProIntensPage({ searchParams }: { searchParams: Pr
   }
   return (
     <div className="cx-main">
-      <Breadcrumbs items={[{ label: "Accueil", href: "/" }, { label: "Gamme PRO-INTENS" }]} />
+      <Breadcrumbs items={[{ label: "Accueil", href: "/" }, { label: "Gamme PRO-INTENS®" }]} />
       <section className="v5-range" aria-labelledby="gamme-h" data-testid="range-banner">
         <div>
           <h1 id="gamme-h">Gamme PRO-INTENS®</h1>

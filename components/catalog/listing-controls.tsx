@@ -14,6 +14,7 @@ import type { CatalogBasis } from "@/lib/site-catalog/basis";
  */
 export function ListingControls({ formId, action, query, hidden, filters, choice, basis, search }: { formId: string; action: string; query: ListingQuery; hidden?: Record<string, string>; filters?: AnyFilterGroup[]; choice?: FilterChoice; basis?: CatalogBasis; search?: string }) {
   const active: string[] = [];
+  if (search?.trim()) active.push(`Recherche : ${search.trim()}`);
   if (query.min !== null) active.push(`Prix ≥ ${money(`${query.min / 100n}.${String(query.min % 100n).padStart(2, "0")}`)}`);
   if (query.max !== null) active.push(`Prix ≤ ${money(`${query.max / 100n}.${String(query.max % 100n).padStart(2, "0")}`)}`);
   for (const g of filters ?? []) for (const v of choice?.[g.param] ?? []) if (g.options.some((o) => o.value === v)) active.push(`${g.label} : ${g.options.find((o) => o.value === v)?.text ?? v}`);
