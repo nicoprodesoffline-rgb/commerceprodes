@@ -1,4 +1,4 @@
-// site_events.publication.v1 (docs/contracts/site_events_publication_v1.md) : le jeu d'essai commun de 19 cas (copie à l'identique du
+// site_events.publication.v1 (docs/contracts/site_events_publication_v1.md) : le jeu d'essai commun de 20 cas (copie à l'identique du
 // jeu de la Factory) joué tel quel en TypeScript, mêmes verdicts que la référence Python ; puis le constructeur du site : liste vide,
 // liste lue, coupe en parties de 262 144 octets au plus, mêmes octets de payload à la relecture, aucune valeur fautive ni nom ni prix.
 import { test } from "node:test";
@@ -18,9 +18,10 @@ const parse = (bytes) => JSON.parse(new TextDecoder().decode(bytes));
 const SHA = "2a998fb3f96ea5e5d7bc69ae552931d8b9a28d441a3f2c72cd909c1f3cbcaec8";
 const NOW = "2026-12-18T10:00:00Z";
 
-test("jeu d'essai commun : 19 cas, mêmes verdicts que Python (accepted, outcome, error_codes, rules)", () => {
+test("jeu d'essai commun : 20 cas (rule_not_a_text compris), mêmes verdicts que Python (accepted, outcome, error_codes, rules)", () => {
   const files = readdirSync(CASES).filter((name) => name.endsWith(".json")).sort();
-  assert.equal(files.length, 19);
+  assert.equal(files.length, 20);
+  assert.ok(files.includes("rule_not_a_text.json"), "une règle qui n'est pas un texte : refusée, jamais une panne");
   for (const file of files) {
     const c = JSON.parse(readFileSync(path.join(CASES, file), "utf8"));
     const got = ev.validateEvent(enc(c.event_text), c.consumed);
