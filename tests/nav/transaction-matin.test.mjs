@@ -61,11 +61,12 @@ test("(b) panier partiel : le total des lignes chiffrées est celui de l'aperçu
   assert.equal(pricedTotalWithBasis({ ...partial, lines: [quote(KEYS[2])] }), null);
 });
 
-test("(c) récapitulatif du panier : « Livraison incluse », sans rappel de l'option sur rendez-vous (Q18-036) ; « Total hors taxes » et « Total TTC »", () => {
+test("(c) récapitulatif du panier : « Livraison incluse », sans rappel de l'option sur rendez-vous (Q18-036) ; « Total des articles HT » et « Total TTC »", () => {
   const cart = textContent(renderToStaticMarkup(React.createElement(TaxTotals, { preview: partial, commerce, appointmentHint: true })));
   assert.match(cart, /Livraison\s*incluse/);
   assert.doesNotMatch(cart, /sur rendez-vous|45,00|\(lignes\)|toutes taxes comprises/);
-  assert.match(cart, /Total hors taxes\s*876,15/);
+  assert.match(cart, /Total des articles HT\s*876,15/);
+  assert.doesNotMatch(cart, /Total hors taxes/, "ce libellé désigne ailleurs le HT livraison comprise : jamais ici");
   assert.match(cart, /Total TTC\s*[\d\s]+,\d\d\s€ TTC/);
   const htLines = [priced(KEYS[0], "210.00", "840.00", 4)];
   const ht = textContent(renderToStaticMarkup(React.createElement(CartLines, { lines: lines.slice(0, 1), preview: { ...partial, accepted: true, lines: htLines }, loading: false, editable: false })));
