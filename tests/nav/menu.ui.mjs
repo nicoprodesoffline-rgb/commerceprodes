@@ -110,7 +110,7 @@ describe("3 niveaux", () => {
         await p.keyboard.press("Tab");
         assert.equal(await p.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Rechercher dans les rubriques", "premier Tab : recherche des rubriques");
         await p.keyboard.press("Tab");
-        assert.equal(await p.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Fermer le catalogue", "puis le bouton de fermeture, nommé");
+        assert.equal(await p.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Fermer le menu Nos produits", "puis le bouton de fermeture, nommé");
         await p.keyboard.press("Tab");
         assert.deepEqual(await p.evaluate(() => [document.activeElement?.classList.contains("mega-root"), document.activeElement?.getAttribute("aria-expanded")]), [true, "true"], "puis le premier univers, ouvert et annoncé (aria-expanded)");
         assert.match(await p.evaluate(() => document.activeElement?.textContent ?? ""), /Mobilier/, "premier univers : Mobilier");
