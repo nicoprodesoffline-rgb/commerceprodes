@@ -11,7 +11,7 @@ import path from 'node:path';
 import pg from 'pg';
 import { migrate } from '../../scripts/db/migrate.mjs';
 const require=createRequire(import.meta.url);
-const { purgeInactiveAccounts }=require('../../.accounts-build/lib/site-accounts/purge.js');
+const { purgeInactiveAccounts, recordConfirmationDelivery }=require('../../.accounts-build/lib/site-accounts/purge.js');
 const root=path.resolve(import.meta.dirname,'../..');
 
 const baseUrl=process.env.SITE_TEST_DATABASE_URL;
@@ -107,10 +107,11 @@ test('une demande récente, rattachée ou de la même adresse confirmée, compte
  assert.deepEqual((await run(NOW)).warned,[idle.id]);
 });
 
-/** Une inscription jamais confirmée, faite `age` jours avant NOW. */
-async function unconfirmed(age){
+/** Une inscription jamais confirmée, faite `age` jours avant NOW ; lien de confirmation réellement envoyé `linkAge` jours avant NOW (`null` : jamais). */
+async function unconfirmed(age,{linkAge=age}={}){
  const who=await account(age,{verified:false});
  await pool.query('UPDATE site_account_user SET "lastLoginAt"=NULL WHERE id=$1',[who.id]);
+ if(linkAge!==null) await recordConfirmationDelivery(pool,who.id,ago(linkAge));
  return who;
 }
 
@@ -140,6 +141,24 @@ test('sans envoi réel de confirmation : allumée et avec --apply, rien n’est 
  assert.match(logged.join('\n'),/effacement des inscriptions non confirmées impossible : aucun envoi réel de confirmation/);
  assert.doesNotMatch(logged.join('\n'),/@example\.invalid|Personne fictive/);
  const dry=await run(NOW,{apply:false,transport:null}); assert.deepEqual(dry.unconfirmed,[old.id],'l’essai à blanc liste');
+});
+
+test('sans preuve d’envoi du lien pour CETTE inscription : jamais effacée, même très ancienne ; la preuve doit avoir 30 jours', async()=>{
+ await reset();
+ const noLink=await unconfirmed(3000,{linkAge:null}), recent=await unconfirmed(3000,{linkAge:29}), due=await unconfirmed(3000,{linkAge:31});
+ assert.deepEqual((await run(NOW,{apply:false})).unconfirmed,[due.id],'l’essai à blanc ne liste que ce qui serait effacé');
+ assert.deepEqual((await run(NOW)).unconfirmed,[due.id]);
+ assert.deepEqual([await exists(noLink.id),await exists(recent.id),await exists(due.id)],[true,true,false]);
+ assert.deepEqual((await run(later(400))).unconfirmed,[recent.id]); assert.equal(await exists(noLink.id),true);
+});
+
+test('preuve d’envoi du lien : la première heure reste ; une heure non valable est refusée ; elle part avec le compte', async()=>{
+ await reset(); const who=await unconfirmed(100,{linkAge:null});
+ await assert.rejects(recordConfirmationDelivery(pool,who.id,new Date('pas une date')));
+ await recordConfirmationDelivery(pool,who.id,ago(50)); await recordConfirmationDelivery(pool,who.id,ago(1));
+ const rows=()=>pool.query('SELECT delivered_at FROM site_account_confirm_delivery WHERE user_id=$1',[who.id]);
+ assert.deepEqual((await rows()).rows.map(r=>r.delivered_at.toISOString()),[ago(50).toISOString()]);
+ await run(NOW); assert.equal((await rows()).rowCount,0);
 });
 
 test('confirmée à J+10 : jamais effacée par cette règle', async()=>{
