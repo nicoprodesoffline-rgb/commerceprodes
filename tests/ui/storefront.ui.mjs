@@ -359,16 +359,15 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/commande");
-    await page.getByTestId("order-confirm").waitFor();
+    await page.getByTestId("submit").waitFor();
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Collège Exemple");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Gestionnaire");
     await page.locator("#f-email").fill("intendance@example.invalid");
     await page.locator("#f-phone").fill("04 00 00 00 00");
-    assert.equal(await page.getByTestId("submit").isDisabled(), true, "envoi désactivé sans confirmation explicite");
+    assert.equal(await page.getByTestId("order-confirm").count(), 0, "plus de seconde case de confirmation (Q18-040, mis à jour sans exécution ; gate PC du 23/12)");
     await assertNoHScroll(page, "commande 390");
     await shot(page, "U4-commande-avant-confirmation-mobile");
     await fillOrder(page);
-    await page.getByTestId("order-confirm").check();
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").getByRole("heading", { name: "Commande reçue", exact: true }).waitFor();
     const ref = await page.getByTestId("receipt-ref").textContent();
@@ -379,7 +378,9 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.context().close();
   });
 
-  test("U5 — CART_STALE réel : panier sur la génération 1, BC2 active la génération 2 → refus serveur CART_STALE traduit, bannière et blocage, reconfirmation", async () => {
+  // Q18-035 (décision Owner), mis à jour sans exécution ; validé au gate PC du 23/12. Avant : refus CART_STALE, bannière, blocage et reconfirmation.
+  // Désormais : la commande passe sur la génération servie, montants du serveur (ceux du navigateur ignorés), total serveur affiché, aucune bannière.
+  test("U5 — génération changée pendant la commande : commande acceptée au nouveau prix, total serveur affiché, aucune bannière", async () => {
     await scene("F_IDENTITY.activate_gen_a");
     const page = await newPage();
     await page.goto(BASE + "/famille/chaise-pliante?article=PI-000000JVF");
@@ -387,38 +388,25 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/commande");
-    await page.getByTestId("order-confirm").waitFor();
+    await page.getByTestId("submit").waitFor();
+    assert.equal(await page.getByTestId("order-confirm").count(), 0, "plus de seconde case de confirmation (Q18-040)");
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
     await fillOrder(page);
-    await page.getByTestId("order-confirm").check();
     // Nouvelle génération activée par BC2 PENDANT que la page affiche les prix de la génération 1.
     await activateOverHttp(BASE, "F_IDENTITY.activate_gen_b_same_keys");
-    const before = Number((await db.query("SELECT count(*) FROM site_order")).rows[0].count);
-    await page.getByTestId("submit").click();
-    await page.getByTestId("result-refused").waitFor();
-    await page.getByTestId("refusal-codes").locator('[data-code="CART_STALE"]').waitFor();
-    await page.getByTestId("cart-generation-changed").waitFor();
-    assert.equal(await page.getByTestId("submit").isDisabled(), true, "envoi bloqué tant que les nouveaux prix ne sont pas vérifiés");
-    assert.equal(Number((await db.query("SELECT count(*) FROM site_order")).rows[0].count), before, "aucune commande écrite");
-    await shot(page, "U5-cart-stale-refus-banniere");
-    await page.goto(BASE + "/panier");
-    await page.getByTestId("cart-generation-changed").waitFor();
-    assert.equal(await page.getByTestId("go-order").count(), 0, "« Passer commande » absent tant que non vérifié");
-    await shot(page, "U5-panier-catalogue-mis-a-jour");
-    await page.getByRole("button", { name: "J'ai vérifié les nouveaux prix" }).click();
-    await page.getByTestId("go-order").click();
-    await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie");
-    await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
-    await page.locator("#f-email").fill("achats@example.invalid");
-    await fillOrder(page);
-    await page.getByTestId("order-confirm").check();
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").waitFor();
+    assert.equal(await page.getByTestId("cart-generation-changed").count(), 0, "aucune bannière « prix vérifiés »");
     const ref = await page.getByTestId("receipt-ref").textContent();
-    assert.equal((await db.query("SELECT catalogue_sequence::int AS s FROM site_order WHERE order_ref = $1", [ref])).rows[0].s, 2);
-    note(`CART_STALE affiché puis commande ${ref} reçue sur la génération 2`);
+    const row = (await db.query("SELECT catalogue_sequence::int AS s, total_amount, amounts FROM site_order WHERE order_ref = $1", [ref])).rows[0];
+    assert.equal(row.s, 2, "génération servie");
+    const shown = (await page.getByTestId("result-received").innerText()).replace(/\s/g, " ");
+    const euros = (v) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2 }).format(Number(v)).replace(/\s/g, " ");
+    assert.ok(shown.includes(euros(row.total_amount)), `total serveur affiché (${row.total_amount})`);
+    await shot(page, "U5-commande-recue-nouveau-prix");
+    note(`commande ${ref} reçue sur la génération 2, total serveur ${row.total_amount}`);
     await page.context().close();
   });
 
@@ -549,12 +537,11 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await assertNoHScroll(page, "devis 1024");
     await shot(page, "U9-devis-laptop");
     await page.goto(BASE + "/commande");
-    await page.getByTestId("order-confirm").waitFor();
+    await page.getByTestId("submit").waitFor();
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
     await fillOrder(page);
-    await page.getByTestId("order-confirm").check();
     await assertNoHScroll(page, "commande 1024");
     await shot(page, "U9-commande-laptop");
     await page.getByTestId("submit").click();
@@ -679,13 +666,12 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     assert.ok(!stored.includes(quoteRef), "ni référence ni jeton du devis dans le stockage local");
     await page.getByTestId("order-with-this-cart").click();
     await page.waitForURL(/\/commande$/);
-    await page.getByTestId("order-confirm").waitFor();
+    await page.getByTestId("submit").waitFor();   // Q18-040 : plus de seconde case (mis à jour sans exécution ; gate PC du 23/12)
     assert.equal(await page.getByTestId("cart-line").count(), 1, "la commande reprend la ligne du devis");
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie de Test");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
     await fillOrder(page);
-    await page.getByTestId("order-confirm").check();
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").getByRole("heading", { name: "Commande reçue", exact: true }).waitFor();
     const orderRef = await page.getByTestId("receipt-ref").textContent();
