@@ -29,7 +29,7 @@ const itemKey = (n) => identity.makeKey("item", 5000 + n);
 function makeDoc(n, edit = () => {}) {
   const doc = structuredClone(base);
   doc.families = [];
-  doc.media_refs = base.media_refs.filter((m) => base.categories.some((c) => c.image_sha256 === m.sha256));
+  doc.media_refs = doc.media_refs.filter((m) => doc.categories.some((c) => c.image_sha256 === m.sha256));
   for (let i = 1; i <= n; i += 1) {
     const family = structuredClone(tpl);
     family.public_family_key = familyKey(i);
@@ -148,8 +148,24 @@ test("L2 — un média fautif partagé met de côté CHAQUE famille qui le réf�
   const read = view.tolerantRead(doc);
   assert.deepEqual(read.setAside.map((s) => [s.family_key, s.rule]), [[familyKey(2), "media.size"], [familyKey(5), "media.size"]]);
   assert.equal(read.doc.media_refs.some((m) => m.sha256 === sha("orphelin")), false, "orphelin fautif retiré");
-  assert.deepEqual(read.droppedMedia, [{ sha256: sha("orphelin"), rule: "media.size" }]);
+  assert.deepEqual(read.droppedMedia, [{ sha256: sha("orphelin"), rule: "media.size", referenced_by: "none" }]);
   assert.equal(snap.shapeProblem(view.asV1(doc)), null);
+});
+
+test("L2 — image de rubrique fautive (revue QA, P3-a) : retirée, comptée « référencée par une rubrique », la rubrique reste servie sans elle (jamais ses octets)", () => {
+  const rubric = base.categories.find((c) => c.image_sha256);
+  const doc = makeDoc(3, (d) => { Object.assign(d.media_refs.find((m) => m.sha256 === rubric.image_sha256), { derivatives: [], mime: "image/png", size: 21 * MO }); });
+  const read = view.tolerantRead(doc);
+  assert.equal(read.ok, true, "ne bloque pas le document");
+  assert.deepEqual(read.setAside, []);
+  assert.deepEqual(read.droppedMedia, [{ sha256: rubric.image_sha256, rule: "media.size", referenced_by: "category" }]);
+  const served = read.doc.categories.find((c) => c.category_key === rubric.category_key);
+  assert.equal(served.image_sha256, null, "la rubrique ne désigne plus l'image retirée");
+  assert.equal(view.servedIndex(read.doc).has(rubric.image_sha256), false, "aucun octet servi");
+  assert.equal(doc.categories.find((c) => c.category_key === rubric.category_key).image_sha256, rubric.image_sha256, "le document reçu n'est pas modifié");
+  const { rubricImage } = load("lib/site-catalog/rubric-image.ts");
+  assert.deepEqual(rubricImage(served.image_sha256, []), null, "rubrique sans famille illustrée : affichée sans image");
+  assert.deepEqual(rubricImage(served.image_sha256, [{ image_main_sha256: sha("origine-1") }]), { sha256: sha("origine-1"), source: "automatic" }, "sinon l'image automatique (CA-6), jamais l'image retirée");
 });
 
 test("L2 — un média sain partagé avec une famille écartée reste servi pour les autres", () => {
