@@ -40,7 +40,9 @@ const FAMILY_KEYS = [
 const FAMILY_OPTIONAL_KEYS = ["own_range"];
 const FAMILY_KEYS_WITHOUT_OPTIONAL = FAMILY_KEYS.filter((key) => !FAMILY_OPTIONAL_KEYS.includes(key));
 const AXIS_KEYS = ["axis_key", "label"];
-const ITEM_KEYS = ["public_item_key", "status", "variant_axes", "public_media_refs", "public_sell_price_windows", "pack", "characteristics"];
+const ITEM_KEYS = ["public_item_key", "status", "variant_axes", "public_media_refs", "public_sell_price_windows", "pack", "characteristics", "commercial_state"];
+// Lot p18 (Nico 18/12) : l'état commercial d'un article, clé toujours présente, liste fermée ; non nul, aucune fenêtre de prix.
+const COMMERCIAL_STATES = ["on_request", "unavailable"];
 const WINDOW_KEYS = [
   "rate_id", "valid_from_utc", "valid_until_utc", "quantity_min", "quantity_max",
   "unit_amount", "currency", "tax_basis_or_status", "offer_price_version_public", "price_nature", "reference_unit_amount",
@@ -152,7 +154,11 @@ function shapeItem(value: Json): void {
     need(f.matches(f.AXIS_KEY, key) && f.isText((axes as JsonObject)[key], 100), "item.variant_axes");
   }
   for (const ref of list(item["public_media_refs"], "item.public_media_refs")) need(f.isHex64(ref), "item.public_media_refs");
-  for (const window of list(item["public_sell_price_windows"], "item.public_sell_price_windows")) shapeWindow(window);
+  const windows = list(item["public_sell_price_windows"], "item.public_sell_price_windows");
+  for (const window of windows) shapeWindow(window);
+  const state = item["commercial_state"];
+  need(state === null || (typeof state === "string" && COMMERCIAL_STATES.includes(state)), "item.commercial_state");
+  need(state === null || windows.length === 0, "item.commercial_state_windows");
   const pack = item["pack"];
   if (pack !== null) {
     need(f.exactKeys(pack, PACK_KEYS), "item.pack");
@@ -469,6 +475,8 @@ function windowFindings(doc: Doc, out: Findings): void {
         if (v1.windowsOverlap(windows[i] as v1.PriceWindow, windows[j] as v1.PriceWindow)) out.codes.add("PRICE_WINDOW_OVERLAP");
       }
     }
+    // Lot p18 : un article qui a un état commercial ne porte aucune fenêtre (item.commercial_state_windows) : jamais SELL_MISSING.
+    if (item["commercial_state"] !== null && item["commercial_state"] !== undefined) continue;
     if (windows.length === 0) out.named("SELL_MISSING", "item_without_window");
     else if (!windows.some((window) => v1.windowCovers(window, doc["as_of_utc"]))) out.codes.add("SELL_MISSING");
   }
