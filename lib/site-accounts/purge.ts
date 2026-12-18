@@ -11,8 +11,8 @@ import { accountMail } from "./mail";
  * les réglages (un fichier écrit n'est pas un envoi).
  *
  * Inscription JAMAIS confirmée (décision de l'Owner du 18/12) : effacée par le même chemin 30 jours après l'inscription, SANS préavis ni e-mail.
- * AUCUN TRANSPORT N'EST NÉCESSAIRE pour cette règle, puisqu'il n'y a rien à envoyer : avec `apply` et la purge ouverte, elle efface réellement.
- * Tant que le site n'envoie aucun lien de confirmation, aucune inscription ne peut être confirmée : ne pas l'ouvrir avant.
+ * GARDE : permise seulement avec le même transport réel que les préavis, preuve que le site peut envoyer le lien de confirmation. Sans lui,
+ * personne ne peut confirmer : rien n'est effacé, quels que soient les réglages et `apply` (l'essai à blanc liste seulement).
  * L'heure est un paramètre, la fonction est idempotente et ne planifie rien.
  */
 /** L'envoi réel d'un préavis : rend l'heure de l'envoi, ou lève. Aucune implémentation dans le site ; jamais choisie par une variable d'environnement. */
@@ -115,7 +115,8 @@ export async function purgeInactiveAccounts(pool: Pool, env: Env, { now, apply, 
     if (!got.rows[0]?.ok) return { ...report, state: "deja_en_cours" };
     try {
       report.state = transport ? "fait" : "sans_envoi_reel";
-      await dropUnconfirmed(pool, env, now, true, report);
+      if (transport) await dropUnconfirmed(pool, env, now, true, report);
+      else console.warn("[site-accounts] effacement des inscriptions non confirmées impossible : aucun envoi réel de confirmation");
       return await scan(pool, env, now, report, transport ?? null);
     }
     finally { await lock.query("SELECT pg_advisory_unlock(hashtextextended('account-purge', 0))"); }

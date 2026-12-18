@@ -128,5 +128,5 @@ Ouvert / fermé : bases de recette, serveurs locaux, essais de navigateur et fic
 - **Inactif** (définition technique par défaut) : ni création, ni connexion, ni session, ni demande ou commande rattachée ou faite avec l'adresse confirmée, depuis 1 095 jours.
 - **Préavis** : 30 jours avant, un message qui donne la date ; sa preuve d'envoi est l'heure rendue par le transport. Un seul par activité ; toute connexion ou demande l'annule.
 - **Effacement** : 30 jours au moins après l'envoi prouvé, par le même chemin que la fermeture par le client (ordre pour la Factory compris).
-- **Jamais confirmés** : effacés 30 jours après l'inscription, sans préavis ni e-mail, avec `--apply` et la purge ouverte ; une confirmation avant ce délai les en sort. Aucun transport n'est nécessaire. **Ne pas ouvrir tant que le site n'envoie pas les liens de confirmation** : aucune inscription ne pourrait alors être confirmée.
+- **Jamais confirmés** : effacés 30 jours après l'inscription, sans préavis ni e-mail, avec `--apply` et la purge ouverte ; une confirmation avant ce délai les en sort. **Garde** : seulement si l'appelant fournit le transport réel (le site peut alors envoyer le lien de confirmation) ; sans lui, essai à blanc seulement, et le journal le dit.
 - **Lancement** : `npm run accounts:purge` liste des identifiants de compte et des compteurs. Aucune tâche planifiée.
