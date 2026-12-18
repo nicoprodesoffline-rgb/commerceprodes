@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import net from "node:net";
 import { join } from "node:path";
 import { ROOT, newPool, resetDb, testDatabaseUrl } from "./helpers.mjs";
 import { load } from "../nav/load-ts.mjs";
@@ -182,4 +183,68 @@ test("base injoignable à l'écriture : rien ne remonte à l'appelant, journal, 
   assert.equal(errors.length, 1);
   assert.match(errors[0], /génération 14 : .* non écrite \(code=/);
   assert.equal((await rows(14)).length, 0);
+});
+
+/** Faux PostgreSQL : accepte la connexion (authentification sans mot de passe), puis coupe le socket à la première requête. */
+async function cuttingServer() {
+  const server = net.createServer((socket) => {
+    let started = false;
+    socket.on("data", () => {
+      if (!started) {
+        started = true;
+        const ok = Buffer.from([0x52, 0, 0, 0, 8, 0, 0, 0, 0]);          // AuthenticationOk
+        const ready = Buffer.from([0x5a, 0, 0, 0, 5, 0x49]);              // ReadyForQuery (idle)
+        socket.write(Buffer.concat([ok, ready]));
+        return;
+      }
+      socket.destroy();                                                   // coupure au milieu de la première requête
+    });
+    socket.on("error", () => undefined);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return server;
+}
+
+test("coupure de la base à la première requête d'écriture (revue QA, P1) : le processus vit, rien ne remonte, journal, nouvel essai plus tard", async () => {
+  process.env.SITE_SET_ASIDE_EVENTS_ENABLED = "1";
+  const server = await cuttingServer();
+  const cut = poolModule.createPool(`postgres://prodes_site:x@127.0.0.1:${server.address().port}/prodes_site_coupure_test`, 1);
+  const errors = [];
+  const original = console.error;
+  console.error = (line) => errors.push(String(line));
+  try {
+    emit.scheduleSetAsideEmission(() => cut, { catalogueSequence: 15, payloadSha256: "b".repeat(64), entries: [] });
+    await emit.settleSetAsideEmissions();
+    await new Promise((resolve) => setTimeout(resolve, 50));              // un « error » émis après le rejet ferait tomber le processus ici
+  } finally {
+    console.error = original;
+    await cut.end().catch(() => undefined);
+    server.close();
+  }
+  assert.ok(errors.some((line) => /génération 15 : .* non écrite/.test(line)), errors.join("\n"));
+  const gen = await read(1);
+  assert.ok(gen.snapshot.families.length > 0, "le catalogue reste servi");
+});
+
+test("refus du validateur (revue QA, P3-b) : noté UNE fois pour ce contenu, jamais réessayé", async () => {
+  process.env.SITE_SET_ASIDE_EVENTS_ENABLED = "1";
+  let now = Date.parse("2026-12-18T12:00:00Z");
+  emit.setSetAsideEmissionClock(() => now);
+  const twice = { family_key: familyKey(1), public_item_keys: [itemKey(1)], rule: "family.name" };
+  const input = { catalogueSequence: 16, payloadSha256: "c".repeat(64), entries: [twice, { ...twice }] };   // même clé deux fois : refusé (entries_order)
+  const errors = [];
+  const original = console.error;
+  console.error = (line) => errors.push(String(line));
+  try {
+    for (let k = 0; k < 3; k += 1) {
+      emit.scheduleSetAsideEmission(() => pool, input);
+      await emit.settleSetAsideEmissions();
+      now += emit.RETRY_AFTER_MS * 2;
+    }
+  } finally {
+    console.error = original;
+  }
+  assert.equal(errors.length, 1, errors.join("\n"));
+  assert.match(errors[0], /génération 16 : .*refus(é|ée) par le validateur du contrat, non réessayé/);
+  assert.equal((await rows(16)).length, 0);
 });

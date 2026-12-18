@@ -139,6 +139,17 @@ test("L2 — clé de famille illisible : family_key null, en dernier ; seules le
   ]);
 });
 
+test("L2 — deux familles fautives avec la même clé (revue QA, P3-b) : UNE entrée, clés d'article réunies triées, première règle en échec dans l'ordre du document", () => {
+  const doc = makeDoc(4, (d) => {
+    d.families[1].name = "";                                         // family.name, la première dans l'ordre du document
+    d.families[3].public_family_key = familyKey(2);                  // même clé que la famille 2
+    d.families[3].items[0].status = "DRAFT";                         // item.status
+  });
+  const read = view.tolerantRead(doc);
+  assert.deepEqual(read.setAside, [{ family_key: familyKey(2), public_item_keys: [itemKey(2), itemKey(4)].sort(), rule: "family.name" }]);
+  assert.equal(read.doc.families.length, 2);
+});
+
 test("L2 — un média fautif partagé met de côté CHAQUE famille qui le référence ; un média fautif que personne ne référence est retiré sans entrer dans la liste", () => {
   const doc = makeDoc(6, (d) => {
     mediaOf(d, 2).size = 31 * MO;
