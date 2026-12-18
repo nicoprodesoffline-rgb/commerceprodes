@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Purge des comptes inactifs (préavis, puis effacement). À blanc par défaut : liste et compte, n'écrit rien. `--apply` pour agir.
+// Purge des comptes inactifs. Le site n'a aucun envoi réel de préavis : ce script ne passe aucun transport, donc n'écrit ni n'efface jamais rien,
+// même avec `--apply` ; il liste et compte. L'effacement s'ouvrira le jour où un envoi réel existera et sera branché ici, sous GO.
 //   npm run accounts:purge               (essai à blanc)
 //   npm run accounts:purge -- --apply
 // Variables lues dans l'environnement : SITE_DATABASE_URL et les réglages des comptes. Aucune planification.
@@ -21,7 +22,8 @@ const pool = new pg.Pool({ connectionString: url, max: 4 });
 try {
   const report = await purgeInactiveAccounts(pool, process.env, { now: new Date(), apply: args.includes("--apply") });
   console.log(`purge des comptes inactifs : ${report.state}`);
-  for (const [label, ids] of [["préavis", report.warned], ["effacés", report.purged], ["préavis annulés", report.cancelled], ["en attente", report.waiting], ["en échec", report.failed]]) {
+  if (report.state === "sans_envoi_reel") console.log("aucun envoi réel de préavis n'existe : rien n’est écrit ni effacé (listes ci-dessous à titre indicatif)");
+  for (const [label, ids] of [["préavis", report.warned], ["à effacer ou effacés", report.purged], ["préavis annulés", report.cancelled], ["en attente", report.waiting], ["en échec", report.failed]]) {
     console.log(`${label} : ${ids.length}${ids.length ? ` (${ids.join(", ")})` : ""}`);
   }
   if (report.failed.length) process.exitCode = 1;

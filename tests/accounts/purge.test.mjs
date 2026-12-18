@@ -74,12 +74,12 @@ test('P1 — sans envoi réel (mode fichier compris), même allumé et avec --ap
  await reset(); const old=await account(3000), warned=await account(1095-30);
  const before=await snapshot();
  for(const mode of ['fichier','garde']){
-  const r=await run(NOW,{transport:undefined,over:{SITE_ACK_MAIL_MODE:mode}});
+  const r=await run(NOW,{transport:null,over:{SITE_ACK_MAIL_MODE:mode}});
   assert.equal(r.state,'sans_envoi_reel'); assert.deepEqual(r.purged,[]); assert.deepEqual(r.warned.sort(),[old.id,warned.id].sort());
  }
  assert.equal(await snapshot(),before);
  await run(NOW); // préavis réellement envoyés par le transport injecté
- const later30=await run(later(400),{transport:undefined});
+ const later30=await run(later(400),{transport:null});
  assert.deepEqual(later30.purged,[]); assert.deepEqual([await exists(old.id),await exists(warned.id)],[true,true],'même avec une preuve d’envoi, sans transport : jamais');
 });
 

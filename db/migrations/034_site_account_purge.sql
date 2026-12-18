@@ -3,11 +3,13 @@
 ALTER TABLE site_account_mail DROP CONSTRAINT site_account_mail_kind_check;
 ALTER TABLE site_account_mail ADD CONSTRAINT site_account_mail_kind_check CHECK (kind IN ('confirm','reset','two_factor_changed','inactivity_notice'));
 -- Un préavis par compte : `activity_at` est la dernière activité vue à l'écriture ; si elle change, le préavis ne vaut plus.
+-- `delivered_at` est la preuve d'envoi (heure rendue par un transport réel) : vide, aucun effacement. Aucun transport réel n'existe à ce jour.
 CREATE TABLE site_account_purge_notice (
   user_id     text        PRIMARY KEY REFERENCES site_account_user (id) ON DELETE CASCADE,
   activity_at timestamptz NOT NULL,
   due_at      timestamptz NOT NULL,
-  sent_at     timestamptz NOT NULL,
-  CHECK (due_at > sent_at)
+  written_at  timestamptz NOT NULL,
+  delivered_at timestamptz NULL,
+  CHECK (due_at > written_at)
 );
-COMMENT ON TABLE site_account_purge_notice IS 'Cercle C - préavis de purge parti (fichier) : aucune coordonnée ; supprimé avec le compte';
+COMMENT ON TABLE site_account_purge_notice IS 'Cercle C - préavis de purge et sa preuve d''envoi : aucune coordonnée ; supprimé avec le compte';

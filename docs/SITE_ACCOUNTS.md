@@ -123,9 +123,10 @@ Ouvert / fermé : bases de recette, serveurs locaux, essais de navigateur et fic
 
 ## Purge des comptes inactifs (migration `034_site_account_purge.sql`)
 
-- **Ouverture** : `SITE_ACCOUNT_PURGE_ENABLED=1`, en plus des comptes et de la fermeture de compte ouverts ; messages en mode fichier. Sinon, rien n'est fait.
+- **Aucun effacement possible aujourd'hui** : le site n'a pas d'envoi réel. Un message écrit en fichier n'est pas un préavis reçu. Sans transport passé par l'appelant, la fonction n'écrit ni n'efface rien, même allumée et avec `--apply`.
+- **Ouverture** : `SITE_ACCOUNT_PURGE_ENABLED=1`, en plus des comptes et de la fermeture de compte ouverts.
 - **Inactif** (définition technique par défaut) : ni création, ni connexion, ni session, ni demande ou commande rattachée ou faite avec l'adresse confirmée, depuis 1 095 jours.
-- **Préavis** : 30 jours avant, un message en fichier qui donne la date. Un seul par activité ; toute connexion ou demande l'annule.
-- **Effacement** : 30 jours au moins après le préavis, par le même chemin que la fermeture par le client (ordre pour la Factory compris). Sans préavis parti, jamais.
-- **Lancement** : `npm run accounts:purge` est un essai à blanc (identifiants de compte et compteurs, rien n'est écrit) ; `-- --apply` agit. Aucune tâche planifiée : elle se décidera à la pose.
-- **Limite** : un compte jamais confirmé reçoit le préavis à l'adresse saisie.
+- **Préavis** : 30 jours avant, un message qui donne la date ; sa preuve d'envoi est l'heure rendue par le transport. Un seul par activité ; toute connexion ou demande l'annule.
+- **Effacement** : 30 jours au moins après l'envoi prouvé, par le même chemin que la fermeture par le client (ordre pour la Factory compris).
+- **Exclus** : les comptes jamais confirmés (ni préavis ni effacement, arbitrage en attente de l'Owner).
+- **Lancement** : `npm run accounts:purge` liste des identifiants de compte et des compteurs. Aucune tâche planifiée.
