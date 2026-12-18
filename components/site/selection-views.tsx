@@ -6,6 +6,7 @@ import { CART_ADDED_EVENT, MAX_QUANTITY, useCart } from "@/components/cart/cart-
 import { minimumQuantity, quantityMessage, readQuantity } from "@/components/product/minimum-quantity";
 import { previewCart } from "@/components/site/api";
 import { codeMessage, codesMessage, reportCodes } from "@/components/site/codes";
+import { COMMERCIAL_STATE_LABEL } from "@/lib/site-catalog/commercial-state";
 import { addWishlistToCart, type WishlistCartResult } from "@/components/site/wishlist-cart";
 import { CarouselRow } from "@/components/site/carousel-row";
 import { MediaImage } from "@/components/site/media-image";
@@ -78,6 +79,10 @@ export function WishlistView() {
             {result.refused.map(({ family, codes }) => <li key={family.slug} data-codes={codes.join(" ")}><Link href={`/famille/${family.slug}`} className="underline">{family.name}</Link> : {codesMessage(codes)}</li>)}
           </ul>}
           {result.failed.length > 0 && <p data-code="NETWORK">{result.failed.length} non ajouté{result.failed.length > 1 ? "s" : ""} : {codeMessage("NETWORK")} Produits concernés : {result.failed.map((f, i) => <span key={f.slug}>{i > 0 && ", "}<Link href={`/famille/${f.slug}`} className="underline">{f.name}</Link></span>)}</p>}
+          {result.setAside.length > 0 && <div data-testid="wishlist-set-aside">
+            <p>{`${result.setAside.length} produit${result.setAside.length > 1 ? "s" : ""} laissé${result.setAside.length > 1 ? "s" : ""} de côté : ${result.setAside.length > 1 ? "ils" : "il"} ne se commande${result.setAside.length > 1 ? "nt" : ""} pas en ligne pour le moment ; demandez un devis depuis ${result.setAside.length > 1 ? "leur" : "sa"} fiche.`}</p>
+            <ul className="mt-1 space-y-1">{result.setAside.map(({ family, state }) => <li key={family.slug} data-state={state}><Link href={`/famille/${family.slug}`} className="underline">{family.name}</Link> : {COMMERCIAL_STATE_LABEL[state]}</li>)}</ul>
+          </div>}
           {result.choose.length > 0 && <div>
             <p>{result.choose.length} produit{result.choose.length > 1 ? "s demandent" : " demande"} de choisir une variante : ouvrez {result.choose.length > 1 ? "leur" : "sa"} fiche.</p>
             <ul className="mt-1 space-y-1">{result.choose.map((f) => <li key={f.slug}><Link href={`/famille/${f.slug}`} className="underline">{f.name}</Link></li>)}</ul>
