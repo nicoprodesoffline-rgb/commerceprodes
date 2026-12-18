@@ -256,7 +256,7 @@ test('effacer son compte : réauthentification, tout supprimé d’un coup, suiv
  });
 });
 
-test('deuxième preuve active : le code est exigé ; adresse oubliée après sept jours, sans message', async t=>{
+test('deuxième preuve active : le code est exigé ; compte sans demande : aucun ordre, rien n’attend la Factory, l’adresse n’est pas gardée', async t=>{
  const carla='carla.effacement@example.invalid';
  const cookies=await account(carla);
  const setup=await call('two-factor/enable',{body:{password},cookies});
@@ -267,15 +267,24 @@ test('deuxième preuve active : le code est exigé ; adresse oubliée après sep
  const missing=await call('effacer',{body:{password},cookies}); assert.equal(missing.status,401); assert.match(missing.body.message,/code/);
  assert.equal((await call('effacer',{body:{password,code:'000000'},cookies})).status,401);
  assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_user WHERE email=$1',[carla])).rows[0].n,1);
+ const orders=async()=>(await pool.query('SELECT count(*)::int n FROM site_account_erasure')).rows[0].n;
+ const beforeOrders=await orders(), notes=async()=>(await readdir(dir)).filter(f=>f.startsWith('compte-effacement-')).length, beforeNotes=await notes();
  const r=await call('effacer',{body:{password,code:await totp()},cookies}); assert.equal(r.status,200);
- const hash=createHash('sha256').update(r.body.suivi.split('=')[1]).digest('hex');
- await pool.query("UPDATE site_account_erasure_notice SET keep_until=now()-interval '1 second' WHERE status_hash=$1",[hash]);
- const read=await readOrders(); const order=read.doc.orders.find(o=>o.request_refs.length===0);
- assert.ok(order,'un compte sans demande donne un ordre vide');
- assert.deepEqual(await traces(carla),[],'sept jours passés : l’adresse est oubliée à la lecture suivante');
- const before=(await readdir(dir)).length;
- assert.equal((await sendAck({contract_version:'site_account_erasure_ack.v1',order_id:order.order_id,erased:[],unknown:[],done_at:'2026-11-29T10:00:00Z'})).status,200);
- assert.equal((await readdir(dir)).length,before,'sans adresse, aucun message écrit');
+ assert.deepEqual([r.body.state,r.body.suivi],['effectue','/compte/effacement#effectue=1']);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_user WHERE email=$1',[carla])).rows[0].n,0);
+ assert.equal(await orders(),beforeOrders,'aucun ordre pour la Factory');
+ assert.equal(await notes(),beforeNotes+1,'le message « effacé » est écrit tout de suite, sans attendre d’accusé');
+ assert.deepEqual(await traces(carla),[],'l’adresse n’est gardée dans aucune table');
+ assert.match(readFileSync(path.join(root,'components/account/account-erasure.tsx'),'utf8'),/has\("effectue"\)/);
+});
+
+test('compte avec une demande encore non lue par la Factory, jamais ouverte dans le compte : ordre normal avec sa référence', async()=>{
+ const dina='dina.effacement@example.invalid';
+ const cookies=await account(dina);
+ const q=await request('quote_request',dina);
+ await pool.query('UPDATE site_quote_request SET acked_at=NULL WHERE quote_ref=$1',[q.ref]);
+ const r=await call('effacer',{body:{password},cookies}); assert.equal(r.status,200); assert.equal(r.body.state,'en_cours');
+ assert.ok((await readOrders()).doc.orders.some(o=>o.request_refs.includes(q.ref)));
 });
 
 test('deux derniers accusés d’un même effacement, simultanés : un seul message, l’adresse supprimée', async()=>{

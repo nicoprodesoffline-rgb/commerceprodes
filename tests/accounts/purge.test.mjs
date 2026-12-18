@@ -124,7 +124,7 @@ test('jamais confirmée : à 29 jours rien ; à 31 jours effacée par le chemin 
  assert.deepEqual([await exists(young.id),await exists(old.id)],[true,false]);
  assert.equal(sent.length,0); assert.equal((await readdir(dir)).length,files);
  assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_erasure_notice')).rows[0].n,0,'aucune adresse gardée : rien ne sera écrit à l’accusé');
- assert.deepEqual((await pool.query('SELECT request_refs FROM site_account_erasure ORDER BY order_id DESC LIMIT 1')).rows[0].request_refs,[]);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM site_account_erasure WHERE requested_at > now() - interval \'1 minute\' AND cardinality(request_refs)=0')).rows[0].n,0,'compte sans demande : aucun ordre pour la Factory');
  assert.equal((await pool.query('SELECT coordinates_erased_at FROM site_quote_request WHERE quote_ref=$1',[asGuest])).rows[0].coordinates_erased_at,null,'une demande faite sans compte avec la même adresse n’est pas touchée');
  assert.doesNotMatch(logged.join('\n')+JSON.stringify(r),/@example\.invalid|Personne fictive/);
  assert.deepEqual((await run(later(2))).unconfirmed,[young.id],'à 31 jours à son tour, avec un transport aussi');
