@@ -171,7 +171,7 @@ test("P : reçu d'une commande dont une ligne n'est pas déclarée HT → ni TVA
   assert.match(unq, /ne sont pas affichés ici/);
   h.reset();
   const ht = text(ResultPanel({ outcome: outcome("HT") }));
-  assert.match(ht, /Total toutes taxes comprises 174,00/);
+  assert.match(ht, /Total TTC 174,00/);
 });
 
 // ---- Q : nom du contact borné à 120 (checkContact), erreur avant l'envoi, sans couper la saisie ----

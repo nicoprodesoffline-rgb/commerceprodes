@@ -149,10 +149,12 @@ test("devis sans ligne exacte : le formulaire V5 reste affiché, l'envoi est BLO
   const t = f.render();
   assert.ok(form(t), "formulaire présent");
   assert.equal(submitBtn(t).props.disabled, true);
-  assert.equal(expand(t, (n) => n.props?.["data-testid"] === "quote-free-blocked").length, 1);
-  const order = expand(t, (n) => n.props?.["data-testid"] === "quote-free-blocked" || n.type === "textarea").map((n) => (n.type === "textarea" ? "besoin" : "avis"));
-  assert.deepEqual(order, ["avis", "besoin"], "dit en haut, avant le champ du besoin (DD)");
-  assert.match(text(t), /Sans article précis, écrivez-nous depuis la page contact/);
+  // Q18-031 : les deux textes rayés disparaissent de l'écran ; la raison du blocage reste annoncée aux lecteurs d'écran.
+  assert.equal(expand(t, (n) => n.props?.["data-testid"] === "quote-free-blocked").length, 0);
+  assert.doesNotMatch(text(t), /Sans article précis, écrivez-nous/);
+  const status = expand(t, (n) => n.props?.["data-testid"] === "submit-status")[0];
+  assert.equal(status.props.className, "sr-only");
+  assert.match(text(status), /Envoi impossible sans article précis/);
   await form(t).props.onSubmit({ preventDefault() {} });
   assert.equal(f.calls.sent.length, 0);
   expand(t, (n) => n.props?.["data-testid"] === "quote-copy-cart")[0].props.onClick();
@@ -164,6 +166,7 @@ test("exemples indicatifs avec des lignes : non transportables, l'envoi est BLOQ
   const t = f.render();
   assert.equal(submitBtn(t).props.disabled, true);
   assert.match(text(t), /exemples ajoutés à titre indicatif ne peuvent pas encore être transmis/);
+  assert.equal(expand(t, (n) => n.props?.["data-testid"] === "submit-status")[0].props.className, undefined, "ce motif-là reste visible");
   assert.match(text(t), /Abri inventé.*Exemple à discuter/);
   await form(t).props.onSubmit({ preventDefault() {} });
   assert.equal(f.calls.sent.length, 0);

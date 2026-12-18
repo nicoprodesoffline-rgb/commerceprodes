@@ -37,7 +37,10 @@ test("rendu : en commande, « Nom » porte l'identifiant f-contact_name et « Pr
   const order = renderToStaticMarkup(React.createElement(C.ContactFields, { value: empty, onChange() {}, errors: {}, showErrors: false, splitName: true }));
   assert.match(order, /<label for="f-contact_name"[^>]*>Nom/);
   assert.match(order, /id="f-first_name"/);
-  assert.match(order, /Prénom <span[^>]*>\(facultatif\)/);
+  assert.match(order, /<label for="f-first_name"[^>]*>Prénom<\/label>/);
+  assert.match(order, /<label for="f-phone"[^>]*>Téléphone<\/label>/);
+  assert.doesNotMatch(order, /facultatif/i, "Q18-038 : mention retirée");
+  assert.doesNotMatch(order, /<input[^>]*id="f-(phone|first_name)"[^>]*required/, "les champs restent facultatifs");
   assert.doesNotMatch(order, /Civilit|M\.<|Mme/);
   const quote = renderToStaticMarkup(React.createElement(C.ContactFields, { value: empty, onChange() {}, errors: {}, showErrors: false }));
   assert.doesNotMatch(quote, /f-first_name/);

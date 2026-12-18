@@ -99,6 +99,8 @@ test("trois profils exclusifs, Entreprise par défaut ; Particulier → « Nom o
   t = o.render();
   assert.equal(profileButton(t, "Particulier").props["aria-pressed"], true);
   assert.equal(o.seen.contactProps.organisation.label, "Nom ou organisation");
+  assert.equal(o.seen.contactProps.organisation.hint, "", "Q18-038 : exemple rayé");
+  assert.equal(o.seen.address.nameLabel, "Nom du destinataire", "Q18-038 : le champ reste, sous un libellé de particulier");
   assert.equal(o.seen.contactProps.value.organisation_name, "", "aucune recopie du nom");
   assert.equal(o.seen.contactProps.value.contact_name, "Marie Durand", "le changement de profil garde les champs communs");
   assert.doesNotMatch(text(t), /Références de votre organisation/);
