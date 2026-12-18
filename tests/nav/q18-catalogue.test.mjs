@@ -85,6 +85,14 @@ test("Q18-030 : recherche, prix et promotion seulement ; taux réels arrondis à
   assert.equal(cards(list("tout", { q: "borne" })), 9, "les autres collections n'ont pas de recherche");
 });
 
+test("Q18-030 : bornes exactes 20, 25 et 30 % ; un centime de moins que la borne reste au taux inférieur", () => {
+  const bounds = { "famille-1": "80.00", "famille-2": "75.00", "famille-3": "70.00", "famille-4": "80.01", "famille-5": "75.01", "famille-6": "70.01" };
+  const { CollectionListing: Listing } = load("components/catalog/collection-listing.tsx", { ...base, "@/lib/site-catalog/listing-price": { familyPrice: (_c, f) => ({ basis: "HT", amount: bounds[f.slug] ?? "50.00", ...(bounds[f.slug] ? { reference: "100.00" } : {}) }) } });
+  const html = renderToStaticMarkup(React.createElement(Listing, { catalog, base: families, action: "/x", sp: {}, now: "2026-12-18T12:00:00Z", novelties: new Set(), formId: "f", label: "Liste", noun: "ici", empty: null, filterSet: "prix-promo" }));
+  const counted = [...html.matchAll(/name="promo" value="(\d+)"[\s\S]*?<span class="text-ink-3">(\d+)</g)].map((m) => `${m[1]}:${m[2]}`);
+  assert.deepEqual(counted, ["19:1", "20:1", "24:1", "25:1", "29:1", "30:1"]);
+});
+
 test("Q18-026, 029, 030 : les pages demandent le bon jeu de filtres ; le bandeau ne garde que le titre", () => {
   const gamme = read("app/gamme-pro-intens/page.tsx");
   assert.match(gamme, /filterSet="aucun"/);
