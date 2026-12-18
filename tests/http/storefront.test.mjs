@@ -371,7 +371,10 @@ describe("BC3 — boutique sur génération ACTIVE réelle (base SITE, receiver 
     test("base fiscale : la génération déclare HT, le site peut le dire (pied de page, accueil) ; la règle inverse est dans basis.ui", async () => {
       const home = await get("/");
       assert.doesNotMatch(home.text, /data-testid="footer-basis"|Montant indicatif/, "le pied de page ne répète plus de mention fiscale");
-      assert.match(home.text, /Prix HT/);
+      // Q18-007 : la ligne de réassurance ne porte plus que le nombre servi (ni horaires, ni « Prix HT ») ; l'accueil dit toujours HT sur le prix de la carte.
+      assert.match(home.text, /data-testid="trust-bar"[^>]*><li>1 référence au catalogue<\/li><\/ul>/);
+      assert.doesNotMatch(home.text, /Prix HT/);
+      assert.match(home.text, /<small>HT<\/small>/);
       assert.doesNotMatch(home.text, /Les prix et la base fiscale sont précisés sur le devis/);
       assert.doesNotMatch(home.text, /data-testid="universe-bar"/, "aucune page publiée : la barre d'univers n'affiche rien (pas même un cadre vide)");
       const faq = await get("/faq");
