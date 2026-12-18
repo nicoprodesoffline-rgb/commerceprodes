@@ -27,7 +27,7 @@ export default async function NoveltiesPage({ searchParams }: { searchParams: Pr
       <Breadcrumbs items={[{ label: "Accueil", href: "/" }, { label: "Nouveautés" }]} />
       <div className="cx-title"><div><h1>Nouveautés</h1><p>Découvrez les derniers produits publiés.</p></div></div>
       <CollectionListing catalog={catalog} base={families} action="/nouveautes" sp={sp} now={now} novelties={new Set(families.map((f) => f.slug))}
-        formId="novelty-filters" label="Nouveautés" noun="parmi les nouveautés" empty={null} />
+        formId="novelty-filters" filterSet="prix-promo" label="Nouveautés" noun="parmi les nouveautés" empty={null} />
     </div>
   );
 }

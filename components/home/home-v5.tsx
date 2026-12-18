@@ -119,7 +119,7 @@ export function OffersBelt({ title, deals }: { title: string; deals: (HomeFamily
 }
 
 /** Explorer le catalogue (§5) : index dense des univers, dans l'ordre qu'on lui donne (celui du bloc publié, sinon celui de la navigation publiée). */
-export function UniverseIndex({ title, universes }: { title: string; universes: { key: string; name: string }[] }) {
+export function UniverseIndex({ title, universes }: { title: string; universes: { key: string; name: string; imageShas?: string[] }[] }) {
   if (universes.length === 0) return null;
   return (
     <section className="universe-index" aria-labelledby="home-univers" data-testid="home-universes">
@@ -128,6 +128,7 @@ export function UniverseIndex({ title, universes }: { title: string; universes: 
         {universes.map((u, i) => (
           <Link key={u.key} className="universe-cell" href={`/categorie/${u.key}`} data-testid="universe-cell">
             <small aria-hidden="true">{String(i + 1).padStart(2, "0")}</small><b>{u.name}</b><Arrow size={15} />
+            {u.imageShas && u.imageShas.length > 0 && <span className="universe-thumbs" aria-hidden="true">{u.imageShas.map((sha) => <span key={sha}><MediaImage sha256={sha} alt="" width={320} /></span>)}</span>}
           </Link>
         ))}
       </div>

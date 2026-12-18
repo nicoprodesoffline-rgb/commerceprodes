@@ -5,25 +5,26 @@ import { CollectionListing } from "@/components/catalog/collection-listing";
 import { ArrowIcon } from "@/components/catalog/listing-layout";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { navigationOf } from "@/components/site/catalog-views";
-import { count } from "@/components/site/format";
 import { MediaImage } from "@/components/site/media-image";
-import type { Family } from "@/lib/site-catalog/catalog";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
 import { novelFamilies } from "@/lib/site-catalog/merchandising";
 import { catalogForPage } from "@/lib/site-catalog/page";
+import { livePage } from "@/lib/site-content/blocks";
+import { getEditorialSet } from "@/lib/site-content/source";
 import { getShopSettings } from "@/lib/site-shop/source";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Gamme PRO-INTENS" };
+export const metadata: Metadata = { title: "Gamme PRO-INTENS®" };
 
-/** Nombre d'entrées visuelles de rubriques sous le bandeau (maquette V5) : des raccourcis, la liste complète des familles suit en dessous. */
+/** Nombre d'entrées visuelles automatiques de rubriques sous le bandeau (maquette V5) : des raccourcis, la liste complète des familles suit en dessous. */
 const RANGE_ENTRIES = 4;
 
 /**
  * Gamme PRO-INTENS (V-E14, C11, spec 01 §5.5, B14) : les familles que la Factory publie comme gamme propre (`own_range` = vrai, C0 v2), jamais devinées
- * par le nom d'une catégorie ni par l'historique ; listées avec les mêmes filtres, tri, vue et pages de 24 que les autres listes, sans coupe cachée.
- * Bandeau : la photo de la première famille de la gamme (média du catalogue), sinon aucune ; puis jusqu'à 4 rubriques réelles qui portent la gamme.
- * Arguments : « NF certifié » et « Chorus Pro compatible » gardés tels quels (C8) ; la garantie de 10 ans de l'ancien site n'est pas reprise (C7).
+ * par le nom d'une catégorie ni par l'historique ; listées avec le tri, la vue et les pages de 24 des autres listes, sans coupe cachée, et sans filtres (Q18-029).
+ * Bandeau : le titre seul (Q18-026) et la photo de la première famille de la gamme (média du catalogue), sinon aucune.
+ * Entrées (Q18-027) : les rubriques du bloc « category_grid » de la page de contenu « /gamme-pro-intens », dans son ordre ; sans ce bloc, jusqu'à
+ * 4 rubriques réelles qui portent la gamme. La garantie de 10 ans de l'ancien site n'est pas reprise (C7).
  * Sans famille publiée : état vide dit simplement, sans promettre de date.
  */
 export default async function ProIntensPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -35,39 +36,44 @@ export default async function ProIntensPage({ searchParams }: { searchParams: Pr
   const shop = await getShopSettings();
   const novelties = new Set(novelFamilies(catalog.families, now, shop.noveltyDays, shop.noveltyCount).map((f) => f.slug));
   const cover = families.find((f) => f.image_main_sha256);
-  const entries: { key: string; name: string; family: Family }[] = [];
-  for (const f of families) {
-    const anchor = nav.anchor(f.primary_category_key);
-    const node = anchor === null ? null : nav.node(anchor);
-    if (node && !entries.some((e) => e.key === node.key)) entries.push({ key: node.key, name: node.name, family: f });
+  const content = (await getEditorialSet())?.pages.find((p) => p.slug === "/gamme-pro-intens");
+  const grid = content ? livePage(content, now).sections.find((s) => s.type === "category_grid") : undefined;
+  const entries: { key: string; name: string; imageSha: string | null }[] = [];
+  if (grid?.type === "category_grid") {
+    for (const key of grid.data.categories) {
+      const node = nav.node(key);
+      if (!node || node.subtreeFamilyCount === 0) continue;
+      const slugs = new Set(nav.familySlugs(key));
+      entries.push({ key, name: node.name, imageSha: families.find((f) => slugs.has(f.slug) && f.image_main_sha256)?.image_main_sha256 ?? null });
+    }
+  } else {
+    for (const f of families) {
+      const anchor = nav.anchor(f.primary_category_key);
+      const node = anchor === null ? null : nav.node(anchor);
+      if (node && entries.length < RANGE_ENTRIES && !entries.some((e) => e.key === node.key)) entries.push({ key: node.key, name: node.name, imageSha: f.image_main_sha256 || null });
+    }
   }
   return (
     <div className="cx-main">
       <Breadcrumbs items={[{ label: "Accueil", href: "/" }, { label: "Gamme PRO-INTENS" }]} />
       <section className="v5-range" aria-labelledby="gamme-h" data-testid="range-banner">
         <div>
-          <span className="cx-kicker">Notre gamme propriétaire</span>
-          <h1 id="gamme-h">PRO-INTENS®</h1>
-          <ul className="v5-range-args" aria-label="Arguments">
-            <li><strong>NF certifié</strong> collectivités</li>
-            <li><strong>Chorus Pro</strong> compatible</li>
-          </ul>
-          {families.length > 0 && <p className="cx-small" data-testid="gamme-count">{count(families.length)} famille{families.length > 1 ? "s" : ""} PRO-INTENS.</p>}
+          <h1 id="gamme-h">Gamme PRO-INTENS®</h1>
         </div>
         {cover && <div className="v5-range-media"><MediaImage sha256={cover.image_main_sha256} alt={cover.name} width={640} eager /></div>}
       </section>
       {entries.length > 0 && (
         <nav className="v5-range-cats" aria-label="Rubriques de la gamme" data-testid="range-categories">
-          {entries.slice(0, RANGE_ENTRIES).map((e) => (
+          {entries.map((e) => (
             <Link key={e.key} href={`/categorie/${e.key}`}>
-              <span className="v5-range-thumb"><MediaImage sha256={e.family.image_main_sha256 || null} alt="" width={320} /></span>
+              <span className="v5-range-thumb"><MediaImage sha256={e.imageSha} alt="" width={320} /></span>
               <b>{e.name}</b><ArrowIcon />
             </Link>
           ))}
         </nav>
       )}
       <CollectionListing catalog={catalog} base={families} action="/gamme-pro-intens" sp={sp} now={now} novelties={novelties}
-        formId="range-filters" label="Familles de la gamme PRO-INTENS" noun="dans la gamme"
+        formId="range-filters" filterSet="aucun" label="Familles de la gamme PRO-INTENS" noun="dans la gamme"
         empty={(
           <div className="cx-empty-state" data-testid="gamme-empty">
             <h2>Aucun produit publié</h2>

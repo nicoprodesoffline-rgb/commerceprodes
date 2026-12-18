@@ -40,7 +40,7 @@ const shot = async (p, name) => {
 };
 const crumbs = (p) => p.$$eval('nav[aria-label="Fil d\'Ariane"] li', (lis) => lis.map((li) => li.textContent.replace(/^\//, "").trim()));
 // V5 (spec 01 UX-C02 §2.2) : bouton « Catalogue » ; univers en boutons, chacun avec son lien « Voir tout l'univers » ; lien « Tout le catalogue » vers l’atlas /catalogue.
-const TRIGGER = 'button[aria-controls]:has-text("Catalogue")';
+const TRIGGER = 'button[aria-controls]:has-text("Nos produits")';
 const openMenu = async (p) => {
   await p.click(TRIGGER);
   await p.waitForSelector('[data-testid="category-menu"] ul[data-level="1"]', { state: "visible" });

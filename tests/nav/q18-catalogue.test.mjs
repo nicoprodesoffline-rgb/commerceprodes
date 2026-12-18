@@ -1,0 +1,130 @@
+// Retours Q18 (010, 019, 026, 027, 029, 030). Tout est INVENTÉ ici (noms, clés, empreintes, montants) : aucune donnée réelle.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+import * as swatch from "../../lib/site-catalog/color-swatch.ts";
+
+const root = path.resolve(import.meta.dirname, "../..");
+const require = createRequire(import.meta.url);
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const base = {
+  "next/link": ({ href, children, ...rest }) => React.createElement("a", { href, ...rest }, children),
+  "@/components/site/media-image": { MediaImage: ({ sha256 }) => (sha256 ? React.createElement("img", { "data-sha": sha256 }) : React.createElement("span")) },
+  "@/components/site/list-buttons": { WishlistButton: () => null, CompareButton: () => null },
+  "@/lib/site-catalog/color-swatch": swatch,
+  "@/components/catalog/studio": { StudioArea: ({ children }) => React.createElement(React.Fragment, null, children) },
+  "@/components/checkout/closed-notice": { onlineRequestClosed: () => false },
+};
+function load(file, stubs = base) {
+  const cache = new Map();
+  function one(filename) {
+    if (cache.has(filename)) return cache.get(filename).exports;
+    const module = { exports: {} };
+    cache.set(filename, module);
+    const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const localRequire = (name) => {
+      if (name in stubs) return stubs[name];
+      if (name.endsWith(".css")) return {};
+      if (name.startsWith("@/") || name.startsWith(".")) {
+        const at = name.startsWith("@/") ? path.join(root, name.slice(2)) : path.resolve(path.dirname(filename), name);
+        return one([at, `${at}.ts`, `${at}.tsx`].find((f) => fs.existsSync(f) && fs.statSync(f).isFile()));
+      }
+      return require(name);
+    };
+    new Function("require", "module", "exports", code)(localRequire, module, module.exports);
+    return module.exports;
+  }
+  return one(path.join(root, file));
+}
+const sha = (n) => String(n).padStart(64, "0");
+const categories = [
+  { category_key: "u", name: "Univers inventé", parent_category_key: null },
+  { category_key: "a", name: "Rubrique A", parent_category_key: "u" },
+  { category_key: "b", name: "Rubrique B", parent_category_key: "u" },
+  { category_key: "c", name: "Rubrique C", parent_category_key: "u" },
+  { category_key: "vide", name: "Rubrique vide", parent_category_key: "u" },
+];
+const fam = (n, category) => ({ public_family_key: `PF-${String(n).padStart(9, "0")}`, slug: `famille-${n}`, name: n === 2 ? "Borne inventée" : `Table inventée ${n}`, primary_category_key: category, secondary_category_keys: [], image_main_sha256: sha(n), axes: [], items: [], own_range: true, characteristics: [{ label: "Matière", value: n % 2 ? "Acier" : "Bois" }] });
+const families = Array.from({ length: 9 }, (_, i) => fam(i + 1, ["a", "b", "c"][i % 3]));
+const catalog = { categories, families, meta: { data_label: "DEMO", payload_sha256: "x" }, c0Generation: { snapshot: null } };
+/** Montants inventés par famille : 3 en promotion (25 %, 25 %, 33 %), les autres sans prix barré. */
+const prices = { "famille-1": { amount: "75.00", reference: "100.00" }, "famille-2": { amount: "74.99", reference: "100.00" }, "famille-3": { amount: "20.00", reference: "30.00" } };
+const priced = { ...base, "@/lib/site-catalog/listing-price": { familyPrice: (_c, f) => ({ basis: "HT", ...(prices[f.slug] ?? { amount: "50.00" }) }) } };
+const { CollectionListing } = load("components/catalog/collection-listing.tsx", priced);
+const list = (filterSet, sp = {}) => renderToStaticMarkup(React.createElement(CollectionListing, { catalog, base: families, action: "/x", sp, now: "2026-12-18T12:00:00Z", novelties: new Set(), formId: "f", label: "Liste", noun: "ici", empty: null, filterSet }));
+const cards = (html) => (html.match(/data-testid="family-card"/g) ?? []).length;
+
+test("Q18-029 : liste sans filtres ni barre des univers ; un filtre d'adresse ne retire rien en silence ; le tri et la vue restent", () => {
+  const html = list("aucun", { matiere: "Bois", prix_min: "1000" });
+  assert.equal(cards(html), 9);
+  assert.doesNotMatch(html, /data-testid="(listing-controls|catstrip)"|aria-label="Filtres"/);
+  assert.match(html, /data-testid="listing-sort"/);
+  assert.match(html, /data-testid="view-toggle"/);
+  assert.match(html, /<form id="f" action="\/x" method="get">/);
+  assert.doesNotMatch(html, /prix_min|matiere/);
+});
+
+test("Q18-030 : recherche, prix et promotion seulement ; taux réels arrondis à l'inférieur", () => {
+  const html = list("prix-promo");
+  assert.match(html, /name="q"/);
+  assert.match(html, /name="prix_min"/);
+  assert.doesNotMatch(html, /data-filter="(matiere|coloris|type|longueur|poids)"/);
+  // 25,00 % et 25,01 % tombent sur −25 % ; 33,33 % sur −33 % ; jamais −34 %.
+  assert.deepEqual([...html.matchAll(/name="promo" value="(\d+)"/g)].map((m) => m[1]), ["25", "33"]);
+  assert.match(html, /−25 %<\/span><span class="text-ink-3">2</);
+  assert.equal(cards(list("prix-promo", { promo: "25" })), 2);
+  assert.equal(cards(list("prix-promo", { promo: ["25", "33"] })), 3);
+  assert.equal(cards(list("prix-promo", { promo: "99" })), 9, "taux inconnu : ignoré");
+  assert.equal(cards(list("prix-promo", { q: "borne" })), 1);
+  assert.match(list("prix-promo", { q: "introuvable" }), /Aucune famille ne correspond à ces filtres\./);
+  assert.equal(cards(list("tout", { q: "borne" })), 9, "les autres collections n'ont pas de recherche");
+});
+
+test("Q18-026, 029, 030 : les pages demandent le bon jeu de filtres ; le bandeau ne garde que le titre", () => {
+  const gamme = read("app/gamme-pro-intens/page.tsx");
+  assert.match(gamme, /filterSet="aucun"/);
+  assert.match(gamme, /<h1 id="gamme-h">Gamme PRO-INTENS®<\/h1>/);
+  assert.doesNotMatch(gamme.replace(/\/\*[\s\S]*?\*\//g, ""), /Notre gamme propriétaire|Chorus Pro|NF certifié|gamme-count/);
+  assert.match(read("app/nouveautes/page.tsx"), /filterSet="prix-promo"/);
+});
+
+const gammePage = (sections) => load("app/gamme-pro-intens/page.tsx", {
+  ...base,
+  "@/lib/site-content/source": { getEditorialSet: async () => (sections ? { pages: [{ slug: "/gamme-pro-intens", sections }] } : null) },
+  "@/lib/site-content/blocks": { livePage: (p) => p },
+  "@/lib/site-catalog/page": { catalogForPage: async () => catalog },
+  "@/lib/site-shop/source": { getShopSettings: async () => ({ noveltyDays: 60, noveltyCount: 24 }) },
+  "@/lib/site-catalog/clock": { serverNowUtc: () => "2026-12-18T12:00:00Z" },
+  "@/lib/site-catalog/merchandising": { novelFamilies: () => [] },
+  "@/components/catalog/collection-listing": { CollectionListing: () => null },
+  "@/components/layout/breadcrumbs": { Breadcrumbs: () => null },
+}).default({ searchParams: Promise.resolve({}) }).then(renderToStaticMarkup);
+const entries = (html) => [...html.matchAll(/href="\/categorie\/([a-z]+)"/g)].map((m) => m[1]);
+
+test("Q18-027 : les entrées suivent le bloc de la page de contenu, dans son ordre ; rubrique vide ou inconnue ignorée ; sans bloc, l'automatique", async () => {
+  const chosen = await gammePage([{ type: "category_grid", data: { categories: ["c", "vide", "a", "inconnue"] } }]);
+  assert.deepEqual(entries(chosen), ["c", "a"]);
+  assert.match(chosen, new RegExp(`data-sha="${sha(3)}"`));
+  assert.deepEqual(entries(await gammePage(null)), ["a", "b", "c"]);
+});
+
+test("Q18-019 : jusqu'à 4 vignettes par univers, décoratives ; aucune photo : la case reste sans vignettes", () => {
+  const { UniverseIndex } = load("components/home/home-v5.tsx", { ...base, "@/components/catalog/catalog-card": { CardPrice: () => null }, "@/components/home/rail-arrows": { RailArrows: () => null } });
+  const html = renderToStaticMarkup(React.createElement(UniverseIndex, { title: "Titre", universes: [{ key: "u", name: "Avec", imageShas: [sha(1), sha(2)] }, { key: "v", name: "Sans", imageShas: [] }] }));
+  assert.equal((html.match(/class="universe-thumbs" aria-hidden="true"/g) ?? []).length, 1);
+  assert.equal((html.match(/<img /g) ?? []).length, 2);
+  assert.match(read("app/page.tsx"), /UNIVERSE_THUMBS = 4/);
+  assert.match(read("app/page.tsx"), /imageShas: images \?/, "photos seulement quand le jeu de données les autorise");
+});
+
+test("Q18-010 : le menu s'appelle « Nos produits », en tête comme en barre basse", () => {
+  const menu = read("components/layout/category-menu.tsx");
+  assert.match(menu, /> Nos produits <Icon/);
+  assert.match(menu, /aria-label="Fermer le menu Nos produits"/);
+  assert.match(read("components/layout/mobile-bottom-nav.tsx"), /label: "Nos produits"/);
+});

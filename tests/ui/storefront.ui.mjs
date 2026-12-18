@@ -459,14 +459,14 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     const page = await newPage();
     await page.goto(BASE + "/");
     // V5 (01 UX-C02, en-tête du socle, 9c6f64d3) : le bouton du menu s'appelle « Catalogue » ; ouvert, il montre la liste des univers (des boutons, plus des liens).
-    const seq = await tabTo(page, (i) => i.tag === "button" && /^Catalogue$/.test(i.label), 16);
+    const seq = await tabTo(page, (i) => i.tag === "button" && /^Nos produits$/.test(i.label), 16);
     assertFocusVisible(seq, "menu Catalogue");
     await page.keyboard.press("Enter");
     await page.getByRole("list", { name: "Univers produits" }).getByRole("button", { name: /^STAGING_FIXTURE Signalétique/ }).waitFor({ state: "visible" });
-    assert.equal(await page.getByRole("button", { name: "Catalogue", exact: true }).getAttribute("aria-expanded"), "true");
+    assert.equal(await page.getByRole("button", { name: "Nos produits", exact: true }).getAttribute("aria-expanded"), "true");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Escape");
-    assert.equal(await page.getByRole("button", { name: "Catalogue", exact: true }).getAttribute("aria-expanded"), "false");
+    assert.equal(await page.getByRole("button", { name: "Nos produits", exact: true }).getAttribute("aria-expanded"), "false");
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-expanded")), "false", "focus rendu au bouton");
     note(`menu : Entrée ouvre, Échap ferme, focus rendu au bouton (${seq.length} Tab depuis le haut)`);
 
@@ -1020,7 +1020,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     // V5 (spec 01 UX-C02 §2.1 et §2.2) : plus de rangée de catégories dans l'en-tête ; chaque univers est dans le méga-menu « Catalogue ».
     assert.equal(await page.getByTestId("top-categories").count(), 0, "pas de rangée de catégories dans l'en-tête");
     const menu = page.getByTestId("category-menu");
-    await menu.getByRole("button", { name: /Catalogue/ }).click();
+    await menu.getByRole("button", { name: /Nos produits/ }).click();
     const roots = menu.locator('ul[data-level="1"] .mega-root');
     await roots.first().waitFor();
     assert.ok((await roots.count()) >= 14, "les univers ajoutés sont tous dans le menu");

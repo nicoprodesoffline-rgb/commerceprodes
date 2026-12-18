@@ -8,8 +8,8 @@ import { OPEN_CATALOGUE_EVENT } from "@/components/layout/category-menu";
 import { SelectionCount } from "@/components/layout/header-actions";
 
 /**
- * Barre de navigation basse du mobile (T-T04, V5 spec 01 UX-C02 §2.2) : Accueil, Catalogue, Sélection, Devis (Contact quand la demande en ligne
- * est fermée), Panier. « Catalogue » ouvre le méga-menu, focus dans sa recherche ; sans menu (catalogue indisponible), le lien mène au catalogue.
+ * Barre de navigation basse du mobile (T-T04, V5 spec 01 UX-C02 §2.2) : Accueil, Nos produits, Sélection, Devis (Contact quand la demande en ligne
+ * est fermée), Panier. « Nos produits » ouvre le méga-menu, focus dans sa recherche ; sans menu (catalogue indisponible), le lien mène au catalogue.
  * « Panier » ouvre le tiroir du panier, comme l'en-tête (spec 01 §2.2, 03 UX-C14) ; sans script, c'est un lien vers /panier.
  * Le panier garde son compteur (lignes du panier de ce navigateur). Masquée dès 768 px et à l'impression.
  */
@@ -17,7 +17,7 @@ export function MobileBottomNav({ quoteHref = "/devis" }: { quoteHref?: "/devis"
   const pathname = usePathname();
   const tabs = [
     { href: "/", label: "Accueil" },
-    { href: "/recherche", label: "Catalogue" },
+    { href: "/recherche", label: "Nos produits" },
     { href: "/favoris", label: "Sélection" },
     { href: quoteHref, label: quoteHref === "/devis" ? "Devis" : "Contact" },
     { href: "/panier", label: "Panier" },
@@ -42,7 +42,7 @@ export function MobileBottomNav({ quoteHref = "/devis" }: { quoteHref?: "/devis"
                   e.preventDefault();
                   openCartDrawer(e.currentTarget);
                 } : undefined}
-                className={`flex min-h-[56px] items-center justify-center gap-1 px-1 text-xs font-medium text-ink ${current ? "border-t-2 border-signal bg-signal-subtle" : "border-t-2 border-transparent"}`}
+                className={`flex min-h-[56px] items-center justify-center gap-1 px-1 text-center text-xs font-medium text-ink ${current ? "border-t-2 border-signal bg-signal-subtle" : "border-t-2 border-transparent"}`}
               >
                 {t.label}
                 {t.href === "/favoris" && <SelectionCount className="site-bottom-count" showZero />}

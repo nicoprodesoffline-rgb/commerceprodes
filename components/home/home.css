@@ -128,6 +128,9 @@
 .mag-home .universe-cell b { font-weight: 560; overflow-wrap: break-word; }
 .mag-home .universe-cell svg { color: #9a3834; justify-self: end; }
 .mag-home .universe-cell:hover b { color: var(--h-red); }
+.mag-home .universe-thumbs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mag-home .universe-thumbs > span { position: relative; height: 58px; min-width: 0; }
+.mag-home .universe-thumbs > span > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: transparent; }
 
 /* 6 et 7. Rails grand format */
 .mag-home .large-rail-section { margin-top: var(--home-gap); }
@@ -225,6 +228,8 @@
   .mag-home .universe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mag-home .universe-cell { grid-template-columns: minmax(0, 1fr) 15px; padding: 10px 9px; gap: 6px; min-height: 48px; font-size: 12px; }
   .mag-home .universe-cell small { display: none; }
+  .mag-home .universe-thumbs { gap: 4px; }
+  .mag-home .universe-thumbs > span { height: 36px; }
   .mag-home .large-rail-section { margin-top: 28px; }
   .mag-home .large-rail-heading { gap: 10px; }
   .mag-home .large-rail-heading h2 { font-size: 31px; }

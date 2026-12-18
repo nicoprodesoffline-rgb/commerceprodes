@@ -20,7 +20,7 @@ function flatten(nodes: MenuCategory[], parents: string[] = []): Flat[] {
 }
 
 /**
- * Méga-menu « Catalogue » de la V5 (spec 01 UX-C02 §2.2), sur la logique de divulgation existante : Entrée/Espace ouvre, Échap ferme et rend
+ * Méga-menu « Nos produits » (Q18-010) de la V5 (spec 01 UX-C02 §2.2), sur la logique de divulgation existante : Entrée/Espace ouvre, Échap ferme et rend
  * le focus au bouton, clic extérieur ou sortie du focus ferme. Deux zones : univers à gauche, groupe actif à droite (catégories et sous-catégories),
  * recherche des rubriques au-dessus (accents, casse et espaces repliés, tous les mots dans le chemin complet). Survol d'un univers à la souris :
  * 110 ms, sans naviguer. Mobile (≤ 700 px) : vue des univers puis du groupe, avec retour. Catégories et ordre = ceux du DTO (aucun merchandising).
@@ -130,7 +130,7 @@ export function CategoryMenu({ categories }: { categories: MenuCategory[] }) {
         }}
         className="site-catalogue-trigger"
       >
-        <Icon name="menu" size={18} /> Catalogue <Icon name="down" size={15} className="site-chevron" />
+        <Icon name="menu" size={18} /> Nos produits <Icon name="down" size={15} className="site-chevron" />
       </button>
       <div
         ref={panel}
@@ -161,7 +161,7 @@ export function CategoryMenu({ categories }: { categories: MenuCategory[] }) {
               {tokens.length ? `${results.length} rubrique${results.length > 1 ? "s" : ""}` : `${all.length} rubrique${all.length > 1 ? "s" : ""}`}
             </span>
           </div>
-          <button type="button" className="mega-close" onClick={() => close()} aria-label="Fermer le catalogue">
+          <button type="button" className="mega-close" onClick={() => close()} aria-label="Fermer le menu Nos produits">
             <Icon name="close" />
           </button>
         </div>
@@ -212,7 +212,7 @@ export function CategoryMenu({ categories }: { categories: MenuCategory[] }) {
                   <button type="button" className="mega-back" onClick={back}>← Tous les univers</button>
                   <div className="mega-group-head">
                     <div>
-                      <p>Catalogue / {c.name}</p>
+                      <p>Nos produits / {c.name}</p>
                       <h2>{c.name}</h2>
                     </div>
                     <Link href={`/categorie/${c.key}`} onClick={navigate} className="mega-all">Voir tout l’univers <Icon name="arrow" size={17} /></Link>

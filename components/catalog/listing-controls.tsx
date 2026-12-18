@@ -12,7 +12,7 @@ import type { CatalogBasis } from "@/lib/site-catalog/basis";
  * Les groupes sont ceux de site_filters.v1 (`pageFilters`), comptés en familles ; aucun filtre d'axe ajouté. La base fiscale du prix n'est écrite
  * que si le catalogue servi la déclare (`basis`).
  */
-export function ListingControls({ formId, action, query, hidden, filters, choice, basis }: { formId: string; action: string; query: ListingQuery; hidden?: Record<string, string>; filters?: AnyFilterGroup[]; choice?: FilterChoice; basis?: CatalogBasis }) {
+export function ListingControls({ formId, action, query, hidden, filters, choice, basis, search }: { formId: string; action: string; query: ListingQuery; hidden?: Record<string, string>; filters?: AnyFilterGroup[]; choice?: FilterChoice; basis?: CatalogBasis; search?: string }) {
   const active: string[] = [];
   if (query.min !== null) active.push(`Prix ≥ ${money(`${query.min / 100n}.${String(query.min % 100n).padStart(2, "0")}`)}`);
   if (query.max !== null) active.push(`Prix ≤ ${money(`${query.max / 100n}.${String(query.max % 100n).padStart(2, "0")}`)}`);
@@ -26,6 +26,12 @@ export function ListingControls({ formId, action, query, hidden, filters, choice
           <h2>Filtres</h2>
           <Link href={cleared ? `${action}?${cleared}` : action} className="cx-link" data-testid="filters-reset">Réinitialiser <span aria-hidden="true">×</span></Link>
         </div>
+        {search !== undefined && (
+          <fieldset className="sx-filter-group">
+            <legend>Recherche</legend>
+            <input name="q" type="search" aria-label="Rechercher un produit" defaultValue={search} maxLength={100} className="sx-filter-search" />
+          </fieldset>
+        )}
         <fieldset className="sx-filter-group">
           <legend>Prix à partir de{basis === "HT" ? " (HT)" : ""}</legend>
           <div className="sx-filter-prices">
