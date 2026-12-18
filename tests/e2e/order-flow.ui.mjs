@@ -156,9 +156,10 @@ async function orderInfo(page) {
   // Idempotent : après un refus, le formulaire garde ses choix (la case des conditions ne doit pas être décochée en la rejouant).
   for (const id of ["#f-payment-cheque", "#f-terms"]) if (!(await page.locator(id).isChecked())) await activateKey(page, page.locator(id), "Space");
 }
+// Q18-040 (décision Owner) : plus de seconde case de confirmation ; confirmer = renseigner les informations obligatoires, CGV comprises.
 async function confirm(page) {
   await orderInfo(page);
-  await activateKey(page, page.getByTestId("order-confirm"), "Space");
+  assert.equal(await page.getByTestId("order-confirm").count(), 0, "plus de seconde case de confirmation");
 }
 async function send(page, mode) {
   const response = page.waitForResponse((r) => r.url() === `${BASE}/api/site/${mode}` && r.request().method() === "POST");
@@ -352,7 +353,9 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     await lookup(page, created);
   });
 
-  for (const mode of ["order", "quote"]) test(`catalogue changé avant l'envoi ${mode} : refus réel et vérification obligatoire`, async () => {
+  // Q18-035 (décision Owner), mis à jour sans exécution ; validé au gate PC du 23/12. Avant : refus CART_STALE/CATALOG_CHANGED et bandeau
+  // « J'ai vérifié les nouveaux prix ». Désormais : envoi accepté sur la génération servie, montants du serveur (ceux du navigateur ignorés) affichés.
+  for (const mode of ["order", "quote"]) test(`catalogue changé avant l'envoi ${mode} : accepté au prix du serveur, total serveur affiché, aucun bandeau`, async () => {
     await resetDb();
     const identity = await activate("F_IDENTITY.activate_gen_a");
     await installCommerce();
@@ -363,23 +366,21 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     await page.getByTestId("submit").waitFor();
     await contact(page);
     if (mode === "order") await confirm(page);
-    await activate("F_IDENTITY.activate_gen_b_same_keys");
-    const response = page.waitForResponse((r) => r.url() === `${BASE}/api/site/${mode}` && r.request().method() === "POST");
-    await activateKey(page, page.getByTestId("submit"));
-    const refusal = await (await response).json();
-    assert.ok(refusal.error_codes.some((c) => ["CART_STALE", "CATALOG_CHANGED"].includes(c)));
-    await page.getByTestId("cart-generation-changed").waitFor();
-    assert.equal(await page.getByTestId("submit").isDisabled(), true);
-    assert.match(await page.locator("main").innerText(), /vérifiez|Vérifiez/);
-    assert.equal(await count("site_order"), 0);
-    assert.equal(await count("site_quote_request"), 0);
+    const genB = await activate("F_IDENTITY.activate_gen_b_same_keys");
+    assert.equal(await page.getByTestId("submit").isDisabled(), false, "aucun blocage côté navigateur");
+    const created = await send(page, mode);   // 200, reçu affiché ; checkStored : lignes et total du reçu SERVEUR à l'écran
+    if (mode === "order" || created.receipt.catalogue_sequence !== null) assert.equal(created.receipt.catalogue_sequence, genB.catalogue_sequence, "génération servie");
+    if (created.amounts && (await page.getByTestId("receipt-amounts").count()) > 0) {
+      assert.ok((await page.getByTestId("receipt-amounts").innerText()).replace(/\s/g, " ").includes(amount(created.amounts.total_ttc)), "TTC du serveur affiché");
+    }
+    assert.equal(await page.getByTestId("cart-generation-changed").count(), 0, "aucun bandeau « prix vérifiés »");
+    assert.equal(await count(mode === "order" ? "site_order" : "site_quote_request"), 1);
     await fits(page, "catalogue changé");
-    await activateKey(page, page.getByRole("button", { name: "J'ai vérifié les nouveaux prix" }));
-    if (mode === "order") { assert.equal(await page.getByTestId("order-confirm").isChecked(), false); await confirm(page); }
-    await send(page, mode);
   });
 
-  test("prix refusé à génération identique : le devis attend une vérification explicite", async () => {
+  // Q18-035 (décision Owner), mis à jour sans exécution ; validé au gate PC du 23/12. Un refus « prix » ne peut plus venir du serveur (il réécrit les
+  // montants) ; s'il arrivait, ni bandeau ni case : le refus est dit et l'envoi suivant part normalement.
+  test("refus « prix changé » simulé : refus dit, aucun bandeau ni vérification à cocher, renvoi possible", async () => {
     const page = await page390();
     await add(page, fixture.families[0]);
     await cart(page);
@@ -389,9 +390,9 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     // Faute ciblée du transport pour cette branche ; aucun succès ni reçu simulé.
     await page.route("**/api/site/quote", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ accepted: false, error_codes: ["PRICE_CHANGED"] }) }), { times: 1 });
     await activateKey(page, page.getByTestId("submit"));
-    await page.getByTestId("cart-generation-changed").waitFor();
-    assert.equal(await page.getByTestId("submit").isDisabled(), true);
-    await activateKey(page, page.getByRole("button", { name: "J'ai vérifié les nouveaux prix" }));
+    await page.getByTestId("result-refused").waitFor();
+    assert.equal(await page.getByTestId("cart-generation-changed").count(), 0);
+    assert.equal(await page.getByTestId("submit").isDisabled(), false);
     await send(page, "quote");
   });
 
