@@ -99,14 +99,15 @@ export function readTolerant(doc: unknown, project: (doc: Obj) => Obj, versions:
     const sha = shaOf(entry);
     const rule = mediaRules[j];
     if (rule !== null && rule !== undefined) {
-      if (sha === null || !asideRefs.has(sha)) droppedMedia.push({ sha256: sha ?? `#${j + 1}`, rule, referenced_by: sha !== null && rubricImages.has(sha) ? "category" : "none" });
+      // Comptée au journal : orpheline, ou image de rubrique (même si une famille écartée la référence aussi).
+      if (sha === null || !asideRefs.has(sha) || rubricImages.has(sha)) droppedMedia.push({ sha256: sha ?? `#${j + 1}`, rule, referenced_by: sha !== null && rubricImages.has(sha) ? "category" : "none" });
       return false;
     }
     return sha === null || used.has(sha) || !asideRefs.has(sha);
   });
 
-  // Une rubrique dont l'image a été retirée n'y renvoie plus (jamais un lien vers des octets non servis).
-  const removedRubricImages = new Set(droppedMedia.filter((m) => m.referenced_by === "category").map((m) => m.sha256));
+  // Une rubrique dont l'image est fautive n'y renvoie plus, quelle que soit la famille qui la partage (jamais un lien vers des octets non servis).
+  const removedRubricImages = new Set([...faultyBySha.keys()].filter((sha) => rubricImages.has(sha)));
   const categories = removedRubricImages.size === 0 || !Array.isArray(doc["categories"]) ? doc["categories"]
     : doc["categories"].map((c) => (isObj(c) && typeof c["image_sha256"] === "string" && removedRubricImages.has(c["image_sha256"]) ? { ...c, image_sha256: null } : c));
   const served: Obj = { ...doc, categories, families: servedFamilies, media_refs: servedMedia };
