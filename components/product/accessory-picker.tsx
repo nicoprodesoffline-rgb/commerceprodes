@@ -16,8 +16,10 @@ import { MediaImage } from "@/components/site/media-image";
 import { price, unpricedLabel } from "@/components/site/format";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import type { PreviewLineJson } from "@/lib/site-business/client-types";
+import { COMMERCIAL_STATE_LABEL, type CommercialState } from "@/lib/site-catalog/commercial-state";
 
-export type AccessoryRow = { key: string; name: string; image_sha256: string | null; rows: PriceGridRow[] };
+/** `state` (lot E2, Q4 d'EC du 18/12) : « sur demande » ou « temporairement indisponible » — la case est grisée et la mention remplace le prix. */
+export type AccessoryRow = { key: string; name: string; image_sha256: string | null; rows: PriceGridRow[]; state?: CommercialState };
 
 /** L'aperçu serveur d'un accessoire coché à une quantité valide : en attente, en panne (réseau, 503, réponse illisible), ou la ligne renvoyée. */
 export type AccessoryQuote = { state: "pending" } | { state: "failed" } | { state: "line"; line: PreviewLineJson };
@@ -91,11 +93,12 @@ export function AccessoryPicker({
             const verdict = on ? readQuantity(raw, minimum, MAX_QUANTITY) : null;
             const quantity = verdict?.ok ? verdict.quantity : null;
             const valid = quantity !== null;
-            const amounts = accessoryAmounts(a.rows, on, valid, on && valid ? lineOf(a.key) : null);
+            const stateLabel = a.state ? COMMERCIAL_STATE_LABEL[a.state] : null;
+            const amounts = stateLabel !== null ? { unit: stateLabel, total: null, codes: a.state } : accessoryAmounts(a.rows, on, valid, on && valid ? lineOf(a.key) : null);
             return (
               <tr key={a.key} data-testid="accessory-row" data-key={a.key}>
                 <td className={cell}>
-                  <input id={boxId} type="checkbox" checked={on} onChange={(e) => onPick(a.key, e.target.checked)} className="h-[18px] w-[18px] accent-[color:var(--color-ink,#202124)]" />
+                  <input id={boxId} type="checkbox" checked={on && stateLabel === null} disabled={stateLabel !== null} onChange={(e) => onPick(a.key, e.target.checked)} className="h-[18px] w-[18px] accent-[color:var(--color-ink,#202124)]" />
                 </td>
                 <td className={cell}>
                   <div className="flex min-w-0 items-center gap-3">

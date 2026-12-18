@@ -1,8 +1,9 @@
 import { navigationOf, SEARCH_MAX, searchFamilies } from "@/components/site/catalog-views";
 import { price } from "@/components/site/format";
+import { unpricedReasonLabel } from "@/lib/site-catalog/unpriced-label";
 import { escapedJson as json } from "@/lib/site-catalog/json-response";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
-import { familyPrice } from "@/lib/site-catalog/listing-price";
+import { familyPrice, familyUnpriced } from "@/lib/site-catalog/listing-price";
 import { catalogOrNull } from "@/lib/site-catalog/page";
 import { SUGGEST_MIN, categorySuggestionsOf, suggestionsOf } from "@/lib/site-catalog/suggest";
 import { itemKeyFromInput } from "@/lib/site-catalog/short-ref";
@@ -43,7 +44,7 @@ export async function GET(req: Request) {
   const { categories, total: categoriesTotal } = ref === null ? categorySuggestionsOf(nav.menu, raw) : { categories: [], total: 0 };
   const results = suggestionsOf(
     found,
-    (p) => (p === null ? "Sur devis" : `À partir de ${price(p.amount, p.basis)}${p.pack ? ` · ${p.pack}` : ""}`),
+    (p, f) => (p === null ? unpricedReasonLabel(familyUnpriced(catalog, f, now)) : `À partir de ${price(p.amount, p.basis)}${p.pack ? ` · ${p.pack}` : ""}`),
     (f) => nav.node(nav.anchor(f.primary_category_key) ?? "")?.name ?? null,
     (f) => familyPrice(catalog, f, now),
     exactKey,

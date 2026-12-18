@@ -7,7 +7,7 @@ import { uniformBasis } from "@/components/site/format";
 import { MediaImage } from "@/components/site/media-image";
 import type { Catalog } from "@/lib/site-catalog/catalog";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
-import { familyPrice } from "@/lib/site-catalog/listing-price";
+import { familyPrice, familyUnpriced } from "@/lib/site-catalog/listing-price";
 import { liveSections, selectionFamilies } from "@/lib/site-content/blocks";
 import type { EditorialPage, Section } from "@/lib/site-content/model";
 import { richTextParagraphs } from "@/lib/site-content/rich-text";
@@ -56,14 +56,14 @@ export function FamilyCarouselSection({ data, catalog }: { data: Data<"product_c
   const families = data.families.flatMap(key => { const family = byKey.get(key); return family ? [family] : []; });
   if (families.length === 0) return null;
   const now = serverNowUtc();
-  const cards = families.map(f => ({ key: f.public_family_key, data: familyCard(f), from: familyPrice(catalog, f, now) }));
+  const cards = families.map(f => { const from = familyPrice(catalog, f, now); return { key: f.public_family_key, data: familyCard(f), from, unpriced: from === null ? familyUnpriced(catalog, f, now) : null }; });
   // Même affichage de base fiscale que FamilyGrid prices, sans constante fiscale éditoriale.
   const basis = uniformBasis(cards.map(f => f.from?.basis).filter(b => b !== undefined));
   return (
     <section data-testid="section-product-carousel" className="min-w-0">
       {data.title && <h2 className={heading}>{data.title}</h2>}
       <CarouselRow label={data.title || "Produits à découvrir"}>
-        {cards.map(card => <FamilyCard key={card.key} data={card.data} from={card.from} showBasis={!basis.uniform} />)}
+        {cards.map(card => <FamilyCard key={card.key} data={card.data} from={card.from} unpriced={card.unpriced} showBasis={!basis.uniform} />)}
       </CarouselRow>
     </section>
   );
@@ -104,13 +104,13 @@ export function SelectionSection({ section, catalog }: { section: Extract<Sectio
   const byKey = new Map(catalog.families.map(f => [f.public_family_key, f]));
   const families = selectionFamilies(section, now).flatMap(key => { const family = byKey.get(key); return family ? [family] : []; });
   if (families.length === 0) return null;
-  const cards = families.map(f => ({ key: f.public_family_key, data: familyCard(f), from: familyPrice(catalog, f, now) }));
+  const cards = families.map(f => { const from = familyPrice(catalog, f, now); return { key: f.public_family_key, data: familyCard(f), from, unpriced: from === null ? familyUnpriced(catalog, f, now) : null }; });
   const basis = uniformBasis(cards.map(f => f.from?.basis).filter(b => b !== undefined));
   return (
     <section data-testid="section-selection" className="min-w-0">
       {section.data.title && <h2 className={heading}>{section.data.title}</h2>}
       <CarouselRow label={section.data.title || "Produits à découvrir"}>
-        {cards.map(card => <FamilyCard key={card.key} data={card.data} from={card.from} showBasis={!basis.uniform} />)}
+        {cards.map(card => <FamilyCard key={card.key} data={card.data} from={card.from} unpriced={card.unpriced} showBasis={!basis.uniform} />)}
       </CarouselRow>
     </section>
   );

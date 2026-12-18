@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Derivative, MediaView } from "../site-catalog/media-view";
 import { money, price, quantityRange } from "@/components/site/format";
 import { shortRef } from "@/lib/site-catalog/short-ref";
+import type { UnpricedReason } from "@/lib/site-catalog/listing-price";
 
 export type PdfBlock = "images" | "description" | "caracteristiques" | "prix" | "coordonnees";
 export interface PdfLayout {
@@ -37,7 +38,7 @@ export interface PdfInput {
   crumbs?: string[];
   site?: string | null;
   variants?: PdfVariant[];
-  unpriced?: "QUOTE_ONLY" | "UNAVAILABLE" | null;
+  unpriced?: UnpricedReason | null;
   delivery?: string | null;
 }
 

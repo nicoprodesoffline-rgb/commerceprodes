@@ -3,11 +3,12 @@ import { ArrowIcon } from "@/components/catalog/listing-layout";
 import { StudioOpen } from "@/components/catalog/studio-open";
 import { MediaImage } from "@/components/site/media-image";
 import { basisLabel, count, money } from "@/components/site/format";
+import { unpricedReasonLabel } from "@/lib/site-catalog/unpriced-label";
 import { CompareButton, WishlistButton } from "@/components/site/list-buttons";
 import type { Catalog, Family } from "@/lib/site-catalog/catalog";
 import type { Navigation } from "@/lib/site-catalog/navigation";
 import type { FamilyPrice } from "@/lib/site-catalog/listing";
-import { familyUnpriced } from "@/lib/site-catalog/listing-price";
+import { familyUnpriced, type UnpricedReason } from "@/lib/site-catalog/listing-price";
 import { valuesOf } from "@/lib/site-catalog/filters";
 import { isPromoNow } from "@/lib/site-catalog/merchandising";
 import { isReservedLabel } from "@/lib/site-catalog/pastille";
@@ -33,7 +34,7 @@ export type CatalogCardData = {
   models: number;
   badge: "promo" | "new" | null;
   from: FamilyPrice;
-  unpriced: "QUOTE_ONLY" | "UNAVAILABLE" | null;
+  unpriced: UnpricedReason | null;
   note?: string;
 };
 
@@ -80,11 +81,13 @@ export function catalogCardData(family: Family, ctx: { catalog: Catalog; nav: Na
 /** Le bloc prix d'une carte ou d'une ligne d'index. */
 export function CardPrice({ from, unpriced }: Pick<CatalogCardData, "from" | "unpriced">) {
   if (from === null) {
-    const quote = unpriced !== "UNAVAILABLE";
+    // Lot E2 (Q2 d'EC, 18/12) : un état commercial s'écrit seul, petite ligne vide ; « Sur devis » et « Prix non disponible » gardent leur petite ligne.
+    const reason = unpriced ?? "QUOTE_ONLY";
+    const pre = reason === "QUOTE_ONLY" ? "Tarif sur demande" : reason === "UNAVAILABLE" ? "Aucun prix en cours" : "";
     return (
       <div className="cx-price" data-testid="family-price">
-        <span className="cx-pre">{quote ? "Tarif sur demande" : "Aucun prix en cours"}</span>
-        <strong className="cx-text">{quote ? "Sur devis" : "Prix non disponible"}</strong>
+        <span className="cx-pre">{pre}</span>
+        <strong className="cx-text">{unpricedReasonLabel(reason)}</strong>
         <span className="cx-detail" />
       </div>
     );

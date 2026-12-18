@@ -4,6 +4,7 @@
  * purge sa mémoire. « Meilleur prix » = drapeau posé PAR LE SERVEUR sur le plus bas prix retenu (le navigateur ne compare aucun montant).
  */
 import type { Family, Item } from "./catalog";
+import type { CommercialState } from "./commercial-state";
 import type { FamilyPrice } from "./listing";
 
 /** Centimes entiers d'une chaîne Money C0 (même lecture que `listing.ts`, répétée ici pour que ce module reste importable sans résolution de chemin). */
@@ -33,7 +34,7 @@ export function parseSlugs(raw: string | null): string[] {
 
 export function lookUp(
   slugs: string[], familyBySlug: (slug: string) => Family | null | undefined, priceOf: (f: Family) => FamilyPrice,
-  priceText: (p: FamilyPrice) => string, categoryOf: (f: Family) => string | null,
+  priceText: (p: FamilyPrice, f: Family) => string, categoryOf: (f: Family) => string | null,
 ): { found: LookedUp[]; missing: string[] } {
   const rows: { family: Family; price: FamilyPrice }[] = [];
   const missing: string[] = [];
@@ -52,7 +53,7 @@ export function lookUp(
       variant_axes: family.items[0]!.variant_axes,
       axes: family.axes.map((a) => ({ label: a.label, value: family.items[0]!.variant_axes[a.axis_key] ?? "" })).filter((a) => a.value !== "rv-none"),
     } : null,
-    axes: family.axes.map((a) => a.label), priceText: priceText(price),
+    axes: family.axes.map((a) => a.label), priceText: priceText(price, family),
     best: lowest !== null && price !== null && cents(price.amount) === lowest,
   }));
   return { found, missing };
@@ -80,6 +81,8 @@ export type FamilyItemView<Row> = {
   image_sha256: string | null;
   own_image_sha256: string | null;
   rows: DatelessRow<Row>[];
+  /** État commercial (lot E2) : posé seulement s'il n'est pas nul ; l'article n'a alors aucun palier, la fiche dit la mention et ouvre le devis, jamais le panier. */
+  commercial_state?: CommercialState;
 } & Drawn;
 
 function dateless<Row>(row: Row): DatelessRow<Row> {
@@ -111,6 +114,9 @@ export type ItemProjection<Row> = { rowsOf: (item: Item) => Row[]; drawnOf: (ite
 const shownOf = (family: Family, item: Item): Shown[] =>
   family.axes.map((a) => ({ label: a.label, value: item.variant_axes[a.axis_key] ?? "" })).filter((a) => a.value !== "" && a.value !== "rv-none");
 
+/** L'état commercial de l'article, tel que le catalogue l'a déjà lu (`commercialStateOf` dans catalog.ts : posé seulement s'il n'est pas nul). */
+const stateOf = (item: Item): { commercial_state?: CommercialState } => (item.commercial_state ? { commercial_state: item.commercial_state } : {});
+
 export function buyBoxItem<Row>(family: Family, item: Item, p: Pick<ItemProjection<Row>, "rowsOf" | "drawnOf">): FamilyItemView<Row> {
   return {
     public_item_key: item.public_item_key,
@@ -122,6 +128,7 @@ export function buyBoxItem<Row>(family: Family, item: Item, p: Pick<ItemProjecti
     // L'image propre de la variante (celle qui n'est pas la vue principale de la famille), affichée quand on la choisit.
     own_image_sha256: item.public_media_refs.find((sha) => sha !== family.image_main_sha256) ?? null,
     rows: p.rowsOf(item).map(dateless),
+    ...stateOf(item),
     ...p.drawnOf(item), // la nuance (et la teinte fine) viennent de la Factory ; le site ne devine rien
   };
 }

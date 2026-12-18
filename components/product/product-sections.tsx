@@ -3,12 +3,13 @@ import { FamilyCard } from "@/components/home/family-card";
 import { CarouselRow } from "@/components/site/carousel-row";
 import type { FamilyCardData } from "@/components/site/catalog-views";
 import type { FamilyPrice } from "@/lib/site-catalog/listing";
+import type { UnpricedReason } from "@/lib/site-catalog/listing-price";
 import { isReservedLabel } from "@/lib/site-catalog/pastille";
 import { visibleSectionItems } from "@/components/product/section-visibility";
 
 export type ProductCharacteristic = { label: string; value: string };
 export type ProductDocument = { label: string; href: string };
-type ProductFamilyCard = FamilyCardData & { from: FamilyPrice };
+type ProductFamilyCard = FamilyCardData & { from: FamilyPrice; unpriced?: UnpricedReason | null };
 type SectionItems<T> = { items?: readonly T[] | null };
 
 const sectionClass = "mt-12 min-w-0 border-t border-line pt-8";
@@ -65,7 +66,7 @@ function ProductRow({ items, title, id }: { items: readonly ProductFamilyCard[];
     <section aria-labelledby={id} className={`${sectionClass} print:hidden`}>
       <h2 id={id} className={headingClass}>{title}</h2>
       <CarouselRow label={title}>
-        {items.map((item) => <FamilyCard key={item.slug} data={item} from={item.from} />)}
+        {items.map((item) => <FamilyCard key={item.slug} data={item} from={item.from} unpriced={item.unpriced} />)}
       </CarouselRow>
     </section>
   );

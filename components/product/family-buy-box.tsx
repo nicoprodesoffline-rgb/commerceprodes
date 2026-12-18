@@ -30,6 +30,7 @@ import { useOpeningMetrics } from "@/components/site/use-opening-metrics";
 import { codeMessage, codesMessage, reportCodes } from "@/components/site/codes";
 import { ACCESSORY_OF, axesText, axisValue, basisLabel, money, price, type AxisDisplay } from "@/components/site/format";
 import type { PreviewJson, PreviewLineJson } from "@/lib/site-business/client-types";
+import { COMMERCIAL_STATE_LABEL, commercialStateOf, type CommercialState } from "@/lib/site-catalog/commercial-state";
 
 export type BuyBoxItem = {
   public_item_key: string;
@@ -45,6 +46,8 @@ export type BuyBoxItem = {
   /** Le « Reflet » (brillant / mat) posé au même endroit que la Pastille. */
   reflet?: string | undefined;
   rows: PriceGridRow[];
+  /** État commercial (lot E2, décision de Nico du 18/12) : la mention à la place du prix, pas de panier, le devis en action principale. Absent = vendable. */
+  commercial_state?: CommercialState;
   /** Caractéristiques publiques de l'article (famille, puis article prioritaire ; ni Pastille, Teinte, Reflet, ni « Filtre : ») : onglet Caractéristiques (B16). */
   characteristics?: { label: string; value: string }[];
 };
@@ -84,6 +87,9 @@ export function startQuantity(raw: string | undefined, minimum: number): { raw: 
   if (verdict.ok) return { raw: String(verdict.quantity), note: null };
   return verdict.reason === "minimum" ? { raw: String(minimum), note: `Quantité remise au minimum de commande : ${minimum}.` } : start;
 }
+
+/** Sous la quantité d'un article qui ne se vend qu'au devis (« sur devis », « sur demande », « temporairement indisponible »). */
+const QUOTE_HINT = "Indiquez la quantité et demandez un devis.";
 
 export function FamilyBuyBox({
   familyName,
@@ -141,9 +147,12 @@ export function FamilyBuyBox({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
   // États ajoutés par DA5, déclarés APRÈS ceux d'avant : leur ordre d'appel ne change pas.
-  const [picked, setPicked] = useState<Record<string, string>>(() => (initialAccessory ? { [initialAccessory.public_item_key]: String(minimumQuantity(initialAccessory.rows)) } : {}));
+  // Un accessoire avec un état commercial ne se coche pas (Q4 d'EC, 18/12) : `?article=` ouvre alors la fiche du produit, rien de coché.
+  const [picked, setPicked] = useState<Record<string, string>>(() => (initialAccessory && commercialStateOf(initialAccessory) === null ? { [initialAccessory.public_item_key]: String(minimumQuantity(initialAccessory.rows)) } : {}));
   const qtyId = useRef(`qty-${familySlug}`).current;
   const item = items.find((i) => i.public_item_key === selectedKey);
+  // Lot E2 : « Prix sur demande » ou « Temporairement indisponible » pour la variante affichée ; null = vendable.
+  const itemState = commercialStateOf(item);
   const minimum = minimumQuantity(item?.rows ?? []);
   // DA7 : « Commander seulement les accessoires » met la quantité du produit à 0 (famille avec accessoires seulement).
   const productOff = hasAccessories && qtyRaw === "0";
@@ -155,7 +164,7 @@ export function FamilyBuyBox({
   const accessoryQuantity = (a: BuyBoxItem): number | null => { const v = readQuantity(picked[a.public_item_key]!, minimumQuantity(a.rows), MAX_QUANTITY); return v.ok ? v.quantity : null; };
 
   // Les lignes que le bouton ajoutera : le produit (quantité > 0), puis chaque accessoire coché, dans l'ordre du bloc.
-  const pickedRows = split.accessories.filter((a) => picked[a.public_item_key] !== undefined);
+  const pickedRows = split.accessories.filter((a) => picked[a.public_item_key] !== undefined && commercialStateOf(a) === null);
   // Un accessoire coché à une quantité refusée (« entière » ou « minimum ») n'est pas ajoutable : la ligne le dit, le bouton est grisé.
   const accessoriesValid = pickedRows.every((a) => accessoryQuantity(a) !== null);
   // Quantité du produit refusée : ni panier ni devis, avec ou sans accessoires (02 §9.2), et aucun total (relecture PARCOURS P2-1) ; jamais « Sur devis ».
@@ -231,7 +240,8 @@ export function FamilyBuyBox({
 
   // Prix pour la quantité saisie : aperçu serveur, différé de 300 ms, annulé si la saisie change.
   useEffect(() => {
-    if (!item || quantity === null || quantity === 0) {
+    // Article avec un état commercial : aucun palier, donc aucun prix à demander (la mention suffit ; le devis repasse par l'aperçu au clic).
+    if (!item || quantity === null || quantity === 0 || commercialStateOf(item) !== null) {
       setQuote({ state: "idle" });
       return;
     }
@@ -304,6 +314,7 @@ export function FamilyBuyBox({
   const comboFailed = comboNow !== null && comboNow.json === null;
   const lineAmount = (n: number): string => {
     if (blocked || comboFailed) return "";
+    if (itemState !== null && wanted[n]!.draft.public_item_key === item?.public_item_key) return COMMERCIAL_STATE_LABEL[itemState];
     const l = comboLine(wanted[n]!.draft.public_item_key);
     if (comboNow === null || !l) return "…";
     if (l.accepted && l.selection && l.line_total) return price(l.line_total, l.selection.tax_basis_or_status);
@@ -351,7 +362,7 @@ export function FamilyBuyBox({
     (current?.state === "line" && current.line.error_codes?.length === 1 && current.line.error_codes[0] === "QUOTE_ONLY");
   // Le produit sur devis ne s'achète pas : quand il est dans la configuration, le devis est l'action principale. En « accessoires seuls », il n'y est plus : les
   // accessoires chiffrés restent achetables (02 UX-C10, V5).
-  const quoteFirst = quoteOnly && !productOff;
+  const quoteFirst = (quoteOnly || itemState !== null) && !productOff;
 
   /**
    * Ajoute au panier toutes les lignes voulues (le produit, puis les accessoires cochés) en UN geste, après un aperçu serveur de toutes : si une seule est
@@ -390,7 +401,7 @@ export function FamilyBuyBox({
         const product = got[0];
         const recall: CartRecall | undefined = hasAccessories && asked.length === 1 && asked[0]!.draft.public_item_key === item.public_item_key ? {
           added: { text: asked[0]!.text, amount: product?.line_total && product.selection ? price(product.line_total, product.selection.tax_basis_or_status) : null, image_sha256: item.image_sha256 },
-          suggestions: split.accessories.filter((a) => !lines.some((l) => l.public_item_key === a.public_item_key)).slice(0, 3).map((a) => {
+          suggestions: split.accessories.filter((a) => commercialStateOf(a) === null && !lines.some((l) => l.public_item_key === a.public_item_key)).slice(0, 3).map((a) => {
             const name = accessoryName(a);
             // « Sur devis » seulement quand la ligne du minimum a pour seul code QUOTE_ONLY ; sans prix autrement, le tiroir dit « Prix non disponible ».
             const atMinimum = a.rows.find((r) => r.tier_quantity === minimumQuantity(a.rows));
@@ -509,6 +520,9 @@ export function FamilyBuyBox({
               <div className="min-w-0" data-testid="price-block">
                 {productOff ? (
                   <p className="text-xl font-semibold text-ink" data-testid="accessories-only-mode">Accessoires seuls</p>
+                ) : itemState !== null ? (
+                  // Lot E2 : la mention de la variante à la place du prix (ni montant, ni grille, ni palier).
+                  <p className="text-2xl font-semibold text-ink" data-testid="commercial-state" data-state={itemState}>{COMMERCIAL_STATE_LABEL[itemState]}</p>
                 ) : (
                   <>
                     <span className="block text-xs text-ink-2">{isPack ? "Prix du conditionnement" : "Prix unitaire"}</span>
@@ -556,14 +570,16 @@ export function FamilyBuyBox({
               id={`${qtyId}-help`}
               className="text-sm empty:hidden"
               aria-live="polite"
-              aria-busy={!belowMinimum && quantity !== null && quantity > 0 && (current === null || current.state === "loading")}
+              aria-busy={itemState === null && !belowMinimum && quantity !== null && quantity > 0 && (current === null || current.state === "loading")}
               data-testid="qty-price"
-              data-quote-state={productOff ? "off" : quantity === null ? "invalid" : current === null ? "loading" : current.state}
+              data-quote-state={productOff ? "off" : quantity === null ? "invalid" : itemState !== null ? "commercial" : current === null ? "loading" : current.state}
               data-quote-quantity={current && current.state !== "loading" ? current.quantity : undefined}
             >
               {productOff ? null : verdict?.ok === false ? (
                 <span className="text-signal">{quantityMessage(verdict.reason, minimum)}</span>
-              ) : quantity === null ? null : current === null || current.state === "loading" ? (
+              ) : quantity === null ? null : itemState !== null ? (
+                <span className="text-ink-2" data-codes={itemState}>{QUOTE_HINT}</span>
+              ) : current === null || current.state === "loading" ? (
                 <span className="text-ink-3">Prix pour {quantity} : vérification…</span>
               ) : current.state === "error" ? (
                 <span className="text-signal" data-codes={current.codes.join(" ")}>{current.text}</span>
@@ -573,7 +589,7 @@ export function FamilyBuyBox({
                   <span>Pour {pack ? <>{quantity} × {pack}</> : quantity} : <strong>{price(priced.line_total, priced.selection.tax_basis_or_status)}</strong></span>
                 ) : null
               ) : quoteOnly ? (
-                <span className="text-ink-2" data-codes="QUOTE_ONLY">Indiquez la quantité et demandez un devis.</span>
+                <span className="text-ink-2" data-codes="QUOTE_ONLY">{QUOTE_HINT}</span>
               ) : (
                 <span className="text-ink-2" data-codes={current.line.error_codes.join(" ")}>Pour {quantity} : {codesMessage(current.line.error_codes)}</span>
               )}
@@ -583,7 +599,7 @@ export function FamilyBuyBox({
                 Prochain palier : dès {nextTier.quantity_min}, {price(nextTier.unit_amount!, nextTier.tax_basis_or_status)} {pack ? "chacun" : "l'unité"}.
               </p>
             )}
-            {showGrid && <PriceGrid pack={pack !== null} rows={item.rows} selectedRateId={priced?.selection?.rate_id ?? null} />}
+            {showGrid && itemState === null && <PriceGrid pack={pack !== null} rows={item.rows} selectedRateId={priced?.selection?.rate_id ?? null} />}
             {addButtons}
             {showSummary && (
               <div className="space-y-1 text-sm" data-testid="order-summary" aria-live="polite">
@@ -631,7 +647,7 @@ export function FamilyBuyBox({
             </button>
           </div>
           <AccessoryPicker
-            accessories={split.accessories.map((a) => ({ key: a.public_item_key, name: accessoryName(a), image_sha256: a.image_sha256, rows: a.rows }))}
+            accessories={split.accessories.map((a) => ({ key: a.public_item_key, name: accessoryName(a), image_sha256: a.image_sha256, rows: a.rows, ...(a.commercial_state ? { state: a.commercial_state } : {}) }))}
             picked={picked}
             onPick={(key, on) => setPicked((p) => {
               const { [key]: _gone, ...rest } = p;

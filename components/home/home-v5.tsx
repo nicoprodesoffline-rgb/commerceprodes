@@ -4,6 +4,7 @@ import { RailArrows } from "@/components/home/rail-arrows";
 import { count } from "@/components/site/format";
 import { MediaImage } from "@/components/site/media-image";
 import type { FamilyPrice } from "@/lib/site-catalog/listing";
+import type { UnpricedReason } from "@/lib/site-catalog/listing-price";
 
 /**
  * Accueil V5, composition magazine F (spec 01 UX-C03, décisions EC A à D du 13/12) : services, campagne PRO-INTENS, offres du moment, index des
@@ -92,7 +93,7 @@ export function Campaign({ title, families, total }: { title: string; families: 
 }
 
 /** Offres du moment (§4) : bande à gauche, rail compact de cartes à droite ; « offre sur certains modèles », jamais une remise calculée. */
-export function OffersBelt({ title, deals }: { title: string; deals: (HomeFamily & { from: FamilyPrice; unpriced: "QUOTE_ONLY" | "UNAVAILABLE" | null })[] }) {
+export function OffersBelt({ title, deals }: { title: string; deals: (HomeFamily & { from: FamilyPrice; unpriced: UnpricedReason | null })[] }) {
   if (deals.length === 0) return null;
   return (
     <section aria-labelledby="home-offres" className="mag-section feature-belt" data-testid="home-offers">

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { printableText, type PdfBlock, type PdfInput, type PdfPhoto, type PdfVariant } from "./model";
+import { unpricedReasonLabel } from "@/lib/site-catalog/unpriced-label";
 
 export const MAX_PDF_BYTES = 5 * 1024 * 1024;
 class ImageFailure extends Error {
@@ -164,7 +165,9 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
       doc.fillColor(INK).font(FONT).fontSize(10).text(T(summary), sx, sy, { width: sw, lineGap: 1.5 });
       sy = doc.y + 12;
     }
-    const unpriced = input.unpriced === "QUOTE_ONLY" ? "Sur devis" : input.unpriced === "UNAVAILABLE" ? "Sur demande" : null;
+    // Lot E2 : les deux états commerciaux prennent le libellé commun ; « Sur devis » et « Sur demande » (pas de fenêtre en cours) restent ceux du PDF
+    // (tests/pdf/v1.test.mjs:94), écart avec « Prix non disponible » de la carte noté par EC le 18/12, à trancher.
+    const unpriced = input.unpriced === "QUOTE_ONLY" ? "Sur devis" : input.unpriced === "UNAVAILABLE" ? "Sur demande" : input.unpriced ? unpricedReasonLabel(input.unpriced) : null;
     const main = has("prix") ? input.price ?? unpriced : null;
     const priceBox = (x: number, y: number, w: number) => {
       doc.font(BOLD).fontSize(15);

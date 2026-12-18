@@ -9,6 +9,7 @@ import type { Catalog, Family } from "./catalog";
 import { cents, type FamilyPrice } from "./listing";
 import { packValue } from "./conditionnement";
 import { QUOTE_ONLY_CODE } from "./quote-only";
+import { commercialStateOf } from "./commercial-state";
 import { priceRows } from "./view";
 import { splitAccessories } from "./variant-choice";
 import { minimumQuantity } from "@/components/product/minimum-quantity";
@@ -38,10 +39,17 @@ export function familyPrice(catalog: Catalog, family: Family, nowUtc: string): F
 }
 
 /**
- * Pourquoi une Famille n'a pas de prix « à partir de » (`familyPrice` = `null`) : « QUOTE_ONLY » si un Item du produit est publié « sur devis »,
- * sinon « UNAVAILABLE » (aucun prix en cours à cet instant : fenêtre expirée, future, ou rien de publié). À n'appeler que pour une Famille sans prix.
+ * Pourquoi une Famille n'a pas de prix « à partir de » (`familyPrice` = `null`). À n'appeler que pour une Famille sans prix. Ordre retenu par EC le 18/12
+ * (lot E2, décision de Nico du 18/12 sur les états commerciaux) : « ON_REQUEST » si un Item du produit est « sur demande » ; sinon « QUOTE_ONLY » si un Item du
+ * produit est publié « sur devis » (fenêtre `rq-`) ; sinon « TEMP_UNAVAILABLE » si un Item du produit est « temporairement indisponible » ; sinon
+ * « UNAVAILABLE » (aucun prix en cours à cet instant : fenêtre expirée, future, ou rien de publié). Libellés : `unpricedReasonLabel` (components/site/format).
  */
-export function familyUnpriced(catalog: Catalog, family: Family, nowUtc: string): "QUOTE_ONLY" | "UNAVAILABLE" {
-  const quote = productItems(family).some((item) => priceRows(catalog.c0Generation, item, nowUtc).some((row) => row.error_codes.includes(QUOTE_ONLY_CODE)));
-  return quote ? "QUOTE_ONLY" : "UNAVAILABLE";
+export type UnpricedReason = "ON_REQUEST" | "QUOTE_ONLY" | "TEMP_UNAVAILABLE" | "UNAVAILABLE";
+
+export function familyUnpriced(catalog: Catalog, family: Family, nowUtc: string): UnpricedReason {
+  const items = productItems(family);
+  if (items.some((item) => commercialStateOf(item) === "on_request")) return "ON_REQUEST";
+  if (items.some((item) => priceRows(catalog.c0Generation, item, nowUtc).some((row) => row.error_codes.includes(QUOTE_ONLY_CODE)))) return "QUOTE_ONLY";
+  if (items.some((item) => commercialStateOf(item) === "unavailable")) return "TEMP_UNAVAILABLE";
+  return "UNAVAILABLE";
 }

@@ -17,6 +17,7 @@ import { KEYS, LIMITS, clearList, copyCompareSlot, removeCompareSlot, rememberRe
 import { useFamilies, useFamilyItems, type FamilyItemsJson } from "@/components/site/use-families";
 import { packValue } from "@/lib/site-catalog/conditionnement";
 import { TYPE_AXIS, splitAccessories } from "@/lib/site-catalog/variant-choice";
+import { COMMERCIAL_STATE_LABEL } from "@/lib/site-catalog/commercial-state";
 import type { PreviewLineJson } from "@/lib/site-business/client-types";
 import type { LookedUp } from "@/lib/site-catalog/family-lookup";
 
@@ -232,7 +233,7 @@ export function CompareColumn({ slot, family, config, quote, best, showDelay, ca
       </div>
       <div className={`${cell} space-y-1`} aria-live="polite">
         <span className="block text-xs text-ink-2">{isPack ? "Prix du conditionnement" : "Prix unitaire"}</span>
-        <strong className="tabular block text-2xl font-semibold" data-testid="compare-price" data-codes={line && !line.accepted ? line.error_codes.join(" ") : undefined}>{quantity === null ? "—" : slotPrice(current)}</strong>
+        <strong className="tabular block text-2xl font-semibold" data-testid="compare-price" data-codes={line && !line.accepted ? line.error_codes.join(" ") : undefined}>{quantity === null ? "—" : item.commercial_state ? COMMERCIAL_STATE_LABEL[item.commercial_state] : slotPrice(current)}</strong>
         {current?.state === "failed" && (
           <button type="button" onClick={onRetry} className="inline-flex min-h-[44px] items-center text-sm font-medium underline" data-testid="compare-retry">Réessayer</button>
         )}

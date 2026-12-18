@@ -19,7 +19,7 @@ const stubs = {
   "@/components/home/category-grid": { CategoryGrid: ({ categories }) => { seen.push(categories); return React.createElement("ul", null, categories.map((c) => React.createElement("li", { key: c.key, "data-key": c.key }, c.name))); } },
   "@/components/home/family-card": { FamilyCard: ({ data }) => React.createElement("li", { "data-slug": data.slug }, data.name) },
   "@/components/site/carousel-row": { CarouselRow: ({ children }) => React.createElement("ul", null, children) },
-  "@/lib/site-catalog/listing-price": { familyPrice: () => null },
+  "@/lib/site-catalog/listing-price": { familyPrice: () => null, familyUnpriced: () => "QUOTE_ONLY" },
   "@/lib/site-catalog/clock": { serverNowUtc: () => "2026-12-13T12:00:00Z" },
 };
 function load(file) {

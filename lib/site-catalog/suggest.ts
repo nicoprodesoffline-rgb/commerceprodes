@@ -13,9 +13,9 @@ export type Suggestion = { slug: string; name: string; category: string | null; 
 /** `path` : les noms des rubriques au-dessus, de l'univers au parent (vide pour un univers) ; `href` : la page de la rubrique. */
 export type CategorySuggestion = { key: string; name: string; path: string[]; href: string };
 
-export function suggestionsOf(families: Family[], priceText: (p: FamilyPrice) => string, categoryOf: (f: Family) => string | null, priceOf: (f: Family) => FamilyPrice, exactItemKey: string | null = null): Suggestion[] {
+export function suggestionsOf(families: Family[], priceText: (p: FamilyPrice, f: Family) => string, categoryOf: (f: Family) => string | null, priceOf: (f: Family) => FamilyPrice, exactItemKey: string | null = null): Suggestion[] {
   return families.slice(0, SUGGEST_MAX).map((f) => ({
-    slug: f.slug, name: f.name, category: categoryOf(f), imageSha: f.image_main_sha256 || null, priceText: priceText(priceOf(f)),
+    slug: f.slug, name: f.name, category: categoryOf(f), imageSha: f.image_main_sha256 || null, priceText: priceText(priceOf(f), f),
     href: exactItemKey !== null && f.items.some((i) => i.public_item_key === exactItemKey) ? `/famille/${f.slug}?article=${encodeURIComponent(exactItemKey)}` : `/famille/${f.slug}`,
   }));
 }

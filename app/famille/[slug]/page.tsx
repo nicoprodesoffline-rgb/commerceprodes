@@ -22,7 +22,8 @@ import { CarouselRow } from "@/components/site/carousel-row";
 import { axesText } from "@/components/site/format";
 import { buyBoxItem, publicCharacteristics } from "@/lib/site-catalog/family-lookup";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
-import { familyPrice } from "@/lib/site-catalog/listing-price";
+import { familyPrice, familyUnpriced } from "@/lib/site-catalog/listing-price";
+import type { Family } from "@/lib/site-catalog/catalog";
 import { catalogForPage } from "@/lib/site-catalog/page";
 import { descriptionRest } from "@/lib/site-catalog/description";
 import { shortRef } from "@/lib/site-catalog/short-ref";
@@ -106,14 +107,16 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
 
   const byKey = new Map(catalog.families.map(f => [f.public_family_key, f]));
   const relations = relatedFamilies(await getEditorialSet(), family.public_family_key, new Set(byKey.keys()));
-  const cards = (keys: string[]) => keys.map(key => byKey.get(key)!).map(f => ({ ...familyCard(f), from: familyPrice(catalog, f, instant) }));
+  // Lot E2 : une carte sans prix dit sa raison (« Prix sur demande », « Sur devis », « Temporairement indisponible », « Prix non disponible »).
+  const priced = (f: Family) => { const from = familyPrice(catalog, f, instant); return { ...familyCard(f), from, unpriced: from === null ? familyUnpriced(catalog, f, instant) : null }; };
+  const cards = (keys: string[]) => keys.map(key => byKey.get(key)!).map(priced);
   const complementaryCards = cards(relations.complementary);
   const upsellCards = cards(relations.upsell);
   const shown = new Set([...relations.complementary, ...relations.upsell]);
   // « Produits similaires » : voisins de la catégorie, EN SECOURS seulement (Owner, 53e série) : quand la liste « similaires » validée
   // (relations UPSELL) est vide. Les complémentaires ne comptent pas. Hors familles déjà affichées (ordre du DTO), 8 au plus.
   const similar = relations.upsell.length > 0 ? [] : catalog.families.filter((f) => f.slug !== family.slug && !shown.has(f.public_family_key) && f.primary_category_key === family.primary_category_key).slice(0, 8);
-  const similarCards = similar.map((f) => ({ ...familyCard(f), from: familyPrice(catalog, f, instant) }));
+  const similarCards = similar.map(priced);
   // Le texte court est dans l'intro (02 §7.1) ; l'onglet « Description » ne reprend pas ce qu'il répète.
   const delivery = deliveryDelayText(family);
   const longText = descriptionRest(family.description_short ?? "", family.description_long ?? "");
@@ -187,7 +190,7 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
         <section aria-labelledby="similar-h" className="mt-12 min-w-0 border-t border-line pt-8 print:hidden" data-testid="similar-families">
           <h2 id="similar-h" className="mb-6 text-xl font-semibold sm:text-2xl">Produits similaires</h2>
           <CarouselRow label="Produits similaires">
-            {similarCards.map((f) => <FamilyCard key={f.slug} data={f} from={f.from} />)}
+            {similarCards.map((f) => <FamilyCard key={f.slug} data={f} from={f.from} unpriced={f.unpriced} />)}
           </CarouselRow>
         </section>
       )}

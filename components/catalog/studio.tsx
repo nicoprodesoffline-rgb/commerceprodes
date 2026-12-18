@@ -27,6 +27,7 @@ import { MediaImage } from "@/components/site/media-image";
 import { useFamilyItems, type FamilyItemsJson } from "@/components/site/use-families";
 import { packValue } from "@/lib/site-catalog/conditionnement";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
+import { COMMERCIAL_STATE_LABEL, commercialStateOf } from "@/lib/site-catalog/commercial-state";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import { TYPE_AXIS, splitAccessories } from "@/lib/site-catalog/variant-choice";
 import type { PreviewLineJson } from "@/lib/site-business/client-types";
@@ -157,7 +158,9 @@ export function StudioBody({ family, target, quoteClosed }: { family: FamilyItem
   const current = quote.state !== "idle" && quote.key === item.public_item_key && quote.quantity === quantity ? quote : null;
   const line = current?.state === "line" && current.line.public_item_key === item.public_item_key && current.line.quantity === quantity ? current.line : null;
   const priced = line && line.accepted && line.selection ? line : null;
-  const quoteOnly = !!line && !priced && isUnpricedOnly(line.error_codes);
+  // Lot E2 (même règle que la fiche) : un article avec un état commercial ne va jamais au panier ; la mention remplace le prix, le devis reste possible.
+  const itemState = commercialStateOf(item);
+  const quoteOnly = itemState !== null || (!!line && !priced && isUnpricedOnly(line.error_codes));
   const pack = packValue(item.variant_axes);
   // Même règle que la fiche : « Type : Produit » n'est plus écrit quand les accessoires sont à part.
   const typeLabel = split.schema.some((a) => a.axis === TYPE_AXIS) ? undefined : family.schema.find((a) => a.axis === TYPE_AXIS)?.label;
@@ -205,6 +208,7 @@ export function StudioBody({ family, target, quoteClosed }: { family: FamilyItem
   }
 
   const priceText = quantity === null ? quantityMessage(verdict.ok ? "integer" : verdict.reason, minimum)
+    : itemState !== null ? COMMERCIAL_STATE_LABEL[itemState]
     : current === null || current.state === "loading" ? "Vérification…"
     : current.state === "error" ? "Prix non vérifiables"
     : priced ? price(priced.selection!.unit_amount, priced.selection!.tax_basis_or_status)

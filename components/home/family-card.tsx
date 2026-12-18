@@ -4,12 +4,14 @@ import type { FamilyCardData } from "@/components/site/catalog-views";
 import { count, money, price, uniformBasis } from "@/components/site/format";
 import { CompareButton, WishlistButton } from "@/components/site/list-buttons";
 import type { FamilyPrice } from "@/lib/site-catalog/listing";
+import type { UnpricedReason } from "@/lib/site-catalog/listing-price";
+import { unpricedReasonLabel } from "@/lib/site-catalog/unpriced-label";
 
 /**
  * Carte Famille : image principale de la Famille d'abord (UX-P08), jamais achetable directement. Le prix est le plus bas prix unitaire que le serveur retient
- * (« à partir de ») ; sans prix retenu : « Sur devis ». La base fiscale est dite sur la ligne, ou une seule fois par l'écran quand toutes les lignes la partagent.
+ * (« à partir de ») ; sans prix retenu : le libellé de sa raison (`familyUnpriced`, lot E2), « Sur devis » quand l'appelant ne la donne pas. La base fiscale est dite sur la ligne, ou une seule fois par l'écran quand toutes les lignes la partagent.
  */
-export function FamilyCard({ data, note, from, category, showBasis = true, promo = false }: { data: FamilyCardData; note?: string; from?: FamilyPrice | undefined; category?: string; showBasis?: boolean; promo?: boolean }) {
+export function FamilyCard({ data, note, from, unpriced, category, showBasis = true, promo = false }: { data: FamilyCardData; note?: string; from?: FamilyPrice | undefined; unpriced?: UnpricedReason | null; category?: string; showBasis?: boolean; promo?: boolean }) {
   return (
     <li className="flex list-none flex-col overflow-hidden min-w-0 rounded-sm border border-line bg-white hover:border-brand">
       <Link href={`/famille/${data.slug}`} className="group flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
@@ -24,7 +26,7 @@ export function FamilyCard({ data, note, from, category, showBasis = true, promo
           <span className="mt-2 line-clamp-2 text-sm text-ink-2">{data.description}</span>
           {from !== undefined && (
             <span className="mt-4 text-base" data-testid="family-price">
-              {from === null ? <span className="font-medium text-ink-2">Sur devis</span> : <><span className="text-ink-3">À partir de </span>{from.reference && <s className="tabular mr-1 text-ink-3" data-testid="reference-price">{money(from.reference)}</s>}<span className="tabular font-semibold text-ink">{showBasis ? price(from.amount, from.basis) : money(from.amount)}</span>{from.pack && <span className="text-ink-3" data-testid="family-price-pack"> · {from.pack}</span>}</>}
+              {from === null ? <span className="font-medium text-ink-2">{unpricedReasonLabel(unpriced ?? "QUOTE_ONLY")}</span> : <><span className="text-ink-3">À partir de </span>{from.reference && <s className="tabular mr-1 text-ink-3" data-testid="reference-price">{money(from.reference)}</s>}<span className="tabular font-semibold text-ink">{showBasis ? price(from.amount, from.basis) : money(from.amount)}</span>{from.pack && <span className="text-ink-3" data-testid="family-price-pack"> · {from.pack}</span>}</>}
             </span>
           )}
           <span className="mt-auto flex items-center justify-between pt-3 text-xs text-ink-3">
@@ -44,7 +46,7 @@ export function FamilyCard({ data, note, from, category, showBasis = true, promo
   );
 }
 
-export type FamilyGridItem = FamilyCardData & { from?: FamilyPrice; category?: string; promo?: boolean };
+export type FamilyGridItem = FamilyCardData & { from?: FamilyPrice; unpriced?: UnpricedReason | null; category?: string; promo?: boolean };
 
 export function FamilyGrid({ families, label, notes, prices = false }: { families: FamilyGridItem[]; label: string; notes?: Record<string, string>; prices?: boolean }) {
   if (families.length === 0) return null;
@@ -54,7 +56,7 @@ export function FamilyGrid({ families, label, notes, prices = false }: { familie
     <>
       <ul aria-label={label} className="commerce-grid">
         {families.map((f) => (
-          <FamilyCard key={f.slug} data={f} note={notes?.[f.slug]} from={prices ? (f.from ?? null) : undefined} category={f.category} showBasis={!basis.uniform} promo={f.promo === true} />
+          <FamilyCard key={f.slug} data={f} note={notes?.[f.slug]} from={prices ? (f.from ?? null) : undefined} unpriced={f.unpriced} category={f.category} showBasis={!basis.uniform} promo={f.promo === true} />
         ))}
       </ul>
     </>
