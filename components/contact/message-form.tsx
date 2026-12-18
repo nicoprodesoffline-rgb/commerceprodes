@@ -107,10 +107,10 @@ export function MessageForm({ product }: { product: AboutProduct | null }) {
       <section aria-labelledby="m-coord">
         <h2 id="m-coord">Vos coordonnées</h2>
         <div className="v4-fields">
-          {field("organisation", "Organisme (facultatif)", "text", 200, "organization", false)}
+          {field("organisation", "Organisme", "text", 200, "organization", false)}
           {field("name", "Nom", "text", 120, "name", true)}
           {field("email", "Adresse e-mail", "email", 254, "email", true)}
-          {field("phone", "Téléphone (facultatif)", "tel", 20, "tel", false)}
+          {field("phone", "Téléphone", "tel", 20, "tel", false)}
         </div>
       </section>
       <p className="mt-4 text-xs text-ink-3" data-testid="privacy-notice">{shop.privacy.text} <Link href="/confidentialite" className="inline-flex min-h-6 items-center underline" target="_blank">Politique de confidentialité</Link></p>

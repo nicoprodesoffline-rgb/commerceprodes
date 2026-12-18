@@ -78,11 +78,11 @@ test("(c) récapitulatif du panier : « Livraison incluse », sans rappel de l'o
   assert.doesNotMatch(chosen, /\(sur rendez-vous/);
 });
 
-test("(d) /devis : les trois liens de phrase vers le contact portent la classe de cible 24 px, définie dans la feuille du lot", () => {
+test("(d) /devis : les liens de phrase vers le contact portent la classe de cible 24 px, définie dans la feuille du lot", () => {
   const css = readFileSync(path.join(root, "components/checkout/transaction.css"), "utf8");
   assert.match(css, /\.tx \.inline-target\s*\{[^}]*display:\s*inline-block[^}]*min-height:\s*24px[^}]*line-height:\s*24px/);
-  // P2-2 PARCOURS : les trois liens de phrase de /devis (intro, conseiller, besoin sans article), et aucun autre lien vers /contact sans la classe.
-  for (const [file, labels] of [["components/checkout/quote-flow.tsx", ["écrivez-nous depuis la page contact"]], ["app/devis/page.tsx", ["écrivez-nous depuis la page contact", "Écrivez-nous"]]]) {
+  // P2-2 PARCOURS : le lien de phrase restant de /devis (conseiller ; intro et « besoin sans article » retirés par Q18-031), et aucun autre lien vers /contact sans la classe.
+  for (const [file, labels] of [["components/checkout/quote-flow.tsx", []], ["app/devis/page.tsx", ["Écrivez-nous"]]]) {
     const src = readFileSync(path.join(root, file), "utf8");
     for (const label of labels) assert.match(src, new RegExp(`<Link href="/contact" className="[^"]*\\binline-target\\b[^"]*">${label}</Link>`), `${file} : ${label}`);
     // Lien de phrase = souligné dans le texte (les liens-boutons comme « Nous contacter → », .v4-text-link à 44 px, n'en sont pas).

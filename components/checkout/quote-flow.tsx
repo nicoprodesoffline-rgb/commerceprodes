@@ -121,8 +121,6 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
       <section aria-labelledby="q-besoin">
         <span className="form-step" aria-hidden="true">01</span>
         <h2 id="q-besoin">Votre besoin</h2>
-        {/* DD (décision EC) : sans article précis, on le dit AVANT le champ, au lieu d'inviter à écrire puis de refuser en bas ; rien de la saisie ne part par l'adresse. */}
-        {!hasLines && <p role="note" className="mb-3 text-sm" data-testid="quote-free-blocked">Sans article précis, <Link href="/contact" className="inline-target underline">écrivez-nous depuis la page contact</Link>. Ici, la demande de devis porte sur des articles du catalogue ou de votre panier.</p>}
         <label className="v4-field" htmlFor="f-message">
           <span>Décrivez les équipements recherchés, vos quantités, vos délais…</span>
           <textarea
@@ -185,7 +183,8 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
         </div>
       )}
       <div className="form-bottom">
-        <small role="status" aria-live="polite" data-testid="submit-status">
+        {/* Q18-031 : « sans article précis » n'est plus affiché (l'encadré du conseiller le dit) ; la raison du bouton grisé reste lue aux lecteurs d'écran. */}
+        <small role="status" aria-live="polite" data-testid="submit-status" className={blocked === "free" ? "sr-only" : undefined}>
           {statusText({ sending, state, hasLines, blocked, needsReview, shop: commerce.state.kind })}
         </small>
         <button type="submit" className="v4-primary" disabled={!canSend} data-testid="submit">

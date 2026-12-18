@@ -51,7 +51,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   // Profils V5 (03 UX-C18) : présentation seulement, jamais envoyés (aucun champ au contrat), aucun tarif différent. Entreprise par défaut, comme la V5.
   const [profile, setProfile] = useState<Profile>("Entreprise");
   const particulier = profile === "Particulier";
-  const organisation = particulier ? { label: "Nom ou organisation", hint: "Votre nom, ou celui de votre organisation." } : { label: "Organisation", hint: "Mairie, école, association…" };
+  const organisation = { label: particulier ? "Nom ou organisation" : "Organisation", hint: "" };   // Q18-038 : sans exemple
   const [method, setMethod] = useState<PaymentMethod | "">("");
   const [terms, setTerms] = useState(false);
   const book = useAccountBook(bookEnabled, "order", { contact, delivery, billing, billingOther }, { setContact, setDelivery, setBilling, setBillingOther });
@@ -221,14 +221,14 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
 
         <>
           {book && <BookPicker book={book} onDelivery={setDelivery} onBilling={(a) => { setBilling(a); setBillingOther(true); }} />}
-          <AddressFields prefix="delivery" legend="Adresse de livraison" value={delivery} onChange={setDelivery} error={errors["delivery-name"]} showError={tried} />
+          <AddressFields prefix="delivery" nameLabel={particulier ? "Nom du destinataire" : undefined} legend="Adresse de livraison" value={delivery} onChange={setDelivery} error={errors["delivery-name"]} showError={tried} />
           <div>
             <label className="flex min-h-[44px] cursor-pointer items-center gap-3">
               <input type="checkbox" checked={billingOther} onChange={(e) => setBillingOther(e.target.checked)} className="h-5 w-5 shrink-0 accent-[#1a1a18]" data-testid="billing-other" />
               <span>L&apos;adresse de facturation est différente de l&apos;adresse de livraison</span>
             </label>
           </div>
-          {billingOther && <AddressFields prefix="billing" legend="Adresse de facturation" value={billing} onChange={setBilling} error={errors["billing-name"]} showError={tried} />}
+          {billingOther && <AddressFields prefix="billing" nameLabel={particulier ? "Nom du destinataire" : undefined} legend="Adresse de facturation" value={billing} onChange={setBilling} error={errors["billing-name"]} showError={tried} />}
           {!particulier && <fieldset className="grid gap-4 sm:grid-cols-3">
             <legend className="mb-2 text-lg font-semibold">Références de votre organisation <span className="text-sm font-normal text-ink-3">(facultatif)</span></legend>
             {([["siret", "SIRET (14 chiffres)", 20, "f-siret"], ["order_number", "Numéro de bon de commande ou d'engagement", 60, "f-order_number"], ["service_code", "Code du service", 60, "f-service_code"]] as const).map(([key, label, max, id]) => (
@@ -310,7 +310,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
           {sending ? "Envoi en cours…" : "Confirmer la commande"}
         </button>
         <p role="status" className="text-sm text-ink-2" aria-live="polite" data-testid="submit-status">
-          {sending ? "Envoi en cours…" : state.kind === "loading" ? "Vérification des prix…" : pending ? "Envoi suspendu : les prix ne peuvent pas être vérifiés pour le moment." : needsReview ? "Envoi bloqué : vérifiez d'abord les nouveaux prix." : allowed && !confirmed ? "Cochez la confirmation pour activer l'envoi." : ""}
+          {sending ? "Envoi en cours…" : state.kind === "loading" ? "Vérification des prix…" : pending ? "Envoi suspendu : les prix ne peuvent pas être vérifiés pour le moment." : needsReview ? "Envoi bloqué : vérifiez d'abord les nouveaux prix." : allowed && !confirmed ? <span className="sr-only">Cochez la confirmation pour activer l'envoi.</span> : ""}
         </p>
       </div>
       </div>

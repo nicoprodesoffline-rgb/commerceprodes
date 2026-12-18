@@ -38,9 +38,10 @@ export function pricedTotalWithBasis(preview: PreviewJson): string | null {
   return `${money(total)} ${totalBasisLabel(lineBases)}`.trimEnd();
 }
 
-export function totalsNote(preview: PreviewJson): string {
+/** Q18-036 : aucune phrase quand toutes les lignes chiffrées sont HT (la base est déjà écrite à côté de chaque montant). */
+export function totalsNote(preview: PreviewJson): string | null {
   const b = bases(preview);
-  if (b.size === 1 && b.has("HT")) return "Montants hors taxes. Le devis confirme les conditions.";
+  if (b.size === 1 && b.has("HT")) return null;
   return "Montant indicatif : le devis confirme les conditions.";
 }
 
@@ -142,13 +143,13 @@ export function CartLines({
       <div className="cx-lines-total border-t border-line-strong bg-surface px-3 py-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-medium">
-            {pls && priced < lines.length ? `Total des lignes chiffrées (${priced} sur ${lines.length})` : "Total des lignes"}
+            {pls && priced < lines.length ? `Total des lignes chiffrées (${priced} sur ${lines.length})` : "Total"}
           </span>
           <span className="tabular text-lg font-semibold" data-testid="cart-total" aria-live="polite" aria-atomic="true">
             {loading ? "…" : !preview ? "non vérifiable" : pricedTotalWithBasis(preview) ?? "—"}
           </span>
         </div>
-        <p className="mt-1 text-xs text-ink-2" data-testid="totals-note">{preview ? totalsNote(preview) : "Montant indicatif : le devis confirme les conditions."}</p>
+        {(!preview || totalsNote(preview)) && <p className="mt-1 text-xs text-ink-2" data-testid="totals-note">{preview ? totalsNote(preview) : "Montant indicatif : le devis confirme les conditions."}</p>}
       </div>
     </div>
   );

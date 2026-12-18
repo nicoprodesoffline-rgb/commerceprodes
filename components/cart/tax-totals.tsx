@@ -39,7 +39,7 @@ export const UNQUALIFIED_NOTE = "Certains prix ne précisent pas s'ils sont hors
 
 const rate = (tax: string): string => tax.replace(/\.00$/, "").replace(".", ",");
 
-/** `appointmentHint` (panier, écart (c)) : la livraison incluse rappelle l'option sur rendez-vous et son montant publié (réglage de la boutique) ; la commande, où l'on choisit, ne la répète pas. */
+/** `appointmentHint` (panier) : la ligne s'intitule « Livraison » et dit « incluse » ; l'option sur rendez-vous se choisit à la commande (Q18-036 : plus de rappel au panier). */
 export function TaxTotals({ preview, commerce, option = "incluse", appointmentHint = false }: { preview: PreviewJson; commerce: Extract<PublicCommerce, { ready: true }>; option?: DeliveryOption; appointmentHint?: boolean }) {
   const { lines, delivery, amounts } = useMemo(() => taxAmounts(preview, commerce, option), [preview, commerce, option]);
   const linesTotal = pricedTotal(preview);
@@ -59,13 +59,13 @@ export function TaxTotals({ preview, commerce, option = "incluse", appointmentHi
   }
   return (
     <dl className="border-t border-line bg-surface px-3 py-3 text-sm" data-testid="tax-totals">
-      <div className="flex justify-between gap-2"><dt>Total hors taxes (lignes)</dt><dd className="tabular" data-testid="total-ht-lines">{linesTotal === null ? "—" : money(linesTotal)}</dd></div>
+      <div className="flex justify-between gap-2"><dt>Total hors taxes</dt><dd className="tabular" data-testid="total-ht-lines">{linesTotal === null ? "—" : money(linesTotal)}</dd></div>
       <div className="flex justify-between gap-2">
         <dt>{option !== DELIVERY_APPOINTMENT && appointmentHint ? "Livraison" : delivery.label}</dt>
-        <dd className="tabular" data-testid="delivery-line">{option === DELIVERY_APPOINTMENT ? `${money(delivery.amount_ht)} HT` : appointmentHint ? `incluse (sur rendez-vous : + ${money(commerce.delivery.amount_ht)} HT)` : "incluse"}</dd>
+        <dd className="tabular" data-testid="delivery-line">{option === DELIVERY_APPOINTMENT ? `${money(delivery.amount_ht)} HT` : "incluse"}</dd>
       </div>
       <div className="flex justify-between gap-2"><dt>TVA ({rate(commerce.tax_rate)} %)</dt><dd className="tabular" data-testid="total-tva">{money(amounts.total_tva)}</dd></div>
-      <div className="mt-1 flex justify-between gap-2 text-base font-semibold"><dt>Total toutes taxes comprises</dt><dd className="tabular" data-testid="total-ttc" aria-live="polite">{money(amounts.total_ttc)} TTC</dd></div>
+      <div className="mt-1 flex justify-between gap-2 text-base font-semibold"><dt>Total TTC</dt><dd className="tabular" data-testid="total-ttc" aria-live="polite">{money(amounts.total_ttc)} TTC</dd></div>
       {amounts.excludes_quote_lines && <p className="mt-1 text-xs text-ink-2" data-testid="excludes-quote-lines">Hors lignes sur devis : leur prix n&apos;est pas compris dans ces totaux.</p>}
     </dl>
   );

@@ -70,7 +70,7 @@ const FIELDS: [keyof Contact, string, string, number, string, string][] = [
   ["organisation_name", "Organisation", "text", 200, "organization", "Mairie, école, association…"],
   ["contact_name", "Nom du contact", "text", 200, "name", ""],
   ["email", "E-mail", "email", 254, "email", ""],
-  ["phone", "Téléphone (facultatif)", "tel", 20, "tel", ""],
+  ["phone", "Téléphone", "tel", 20, "tel", ""],
 ];
 
 /**
@@ -99,7 +99,7 @@ export function ContactFields({ value, onChange, errors, showErrors, splitName =
                 {err && <p id="f-contact_name-err" className="mt-1 text-sm text-signal">{err}</p>}
               </div>
               <div>
-                <label htmlFor="f-first_name" className="block text-sm font-medium">Prénom <span className="font-normal text-ink-3">(facultatif)</span></label>
+                <label htmlFor="f-first_name" className="block text-sm font-medium">Prénom</label>
                 <input id="f-first_name" name="first_name" type="text" autoComplete="given-name" value={value.first_name ?? ""}
                   onChange={(e) => onChange(withNamePart(value, "first_name", e.target.value))}
                   className="mt-1 block h-[44px] w-full rounded-[9px] border border-line-strong bg-white px-3" />
