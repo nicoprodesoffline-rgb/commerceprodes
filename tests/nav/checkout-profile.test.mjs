@@ -122,8 +122,7 @@ test("Particulier sans « Nom ou organisation » : refus près du champ ; avec :
   assert.equal(o.seen.contactProps.errors.organisation_name, "Nom ou organisation : champ obligatoire.");
   await nodes(t, (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
   assert.equal(o.seen.sent.length, 0, "refusé avant l'envoi");
-  set({ organisation_name: "Marie Durand" });
-  nodes(t, (n) => n.props?.["data-testid"] === "order-confirm")[0].props.onChange({ target: { checked: true } });
+  set({ organisation_name: "Marie Durand" });   // Q18-040 (décision Owner) : plus de seconde case de confirmation à cocher
   t = o.render();
   assert.equal(o.seen.contactProps.errors.organisation_name, undefined);
   await nodes(t, (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });

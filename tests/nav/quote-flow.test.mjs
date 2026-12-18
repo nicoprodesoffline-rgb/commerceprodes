@@ -283,7 +283,9 @@ test("CC : le motif de blocage indique un chemin qui marche ; « Reprendre » ra
   assert.equal(again.draft.lines[0].quantity, 7, "la quantité corrigée du panier");
 });
 
-test("P1 PARCOURS : « J'ai vérifié les nouveaux prix » acquitte aussi le changement des conditions de vente, sur /devis comme sur /commande", () => {
+// Remplace « P1 PARCOURS » (bandeau « J'ai vérifié les nouveaux prix ») : Q18-035/040, décision Owner, le bandeau est retiré. Même montage,
+// catalogue ET conditions de vente changés : aucun bandeau à acquitter, l'envoi n'est pas bloqué ; le serveur retient ses propres prix (tests/bc4/28).
+test("Q18-035/040 : catalogue et conditions de vente changés → ni bandeau « prix vérifiés » ni blocage, sur /devis comme sur /commande", () => {
   for (const file of ["components/checkout/quote-flow.tsx", "components/checkout/checkout-flow.tsx"]) {
     const h = hooks();
     const acks = { commerce: 0, lines: 0 };
@@ -293,8 +295,8 @@ test("P1 PARCOURS : « J'ai vérifié les nouveaux prix » acquitte aussi le cha
       react: h.react, "next/link": "a",
       "@/components/cart/cart-provider": { useCart: () => ({ ready: true, lines: DRAFT, ackSequence: 9, acknowledge: () => { acks.lines += 1; }, clear() {} }) },
       "@/components/checkout/quote-draft": { useQuoteDraft: () => ({ draft: { ack_sequence: 9, lines: DRAFT, refs: [] }, acknowledge: () => { acks.lines += 1; }, removeLine() {}, clear() {}, copyCart() {}, addRef() {}, removeRef() {} }) },
-      "@/components/cart/use-cart-preview": { quoteAllowed: real.quoteAllowed, belowMinimum: real.belowMinimum, usePreview: (lines) => ({ state: { kind: "ready", preview: { catalogue_sequence: 9, accepted: true, lines: lines.map((l) => pl(l)), total_amount: "10.00" } }, lines, stale: false, refresh() {} }) },
-      "@/components/cart/cart-summary": { CartLines: stub(() => null), PreviewProblem: stub(() => null), StaleBanner: stub((p) => { banner = p; return null; }) },
+      "@/components/cart/use-cart-preview": { quoteAllowed: real.quoteAllowed, belowMinimum: real.belowMinimum, usePreview: (lines) => ({ state: { kind: "ready", preview: { catalogue_sequence: 9, accepted: true, lines: lines.map((l) => pl(l)), total_amount: "10.00" } }, lines, stale: true, refresh() {} }) },
+      "@/components/cart/cart-summary": { CartLines: stub(() => null), PreviewProblem: stub(() => null) },
       "@/components/cart/tax-totals": { TaxTotals: stub(() => null), allPricedHt: () => true, taxAmounts: () => ({ amounts: { total_ttc: "12.00" } }) },
       "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "ready", commerce: { ...SHOP, payment: { cheque: { label: "Chèque", instructions: "x" }, virement: { label: "Virement", instructions: "x" }, mandat_administratif: { label: "Mandat", instructions: "x" } } } }, needsReconfirm: true, acknowledge: () => { acks.commerce += 1; }, refresh() {} }) },
       "@/components/checkout/contact-fields": { EMPTY_CONTACT: {}, ContactFields: stub(() => null), ErrorSummary: stub(() => null), validateContact: () => ({}), contactBody: () => ({}) },
@@ -305,11 +307,12 @@ test("P1 PARCOURS : « J'ai vérifié les nouveaux prix » acquitte aussi le cha
     });
     h.reset();
     const t = file.includes("quote") ? mod.QuoteFlow({}) : mod.CheckoutFlow({ mode: "order" });
-    const node = expand(t, (n) => typeof n.type === "function" && n.type.stub && n.props?.onAck)[0];
-    assert.ok(node, `${file} : le bandeau est affiché`);
-    node.props.onAck();
-    assert.equal(acks.commerce, 1, `${file} : conditions de vente acquittées`);
-    assert.equal(acks.lines, 1, `${file} : génération des lignes acquittée`);
+    assert.equal(expand(t, (n) => typeof n.type === "function" && n.type.stub && n.props?.onAck).length, 0, `${file} : aucun bandeau à acquitter`);
+    assert.doesNotMatch(JSON.stringify(expand(t, (n) => typeof n === "string" || typeof n?.props?.children === "string").map((n) => n?.props?.children ?? n)), /vérifiez d'abord les nouveaux prix/);
+    const submit = expand(t, (n) => n.type === "button" && n.props?.type === "submit")[0];
+    assert.ok(submit, `${file} : bouton d'envoi`);
+    assert.equal(submit.props.disabled, false, `${file} : envoi non bloqué`);
+    assert.equal(acks.commerce + acks.lines, 0, `${file} : rien à acquitter`);
     void banner;
   }
 });
@@ -323,7 +326,7 @@ test("panier : « Demander un devis » copie les lignes du panier dans le brouil
     "@/components/cart/account-cart-notice": { AccountCartNotice: () => null },
     "@/components/cart/cart-provider": { useCart: () => ({ ready: true, ackSequence: 9, acknowledge: () => cartCalls.push("ack"), setQuantity: () => cartCalls.push("qty"), remove: () => cartCalls.push("remove"), accountSync: { status: "off" } }) },
     "@/lib/site-accounts/cart-sync": { cartScreen: () => "cart" },
-    "@/components/cart/cart-summary": { CartLines: () => null, PreviewProblem: () => null, StaleBanner: () => null },
+    "@/components/cart/cart-summary": { CartLines: () => null, PreviewProblem: () => null },
     "@/components/cart/tax-totals": { TaxTotals: () => null },
     "@/components/cart/use-cart-preview": { quoteAllowed: () => true, useCartPreview: () => ({ state: { kind: "ready", preview: { catalogue_sequence: 10, accepted: false, lines: CART.map((l) => pl(l)) } }, lines: CART, stale: false, refresh() {} }) },
     "@/components/checkout/use-commerce": { useCommerce: () => ({ state: { kind: "loading" }, needsReconfirm: false }) },

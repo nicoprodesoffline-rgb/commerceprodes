@@ -10,7 +10,7 @@ import { useState } from "react";
 import { AccountCartNotice } from "@/components/cart/account-cart-notice";
 import { useCart } from "@/components/cart/cart-provider";
 import { cartScreen } from "@/lib/site-accounts/cart-sync";
-import { CartLines, PreviewProblem, StaleBanner } from "@/components/cart/cart-summary";
+import { CartLines, PreviewProblem } from "@/components/cart/cart-summary";
 import { TaxTotals } from "@/components/cart/tax-totals";
 import { quoteAllowed, useCartPreview } from "@/components/cart/use-cart-preview";
 import { useCommerce } from "@/components/checkout/use-commerce";
@@ -18,8 +18,8 @@ import { QUOTE_REFUSED, startQuote } from "@/components/checkout/quote-draft";
 import { useLineImages } from "@/components/cart/use-line-images";
 
 export function CartView() {
-  const { ready, ackSequence, acknowledge, setQuantity, remove, accountSync } = useCart();
-  const { state, lines, refresh, stale } = useCartPreview();
+  const { ready, ackSequence, setQuantity, remove, accountSync } = useCart();
+  const { state, lines, refresh } = useCartPreview();
   const commerce = useCommerce();
   const [quoteRefused, setQuoteRefused] = useState(false);
   const images = useLineImages(lines);
@@ -44,8 +44,9 @@ export function CartView() {
     );
   }
   const preview = state.kind === "ready" ? state.preview : null;
-  const canOrder = !!preview && !stale && preview.accepted && !commerce.needsReconfirm;
-  const canQuote = !!preview && !stale && quoteAllowed(preview);
+  // Q18-035/040 (décision Owner) : un catalogue mis à jour ne bloque plus le panier ; le serveur retient ses propres prix.
+  const canOrder = !!preview && preview.accepted && !commerce.needsReconfirm;
+  const canQuote = !!preview && quoteAllowed(preview);
   // 03 UX-C15/C16 : « Demander un devis » copie les lignes du panier dans le brouillon de devis (le panier ne change pas), puis ouvre /devis.
   // Copie refusée (plus de 200 lignes) : pas de navigation vers /devis sur un ancien brouillon ; le refus est dit ici.
   const toQuote = (e: React.MouseEvent) => {
@@ -57,7 +58,6 @@ export function CartView() {
   return (
     <div className="space-y-6">
       <AccountCartNotice />
-      {state.kind === "ready" && stale && ackSequence !== null && <StaleBanner from={ackSequence} to={state.preview.catalogue_sequence} onAck={() => acknowledge(state.preview.catalogue_sequence)} />}
       {(state.kind === "unavailable" || state.kind === "refused" || state.kind === "network") && (
         <PreviewProblem kind={state.kind} codes={state.kind === "unavailable" ? [state.code] : state.kind === "refused" ? state.codes : ["NETWORK"]} onRetry={refresh} />
       )}
@@ -81,9 +81,8 @@ export function CartView() {
       )}
       <div aria-live="polite" className="text-sm text-ink-2" data-testid="cart-next-step">
         {state.kind === "loading" && "Vérification des prix…"}
-        {preview && stale && "Envoi bloqué : vérifiez d'abord les nouveaux prix."}
-        {preview && !stale && !preview.accepted && canQuote && "Certaines lignes sont sur devis ou sans prix en ce moment : seule une demande de devis est possible."}
-        {preview && !stale && !canQuote && "Retirez ou remplacez les lignes signalées pour continuer."}
+        {preview && !preview.accepted && canQuote && "Certaines lignes sont sur devis ou sans prix en ce moment : seule une demande de devis est possible."}
+        {preview && !canQuote && "Retirez ou remplacez les lignes signalées pour continuer."}
       </div>
       <div className="cart-actions">
         {canOrder ? (

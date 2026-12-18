@@ -9,8 +9,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useCart, type DraftLine } from "@/components/cart/cart-provider";
-import { PreviewProblem, StaleBanner } from "@/components/cart/cart-summary";
-import { TaxTotals, taxAmounts } from "@/components/cart/tax-totals";
+import { PreviewProblem } from "@/components/cart/cart-summary";
+import { TaxTotals } from "@/components/cart/tax-totals";
 import { belowMinimum, quoteAllowed, usePreview, type PreviewState } from "@/components/cart/use-cart-preview";
 import { EMPTY_ADDRESS } from "@/components/checkout/address-fields";
 import { ContactFields, EMPTY_CONTACT, ErrorSummary, contactBody, validateContact, type Contact } from "@/components/checkout/contact-fields";
@@ -34,12 +34,11 @@ const MESSAGE_MAX = 2000; // C0 : message du devis, 2 000 caractères (03 UX-C16
 export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
   const cart = useCart();
   const quote = useQuoteDraft();
-  const { state, lines, refresh, stale } = usePreview(quote.draft.lines, cart.ready, quote.draft.ack_sequence);
+  const { state, lines, refresh } = usePreview(quote.draft.lines, cart.ready, quote.draft.ack_sequence);
   const [contact, setContact] = useState<Contact>(EMPTY_CONTACT);
   const [message, setMessage] = useState("");
   const [tried, setTried] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [requiresReview, setRequiresReview] = useState(false);
   const sendLock = useRef(false);
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -58,13 +57,13 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
   const preview = state.kind === "ready" ? state.preview : null;
   const shop = commerce.state.kind === "ready" ? commerce.state.commerce : null;
   const errors: Partial<Record<string, string>> = { ...validateContact(contact, message) };
-  const needsReview = stale || requiresReview || commerce.needsReconfirm;
+  // Q18-035/040 (décision Owner) : aucun bandeau « prix vérifiés » ; le serveur chiffre le devis à ses propres prix.
   const hasLines = lines.length > 0;
   const hasRefs = quote.draft.refs.length > 0;
   const allowed = !!preview && quoteAllowed(preview);
   // Réserves 04 (BLOCKED) : le contrat quote.requested exige au moins une ligne exacte et ne transporte pas d'exemples indicatifs.
   const blocked = !hasLines ? "free" : hasRefs ? "refs" : null;
-  const canSend = !!shop && !!preview && allowed && !needsReview && blocked === null && !sending;
+  const canSend = !!shop && !!preview && allowed && blocked === null && !sending;
 
   if (outcome?.kind === "received") return <ResultPanel outcome={outcome} cartKept={quoteKept?.sameAsCart === true} cartOrderable={quoteKept?.orderable === true} />;
 
@@ -95,14 +94,13 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
             displayed: l.accepted && l.selection ? { rate_id: l.selection.rate_id, unit_amount: l.selection.unit_amount } : null,
           })),
         },
-        { commerce_sequence: shop.sequence, privacy_notice: shop.privacy.version, website: trap, total_ttc: taxAmounts(preview, shop, DELIVERY_INCLUDED).amounts.total_ttc },
+        { commerce_sequence: shop.sequence, privacy_notice: shop.privacy.version, website: trap },
       );
       setOutcome(result);
       if (result.kind === "received") {
         setQuoteKept({ sameAsCart: sameLines(lines, cart.lines), orderable: preview.accepted });
         quote.clear();
       } else if (result.kind === "refused" && result.codes.some((c) => RECONFIRM.has(c))) {
-        setRequiresReview(true);
         refresh();
         commerce.refresh();
       }
@@ -115,7 +113,6 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
   return (
     <form onSubmit={submit} noValidate className="v4-form" data-testid="quote-form">
       {outcome && <ResultPanel outcome={outcome} onRetry={outcome.kind === "network" ? undefined : () => setOutcome(null)} />}
-      {needsReview && preview && <StaleBanner from={quote.draft.ack_sequence ?? preview.catalogue_sequence} to={preview.catalogue_sequence} onAck={() => { quote.acknowledge(preview.catalogue_sequence); commerce.acknowledge(); setRequiresReview(false); setOutcome(null); }} />}
       {tried && <ErrorSummary errors={errors} id="error-summary" />}
 
       <section aria-labelledby="q-besoin">
@@ -185,7 +182,7 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
       <div className="form-bottom">
         {/* Q18-031 : « sans article précis » n'est plus affiché (l'encadré du conseiller le dit) ; la raison du bouton grisé reste lue aux lecteurs d'écran. */}
         <small role="status" aria-live="polite" data-testid="submit-status" className={blocked === "free" ? "sr-only" : undefined}>
-          {statusText({ sending, state, hasLines, blocked, needsReview, shop: commerce.state.kind })}
+          {statusText({ sending, state, hasLines, blocked, shop: commerce.state.kind })}
         </small>
         <button type="submit" className="v4-primary" disabled={!canSend} data-testid="submit">
           {sending ? "Envoi en cours…" : "Envoyer ma demande de devis"}
@@ -195,7 +192,7 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
   );
 }
 
-function statusText(s: { sending: boolean; state: PreviewState; hasLines: boolean; blocked: "free" | "refs" | null; needsReview: boolean; shop: "loading" | "ready" | "not_ready" | "network" }): string {
+function statusText(s: { sending: boolean; state: PreviewState; hasLines: boolean; blocked: "free" | "refs" | null; shop: "loading" | "ready" | "not_ready" | "network" }): string {
   if (s.sending) return "Envoi en cours…";
   if (s.blocked === "free") return "Envoi impossible sans article précis : ajoutez un article depuis le catalogue ou votre panier.";
   if (s.blocked === "refs") return "Les exemples ajoutés à titre indicatif ne peuvent pas encore être transmis en ligne : retirez-les ou citez-les dans votre besoin.";
@@ -205,7 +202,6 @@ function statusText(s: { sending: boolean; state: PreviewState; hasLines: boolea
   if (s.shop === "not_ready") return "La demande en ligne n'est pas encore ouverte : les conditions de vente ne sont pas publiées. Rien n'a été enregistré.";
   if (s.state.kind === "loading") return "Vérification des prix…";
   if (s.state.kind !== "ready") return "Envoi suspendu : les prix ne peuvent pas être vérifiés pour le moment.";
-  if (s.needsReview) return "Envoi bloqué : vérifiez d'abord les nouveaux prix.";
   return "";
 }
 

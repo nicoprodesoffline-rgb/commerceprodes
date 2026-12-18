@@ -9,11 +9,11 @@
  * le serveur répond `CART_STALE` / `CATALOG_CHANGED` et le client redemande une vérification (revue A2 F-10).
  */
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/components/cart/cart-provider";
-import { CartLines, PreviewProblem, StaleBanner } from "@/components/cart/cart-summary";
+import { CartLines, PreviewProblem } from "@/components/cart/cart-summary";
 import { useLineImages } from "@/components/cart/use-line-images";
-import { TaxTotals, allPricedHt, taxAmounts } from "@/components/cart/tax-totals";
+import { TaxTotals } from "@/components/cart/tax-totals";
 import { usePreview } from "@/components/cart/use-cart-preview";
 import type { PreviewJson } from "@/lib/site-business/client-types";
 import { AddressFields, EMPTY_ADDRESS, type AddressDraft } from "@/components/checkout/address-fields";
@@ -31,14 +31,12 @@ const PROFILES: readonly Profile[] = ["Particulier", "Entreprise", "Collectivit�
 
 export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; book?: boolean }) {
   const cart = useCart();
-  const { ready: cartReady, clear, ackSequence, acknowledge } = cart;
-  const { state, lines, refresh, stale } = usePreview(cart.lines, cartReady, ackSequence);
+  const { ready: cartReady, clear, ackSequence } = cart;
+  const { state, lines, refresh } = usePreview(cart.lines, cartReady, ackSequence);
   const [contact, setContact] = useState<Contact>(EMPTY_CONTACT);
   const images = useLineImages(lines);
-  const [confirmedFor, setConfirmedFor] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [requiresReview, setRequiresReview] = useState(false);
   const sendLock = useRef(false);
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -75,10 +73,8 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   if (preview) seen.current = preview;
   else if (state.kind === "empty") seen.current = null;
   const pending = !preview;
-  // Empreinte de ce qui est confirmé : toute variation de l'aperçu (prix, lignes, génération) annule la confirmation.
-  const fingerprint = useMemo(() => (preview ? JSON.stringify([preview.catalogue_sequence, preview.total_amount, ready?.sequence ?? null, option, preview.lines.map((l) => [l.public_item_key, l.quantity, l.selection?.rate_id, l.selection?.unit_amount])]) : null), [preview, ready, option]);
-  const needsReview = stale || requiresReview || commerce.needsReconfirm;
-  const confirmed = confirmedFor !== null && confirmedFor === fingerprint;
+  // Q18-035/040 (décision Owner) : ni bandeau « prix vérifiés », ni seconde case de confirmation ; le serveur retient ses propres prix,
+  // la confirmation montre le total qu'il a enregistré.
   // Envoi refusé par le contrôle de saisie : le résumé des erreurs reçoit le focus APRÈS son rendu.
   useEffect(() => {
     if (attempt > 0) document.getElementById("error-summary")?.focus();
@@ -121,11 +117,6 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   }
   const shop = commerce.state.commerce;
   const allowed = !!preview && preview.accepted;
-  const computed = taxAmounts(shown, shop, option);
-  // Base non déclarée HT : jamais un TTC affiché, le total des lignes avec sa base réelle (décision EC, 13/12).
-  // Le montant confirmé est celui qu'on engage, livraison comprise, chaque part avec sa base (relecture SOURCES « R ») : jamais un TTC sur une base non précisée.
-  const total = !preview?.total_amount ? null : allPricedHt(preview) ? `${money(computed.amounts.total_ttc)} TTC`
-    : `${money(preview.total_amount)} (base non précisée)${option === DELIVERY_APPOINTMENT ? ` + ${shop.delivery.label} ${money(shop.delivery.amount_ht)} HT` : ""}`;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -135,12 +126,12 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
       setAttempt((n) => n + 1);
       return;
     }
-    if (!preview || needsReview || !allowed || !confirmed) return;
+    if (!preview || !allowed) return;
     sendLock.current = true;
     setSending(true);
     try {
       const common = { contract_version: "site_business.v1" as const, catalogue_sequence: ackSequence ?? preview.catalogue_sequence, contact: contactBody(contact) };
-      const shared = { commerce_sequence: shop.sequence, privacy_notice: shop.privacy.version, website: trap, total_ttc: computed.amounts.total_ttc };
+      const shared = { commerce_sequence: shop.sequence, privacy_notice: shop.privacy.version, website: trap };
       const result = await submitter.send(
               "/api/site/order",
               {
@@ -164,8 +155,6 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
       // Une COMMANDE reçue vide le panier.
       if (result.kind === "received") clear();
       else if (result.kind === "refused" && result.codes.some((c) => RECONFIRM.has(c))) {
-        setConfirmedFor(null);
-        setRequiresReview(true);
         refresh();
         commerce.refresh();
       }
@@ -181,7 +170,6 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
         Vérifiez le récapitulatif, indiquez vos coordonnées puis confirmez. Les prix sont vérifiés au moment de l’envoi.
       </p>
       {outcome && <ResultPanel outcome={outcome} onRetry={outcome.kind === "network" ? undefined : () => setOutcome(null)} />}
-      {needsReview && preview && <StaleBanner from={ackSequence ?? preview.catalogue_sequence} to={preview.catalogue_sequence} onAck={() => { acknowledge(preview.catalogue_sequence); commerce.acknowledge(); setRequiresReview(false); setOutcome(null); }} />}
 
       {/* Commande V5 (03 UX-C18) : récapitulatif à droite, formulaire à gauche. Le récapitulatif reste premier dans le DOM (ordre de lecture et de tabulation) ;
           sur téléphone il reste au-dessus du formulaire, sans réordonnancement visuel (écart V5 assumé). */}
@@ -244,7 +232,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
             <legend className="mb-1 text-lg font-semibold">Livraison</legend>
             {([[DELIVERY_INCLUDED, "Livraison incluse"], [DELIVERY_APPOINTMENT, `${shop.delivery.label} : ${money(shop.delivery.amount_ht)} HT en plus`]] as const).map(([value, label]) => (
               <label key={value} className="flex min-h-[44px] cursor-pointer items-center gap-3">
-                <input type="radio" name="delivery_option" value={value} checked={option === value} onChange={() => { setOption(value); setConfirmedFor(null); }} className="h-5 w-5 accent-[#1a1a18]" />
+                <input type="radio" name="delivery_option" value={value} checked={option === value} onChange={() => setOption(value)} className="h-5 w-5 accent-[#1a1a18]" />
                 <span>{label}</span>
               </label>
             ))}
@@ -271,26 +259,11 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
         <div className="rounded-[14px] border border-line bg-white p-4">
           <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
             <input id="f-terms" type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[#1a1a18]" data-testid="terms" aria-invalid={tried && errors["terms"] ? true : undefined} />
-            <span>J&apos;accepte les <Link href="/conditions-generales-de-vente" className="inline-flex min-h-6 items-center underline" target="_blank">conditions générales de vente</Link> (version {shop.cgv_version}).</span>
+            <span>J&apos;accepte les <Link href="/conditions-generales-de-vente" className="inline-flex min-h-6 items-center underline" target="_blank">conditions générales de vente</Link>.</span>
           </label>
           {tried && errors["terms"] && <p className="mt-1 text-sm text-signal">{errors["terms"]}</p>}
         </div>
 
-        <div className="rounded-[14px] border border-line bg-white p-4">
-          <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
-            <input
-              type="checkbox"
-              checked={confirmed}
-              disabled={!allowed || needsReview}
-              onChange={(e) => setConfirmedFor(e.target.checked ? fingerprint : null)}
-              className="mt-1 h-5 w-5 shrink-0 accent-[#1a1a18]"
-              data-testid="order-confirm"
-            />
-            <span>
-              Je confirme la commande de {lines.length} ligne{lines.length > 1 ? "s" : ""} pour un total de <strong className="tabular" data-testid="confirm-total">{total ?? "—"}</strong>.
-            </span>
-          </label>
-        </div>
 
       <p className="text-xs text-ink-3" data-testid="privacy-notice">
         {shop.privacy.text} <Link href="/confidentialite" className="inline-flex min-h-6 items-center underline" target="_blank">Politique de confidentialité</Link>
@@ -303,14 +276,14 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={sending || pending || needsReview || !allowed || !confirmed}
+          disabled={sending || pending || !allowed}
           className="min-h-[44px] rounded-[9px] bg-brand hover:bg-brand-dark px-6 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           data-testid="submit"
         >
           {sending ? "Envoi en cours…" : "Confirmer la commande"}
         </button>
         <p role="status" className="text-sm text-ink-2" aria-live="polite" data-testid="submit-status">
-          {sending ? "Envoi en cours…" : state.kind === "loading" ? "Vérification des prix…" : pending ? "Envoi suspendu : les prix ne peuvent pas être vérifiés pour le moment." : needsReview ? "Envoi bloqué : vérifiez d'abord les nouveaux prix." : allowed && !confirmed ? <span className="sr-only">Cochez la confirmation pour activer l'envoi.</span> : ""}
+          {sending ? "Envoi en cours…" : state.kind === "loading" ? "Vérification des prix…" : pending ? "Envoi suspendu : les prix ne peuvent pas être vérifiés pour le moment." : ""}
         </p>
       </div>
       </div>

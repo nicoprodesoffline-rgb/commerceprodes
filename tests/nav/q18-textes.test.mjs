@@ -20,10 +20,13 @@ test("Q18-048 : contact sans mention « facultatif » ; organisme et téléphone
   assert.match(form, /field\("phone", "Téléphone", "tel", 20, "tel", false\)/);
 });
 
-test("Q18-040 : « Cochez la confirmation » n'est plus affiché (lu par les lecteurs d'écran) ; les deux cases restent", () => {
+// Mis à jour pour Q18-035/040 (décision Owner, « tout retirer ») : la seconde case et la mention de version disparaissent de l'écran ;
+// la case des CGV reste, et la version en vigueur part toujours avec la commande (enregistrée côté serveur, tests/bc4/28).
+test("Q18-040 : ni seconde case de confirmation, ni « Cochez la confirmation », ni « (version …) » ; la case des CGV reste et la version est envoyée", () => {
   const flow = source("components/checkout/checkout-flow.tsx");
-  assert.match(flow, /<span className="sr-only">Cochez la confirmation pour activer l'envoi\.<\/span>/);
+  assert.doesNotMatch(flow, /Cochez la confirmation/);
+  assert.doesNotMatch(flow, /data-testid="order-confirm"/);
+  assert.doesNotMatch(flow, /\(version \{shop\.cgv_version\}\)/);
   assert.match(flow, /data-testid="terms"/);
-  assert.match(flow, /data-testid="order-confirm"/);
-  assert.match(flow, /\(version \{shop\.cgv_version\}\)/, "mention de version conservée avec la case des CGV");
+  assert.match(flow, /terms: \{ accepted: terms, cgv_version: shop\.cgv_version \}/, "version des CGV toujours transmise");
 });

@@ -10,7 +10,7 @@ import { MAX_QUANTITY, type DraftLine } from "@/components/cart/cart-provider";
 import { bases } from "@/components/cart/use-cart-preview";
 import { codeMessage, reportCodes } from "@/components/site/codes";
 import { axesText, money, price, totalBasisLabel, uniformBasis } from "@/components/site/format";
-import { packValue } from "@/lib/site-catalog/conditionnement";
+import { lotValue } from "@/lib/site-catalog/conditionnement";
 import { lotText } from "@/lib/site-requests/amounts";
 import { pricedTotal } from "@/components/cart/tax-totals";
 import { shortRef } from "@/lib/site-catalog/short-ref";
@@ -98,7 +98,7 @@ export function CartLines({
         {lines.map((l, i) => {
           const pl = pls?.[i];
           const sel = pl?.accepted ? pl.selection : null;
-          const pack = packValue(l.variant_axes) !== null;
+          const pack = lotValue(l.variant_axes) !== null;   // « Unitaire » (ou « à l'unité ») est l'unité, pas un conditionnement
           const qid = `cart-qty-${i}`;
           const state = loading ? "…" : !pls ? "non vérifiable" : sel ? null : pl?.commercial_state ? COMMERCIAL_STATE_LABEL[pl.commercial_state] : pl?.error_codes.length === 1 && pl.error_codes[0] === "QUOTE_ONLY" ? "sur devis" : pl && isUnpricedOnly(pl.error_codes) ? "prix non disponible" : null;
           return (
@@ -223,21 +223,6 @@ export function QuantityStepper({ id, quantity, name, detail, onQuantity, onRemo
         <button type="button" onClick={() => step(1)} aria-label={`Augmenter la quantité de ${name}`} className="-my-[5px] -mr-[6px] h-[44px] w-[44px] bg-clip-content py-[5px] pr-[6px] hover:bg-surface" data-testid="qty-plus">+</button>
       </div>
       {message && <p id={`${id}-msg`} role="status" className="mt-1 text-xs text-signal">{message}</p>}
-    </div>
-  );
-}
-
-/** Bannière « catalogue mis à jour » : bloque devis et commande jusqu'à vérification explicite des nouveaux prix. */
-export function StaleBanner({ from, to, onAck }: { from: number; to: number; onAck: () => void }) {
-  return (
-    <div role="alert" className="rounded-[14px] border-2 border-caution bg-white p-4" data-testid="cart-generation-changed">
-      <p className="font-semibold">{from === to ? "Les prix doivent être vérifiés de nouveau" : "Le catalogue a été mis à jour"}</p>
-      <p className="mt-1 text-sm text-ink-2">
-        Les prix et les articles de votre panier ont changé. Vérifiez le récapitulatif avant de poursuivre votre demande de devis ou votre commande.
-      </p>
-      <button type="button" onClick={onAck} className="mt-3 h-[44px] rounded-[9px] border border-ink bg-white px-4 font-medium hover:bg-surface">
-        J&apos;ai vérifié les nouveaux prix
-      </button>
     </div>
   );
 }

@@ -134,16 +134,19 @@ function order(state) {
 }
 const pv = (pls) => ({ persistence: "NONE", catalogue_sequence: 9, instant_utc: "x", accepted: pls.every((p) => p.accepted), outcome: "x", error_codes: [], lines: pls, currency: "EUR", total_amount: pls.every((p) => p.accepted) ? "100.00" : null });
 
-test("R : base non précisée + livraison sur rendez-vous payante → le montant confirmé comprend la livraison, chacun avec sa base", () => {
+// Mis à jour pour Q18-040 (décision Owner) : la seconde case et son « montant confirmé » sont retirés. La garde d'argent reste, sur le récapitulatif
+// de la page : base non précisée + livraison sur rendez-vous → les lignes avec leur base, la livraison HT, jamais un TTC.
+test("R : base non précisée + livraison sur rendez-vous payante → le récapitulatif garde chaque montant avec sa base, jamais un TTC", () => {
   const o = order({ kind: "ready", preview: pv([priced(dl("PI-00000000A"), "UNQUALIFIED")]) });
   let tree = o.render();
   const appointment = nodes(tree, (n) => n.type === "input" && n.props.name === "delivery_option" && n.props.value === "rendez_vous")[0];
   appointment.props.onChange();
   tree = o.render();
-  const confirm = text(byTestId(tree, "confirm-total")[0]);
-  assert.match(confirm, /100,00\s€ \(base non précisée\)/);
-  assert.match(confirm, /45,00\s€ HT/, `livraison comprise : « ${confirm} »`);
-  assert.doesNotMatch(confirm, /TTC/);
+  assert.equal(byTestId(tree, "confirm-total").length, 0, "plus de montant à confirmer par une case");
+  const recap = text(nodes(tree, (n) => typeof n.props?.className === "string" && /\bcheckout-summary\b/.test(n.props.className))[0]);
+  assert.match(recap, /100,00\s€ \(base non précisée\)/);
+  assert.match(recap, /45,00\s€/, `livraison dite : « ${recap} »`);
+  assert.doesNotMatch(recap, /TTC/);
 });
 
 test("P3 : en panne après un premier aperçu, pas de « Vérification des prix… » sous le bandeau d'erreur", () => {
