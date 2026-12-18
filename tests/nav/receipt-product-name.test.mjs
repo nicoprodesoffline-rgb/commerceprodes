@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "./load-ts.mjs";
 
 const { ReceiptDetails } = load("components/checkout/receipt-details.tsx");
-const text = (receipt, isOrder = true) => renderToStaticMarkup(React.createElement(ReceiptDetails, { receipt, isOrder })).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const text = (receipt, isOrder = true) => renderToStaticMarkup(React.createElement(ReceiptDetails, { receipt, isOrder })).replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
 const line = (over) => ({ public_item_key: "PI-000000358", variant_axes: {}, quantity: 1, priced: true, unit_amount: "347.00", tax_basis_or_status: "HT", line_total: "347.00", ...over });
 
 test("commande : chaque ligne porte le nom du produit figé au moment de la commande ; l'en-tête dit « Article »", () => {
@@ -33,7 +33,7 @@ test("ancien reçu sans nom figé : affiché comme avant (variante ou « Modèle
   const out = text({ lines: [line({}), line({ public_item_key: "PI-00000069X", variant_axes: { coloris: "bleu" } })], total_amount: "694.00" });
   assert.match(out, /Variante/);
   assert.match(out, /Modèle unique/);
-  assert.match(out, /bleu/);
+  assert.match(out, /Coloris : Bleu/i);
 });
 
 test("reçu mêlé (une ligne sans nom figé) : la ligne sans nom garde sa variante, jamais un nom d'une autre ligne", () => {
