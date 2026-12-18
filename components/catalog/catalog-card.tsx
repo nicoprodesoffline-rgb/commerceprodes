@@ -11,6 +11,7 @@ import type { FamilyPrice } from "@/lib/site-catalog/listing";
 import { familyUnpriced, type UnpricedReason } from "@/lib/site-catalog/listing-price";
 import { valuesOf } from "@/lib/site-catalog/filters";
 import { isPromoNow } from "@/lib/site-catalog/merchandising";
+import { nextTierFrom } from "@/lib/site-catalog/tier-text";
 import { isReservedLabel } from "@/lib/site-catalog/pastille";
 import { selectorAxes } from "@/lib/site-catalog/view";
 import { ACCESSORY_AXIS, TYPE_AXIS, splitAccessories } from "@/lib/site-catalog/variant-choice";
@@ -92,8 +93,9 @@ export function CardPrice({ from, unpriced }: Pick<CatalogCardData, "from" | "un
       </div>
     );
   }
-  const unit = from.pack ? "conditionnements" : "unités";
-  const detail = [from.threshold ? `Dès ${count(from.threshold)} ${unit}` : "", from.pack ?? "", from.minimum ? `Min. ${count(from.minimum)}` : ""].filter(Boolean).join(" · ");
+  // Q18-053 : le palier s'écrit comme sur la fiche (il nomme ce qu'il compte) ; il dit alors le conditionnement, qui n'est pas répété.
+  const tier = from.threshold ? nextTierFrom(from.threshold, from.pack ?? null) : (from.pack ?? "");
+  const detail = [tier, from.minimum ? `Min. ${count(from.minimum)}` : ""].filter(Boolean).join(" · ");
   const basis = basisLabel(from.basis);
   return (
     <div className="cx-price" data-testid="family-price">

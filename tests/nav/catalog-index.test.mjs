@@ -72,7 +72,7 @@ test("index G : une ligne par famille, matière, configuration et prix du produi
   assert.equal((out.match(/data-testid="family-card"/g) ?? []).length, 2);
   assert.match(out, /Bancs · 3 modèles/);
   assert.match(out, /10,00\s€/);
-  assert.match(out, /Dès 20 unités/);
+  assert.match(out, />dès 20 unités</);
   assert.match(out, /Offre sur certains modèles/);
   assert.match(out, /href="\/famille\/banc"[^>]*>Choisir le modèle/);
   assert.match(out, /Sur devis/);
