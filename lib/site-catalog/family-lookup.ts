@@ -99,6 +99,8 @@ export type FamilyItem<Row> = FamilyItemView<Row> & { characteristics?: Shown[];
 export type FamilyItems<Row, Axis> = {
   slug: string;
   name: string;
+  /** Résumé publié de la famille (Q18-025) ; absent s'il est vide. */
+  summary?: string;
   image_sha256: string | null;
   /** Axes du sélecteur (`selectorAxes`) : avec `splitAccessories`, le client sépare le produit de ses accessoires comme la fiche. */
   schema: Axis[];
@@ -147,9 +149,11 @@ export function publicCharacteristics(family: Family, item: Item, reserved: (lab
 
 export function familyItems<Row, Axis>(family: Family, p: ItemProjection<Row> & { schema: Axis[]; openingKey: string | undefined }): FamilyItems<Row, Axis> {
   const delay = typeof family.delivery_delay === "string" ? family.delivery_delay.trim() : "";
+  const summary = (family.description_short ?? "").trim();
   return {
     slug: family.slug,
     name: family.name,
+    ...(summary ? { summary } : {}),
     image_sha256: family.image_main_sha256 || null,
     schema: p.schema,
     opening_key: p.openingKey ?? null,

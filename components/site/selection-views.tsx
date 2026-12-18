@@ -97,21 +97,21 @@ export function WishlistView() {
         </p>
       )}
       {state.status === "ready" && state.families.length > 0 && (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Ma sélection">
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Ma sélection">
           {state.families.map((f) => (
             <li key={f.slug} className="flex flex-col overflow-hidden rounded-[14px] border border-line bg-white">
               <Link href={`/famille/${f.slug}`} className="group block">
-                <MediaImage sha256={f.imageSha} alt="" width={320} className="aspect-square w-full" />
-                <span className="block p-4">
+                <MediaImage sha256={f.imageSha} alt="" width={320} className="h-[120px] w-full bg-white object-contain p-2 md:h-[150px]" />
+                <span className="block p-3 text-sm">
                   {f.category && <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-ink-3">{f.category}</span>}
                   <span className="block font-semibold group-hover:underline">{f.name}</span>
                   {f.reference && <span className="mt-0.5 block font-mono text-xs text-ink-3">Réf : {shortRef(f.reference)}</span>}
                   <span className="mt-2 block text-sm text-ink-2">{f.priceText}</span>
                 </span>
               </Link>
-              <div className="mt-auto flex flex-wrap gap-2 px-4 pb-4">
-                <CompareButton slug={f.slug} name={f.name} />
-                <button type="button" onClick={() => removeFromList(KEYS.wishlist, f.slug)} className="inline-flex min-h-[44px] items-center rounded-[9px] border border-line-strong bg-white px-2.5 text-xs font-medium hover:bg-surface">
+              <div className="mt-auto flex flex-wrap items-start gap-2 px-3 pb-3">
+                <CompareButton slug={f.slug} name={f.name} variant="action" />
+                <button type="button" onClick={() => removeFromList(KEYS.wishlist, f.slug)} className="inline-flex min-h-[44px] items-center px-1 text-xs font-medium text-ink-2 underline hover:text-ink">
                   Retirer<span className="sr-only"> {f.name} de ma sélection</span>
                 </button>
               </div>
@@ -156,14 +156,14 @@ function slotPrice(quote: SlotQuote | null): string {
 }
 
 type ColumnProps = {
-  slot: CompareSlot; family: FamilyItemsJson; config: CompareConfig; quote: SlotQuote | null; best: boolean; showDelay: boolean; canCopy: boolean;
+  slot: CompareSlot; family: FamilyItemsJson; config: CompareConfig; quote: SlotQuote | null; best: boolean; showDelay: boolean; showSummary: boolean; canCopy: boolean;
   /** Libellés des caractéristiques publiques de toutes les colonnes, dans l'ordre d'apparition : une ligne chacun, alignée, tiret si absente (B16). */
   specLabels: readonly string[];
   onConfig: (config: CompareConfig) => void; onCopy: () => void; onRemove: () => void; onRetry: () => void;
 };
 
 /** Une configuration comparée (V5 cxCompare) : photo, nom, référence exacte, modèle, quantité, prix du serveur, paliers, total, délai, actions. Lignes alignées par sous-grille. */
-export function CompareColumn({ slot, family, config, quote, best, showDelay, canCopy, specLabels, onConfig, onCopy, onRemove, onRetry }: ColumnProps) {
+export function CompareColumn({ slot, family, config, quote, best, showDelay, showSummary, canCopy, specLabels, onConfig, onCopy, onRemove, onRetry }: ColumnProps) {
   const split = splitAccessories(family.schema, family.items);
   const typeLabel = split.schema.some((a) => a.axis === TYPE_AXIS) ? undefined : family.schema.find((a) => a.axis === TYPE_AXIS)?.label;
   const axesOf = (i: (typeof split.items)[number]) => (typeLabel === undefined ? i.axes : i.axes.filter((a) => a.label !== typeLabel));
@@ -181,13 +181,15 @@ export function CompareColumn({ slot, family, config, quote, best, showDelay, ca
   const setQty = (raw: string) => onConfig({ key: item.public_item_key, qty: raw });
   const cell = "min-w-0 border-x border-line bg-white px-4";
   return (
-    <div className="grid grid-rows-subgrid [overflow-wrap:anywhere]" style={{ gridRow: `span ${8 + specLabels.length + (showDelay ? 1 : 0)}` }} data-testid="compare-col" data-slot={slot.id}>
+    <div className="grid grid-rows-subgrid [overflow-wrap:anywhere]" style={{ gridRow: `span ${8 + specLabels.length + (showDelay ? 1 : 0) + (showSummary ? 1 : 0)}` }} data-testid="compare-col" data-slot={slot.id}>
       {/* L3 (maquette V5, comparateur) : cadre gris clair de 268 px de haut au-dessus de 768 px (planche à 1:1, accord EC du 14/12), le visuel entier dedans ; le blanc de l'image se fond dans le gris. */}
       <div className={`${cell} border-t pt-4`}><div className="relative aspect-[1.7] w-full bg-surface-subtle md:aspect-auto md:h-[268px]" data-testid="compare-image"><MediaImage sha256={item.own_image_sha256 ?? family.image_sha256} alt="" width={640} className="absolute inset-[7%] h-[86%] w-[86%] bg-transparent! object-contain mix-blend-multiply" /></div></div>
       <div className={cell}>
         <h2 className="text-base font-semibold"><Link href={`/famille/${family.slug}?article=${item.public_item_key}`} className="hover:underline">{family.name}</Link></h2>
         <p className="text-xs text-ink-2">Réf. <span data-testid="compare-ref">{shortRef(item.public_item_key)}</span></p>
       </div>
+      {/* Q18-025 : le résumé publié de la famille, tel quel ; une case vide garde les colonnes alignées. */}
+      {showSummary && <div className={`${cell} text-sm text-ink-2`} data-testid="compare-summary">{family.summary ?? "—"}</div>}
       <div className={`${cell} space-y-1`}>
         <label htmlFor={`compare-ref-${id}`} className="block text-xs font-medium text-ink-2">Modèle / variante</label>
         {split.items.length > 1 ? (
@@ -263,9 +265,9 @@ export function CompareColumn({ slot, family, config, quote, best, showDelay, ca
       {specLabels.map((label) => {
         const value = item.characteristics?.find((c) => c.label === label)?.value;
         return (
-          <dl key={label} className={`${cell} flex justify-between gap-2 text-xs`} data-testid="compare-spec">
+          <dl key={label} className={`${cell} flex justify-between gap-3 border-t border-t-line py-2 text-sm`} data-testid="compare-spec">
             <dt className="text-ink-2">{label}</dt>
-            <dd className="text-right">{value ?? "—"}</dd>
+            <dd className="text-right font-medium text-ink">{value ?? "—"}</dd>
           </dl>
         );
       })}
@@ -352,6 +354,7 @@ export function CompareView() {
   };
   const { best, mixed } = bestSlots(shown.map(({ slot, family, config }) => ({ id: slot.id, pack: packValue(family.items.find((i) => i.public_item_key === config.key)?.variant_axes), line: lineOf(slot.id, config, family) })));
   const showDelay = shown.some(({ family }) => family.delivery_delay !== null);
+  const showSummary = shown.some(({ family }) => family.summary !== undefined);
   // B16 (décision de l'Owner du 13/12) : les caractéristiques publiques de l'article de chaque colonne, alignées par libellé.
   const specLabels = [...new Set(shown.flatMap(({ family, config }) => (family.items.find((i) => i.public_item_key === config.key)?.characteristics ?? []).map((c) => c.label)))];
   const canCopy = slots.length < LIMITS[KEYS.compare];
@@ -378,6 +381,7 @@ export function CompareView() {
                     quote={quotes[slot.id] ?? null}
                     best={best.has(slot.id)}
                     showDelay={showDelay}
+                    showSummary={showSummary}
                     canCopy={canCopy}
                     specLabels={specLabels}
                     onConfig={(next) => setCompareConfig(slot.id, next)}

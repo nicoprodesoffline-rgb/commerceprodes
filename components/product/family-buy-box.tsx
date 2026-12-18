@@ -103,6 +103,7 @@ export function FamilyBuyBox({
   notice,
   badge,
   actions,
+  sheetActions,
   tabs = [],
   delivery,
   children,
@@ -119,8 +120,10 @@ export function FamilyBuyBox({
   notice?: ReactNode;
   /** Pastille « Promo », collée au-dessus du nom (L3, maquette V5 .pdp-promo) ; rendue par la page. */
   badge?: ReactNode;
-  /** Actions de l'intro (fiche PDF, question, Ma sélection, Comparer), rendues par la page. */
+  /** Actions de l'intro (« Une question ? »), rendues par la page. */
   actions?: ReactNode;
+  /** Q18-016 et 017 : « Fiche produit », « Ma sélection » et « Comparer », groupés sous l'encadré d'achat, près des caractéristiques. */
+  sheetActions?: ReactNode;
   /** Onglets des détails rendus par la page (Description, Documents) ; l'onglet Caractéristiques, qui suit la variante choisie, est ajouté ici. Sous la zone
    * produit, AVANT le tableau des accessoires (Owner, 13/12). */
   tabs?: readonly ProductTab[];
@@ -596,7 +599,7 @@ export function FamilyBuyBox({
             </p>
             {nextTier && (
               <p className="-mt-2 text-sm text-ink-2" data-testid="next-tier">
-                Prochain palier : dès {nextTier.quantity_min}, {price(nextTier.unit_amount!, nextTier.tax_basis_or_status)} {pack ? "chacun" : "l'unité"}.
+                Prochain palier : dès {nextTier.quantity_min}{isPack ? "" : " unités"}, {price(nextTier.unit_amount!, nextTier.tax_basis_or_status)} {pack ? "chacun" : "l'unité"}.
               </p>
             )}
             {showGrid && itemState === null && <PriceGrid pack={pack !== null} rows={item.rows} selectedRateId={priced?.selection?.rate_id ?? null} />}
@@ -631,6 +634,7 @@ export function FamilyBuyBox({
             </div>
             {delivery}
           </div>
+          {sheetActions && <div className="flex flex-wrap items-start gap-2 print:hidden" data-testid="sheet-actions">{sheetActions}</div>}
           {children}
         </div>
       </section>

@@ -93,7 +93,10 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
   // Chaque page (y compris celles qu'ouvre un long texte) reçoit l'en-tête ; le pied et la pagination sont posés à la fin.
   doc.on("pageAdded", () => { drawHeader(doc, site); doc.x = M; doc.y = TOP; });
   const room = (h: number) => { if (doc.y + h > LIMIT) doc.addPage(); };
-  const contact = has("coordonnees") && input.layout.contact ? input.layout.contact : null;
+  // Q18-014 : dans le réglage « coordonnées », ce qui suit la première ligne vide est le bloc légal, imprimé en fin de fiche.
+  const [head = "", ...rest] = has("coordonnees") && input.layout.contact ? input.layout.contact.trim().split(/\n[ \t]*\n/) : [];
+  const contact = head.trim() || null;
+  const legal = rest.join("\n\n").trim();
   const contactInFooter = contact !== null && footerContact(doc, contact);
 
   const sectionTitle = (text: string, next: number) => {
@@ -243,6 +246,11 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
         doc.fillColor(INK).font(FONT).fontSize(10).text(T(contact), M, doc.y, { width: CW });
         doc.x = M;
       }
+    }
+    if (legal && !exceeded) {
+      sectionTitle("Informations légales", 24);
+      doc.fillColor(INK_2).font(FONT).fontSize(8).text(T(legal), M, doc.y, { width: CW, lineGap: 1, paragraphGap: 4 });
+      doc.x = M;
     }
     drawFooters(doc, contactInFooter ? contact : null);
     doc.end();

@@ -15,6 +15,7 @@ import { categoryCrumbs } from "@/components/site/catalog-views";
 import { publicOrigin } from "@/lib/seo/seo";
 import { getActiveContentV2 } from "@/lib/site-content/v2-source";
 import { pdfLayoutFromContent, pdfVariant, selectPhotos, type PdfInput } from "./model";
+import { printablePhoto } from "./photo";
 
 export async function resolveFamilyPdf(key: string): Promise<PdfInput | null> {
   // Aucune interprétation de chemin ni résolution par nom : comparaison exacte au catalogue servi.
@@ -44,10 +45,10 @@ export async function resolveFamilyPdf(key: string): Promise<PdfInput | null> {
     site: site ? site.replace(/^https?:\/\//, "") : null,
     delivery: deliveryDelayText(family),
     priceDay: instant.slice(0, 10), layout,
-    photos: selected.map(d => ({ ...d, load: async () => {
+    photos: selected.map(d => printablePhoto(d, async () => {
       // Le cache d'images existant peut répondre ; la génération PDF n'y ajoute aucun buffer.
       const media = cachedMedia(d.sha256) ?? await source.getMedia(d.sha256);
       return media?.mime === d.mime ? media.bytes : null;
-    } })),
+    })),
   };
 }
