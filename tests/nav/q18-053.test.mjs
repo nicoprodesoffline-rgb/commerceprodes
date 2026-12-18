@@ -81,6 +81,21 @@ test("les quantités d'un palier : singulier, valeur seule, plage et « et plus 
   assert.equal(tierQuantity(3, 5, "Lot de 10"), "3 à 5 × Lot de 10");
 });
 
+test("milliers à la française : « 1 000 unités », sur chaque forme ; le conditionnement publié reste tel quel", () => {
+  const { tierQuantity, nextTierFrom } = load("lib/site-catalog/tier-text.ts");
+  const n = (value) => new Intl.NumberFormat("fr-FR").format(value);
+  assert.equal(tierQuantity(1000, 1000, null), `${n(1000)} unités`);
+  assert.equal(tierQuantity(1000, 24999, null), `${n(1000)} à ${n(24999)} unités`);
+  assert.equal(tierQuantity(12000, null, "Lot de 1000"), `${n(12000)} × Lot de 1000 et plus`);
+  assert.equal(nextTierFrom(1000, null).replace(/\s/g, " "), "dès 1 000 unités");
+});
+
+test("PDF : le séparateur de milliers reste lisible (jamais « ? »)", () => {
+  const { pdfVariant, printableText } = load("lib/site-pdf/model.ts");
+  const rows = pdfVariant({ public_item_key: "PI-0000001", axes: [], rows: [tier(1000, null, "9.00")] }, null).rows;
+  assert.equal(printableText(rows[0].quantity), "1 000 unités et plus");
+});
+
 test("comparateur et studio : la même écriture dans leurs listes de paliers", () => {
   for (const file of ["components/site/selection-views.tsx", "components/catalog/studio.tsx"]) {
     assert.match(read(file), /tierQuantity\(r\.quantity_min, r\.quantity_max, pack\)/, file);

@@ -95,7 +95,8 @@ export function CardPrice({ from, unpriced }: Pick<CatalogCardData, "from" | "un
   }
   // Q18-053 : le palier et le minimum s'écrivent comme sur la fiche (ils nomment ce qu'ils comptent) ; le conditionnement qu'ils disent n'est pas répété seul.
   const pack = from.pack ?? null;
-  const tier = from.threshold ? nextTierFrom(from.threshold, pack) : "";
+  // En tête de ligne sur la carte : majuscule (« Dès … ») ; la fiche, au milieu d'une phrase, garde « dès ».
+  const tier = from.threshold ? nextTierFrom(from.threshold, pack).replace(/^d/, "D") : "";
   const minimum = from.minimum ? `Min. ${tierQuantity(from.minimum, from.minimum, pack)}` : "";
   const detail = [tier, tier || minimum ? "" : (pack ?? ""), minimum].filter(Boolean).join(" · ");
   const basis = basisLabel(from.basis);

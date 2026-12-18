@@ -77,7 +77,7 @@ test("famille mixte : prix, seuil et modèles du produit ; accessoires comptés 
   const out = html(data);
   assert.match(out, /10,00\s€/);
   assert.doesNotMatch(out, /5,25/, "jamais le prix de l'accessoire");
-  assert.match(out, />dès 20 unités</);
+  assert.match(out, />Dès 20 unités</);
   assert.match(out, /Acier galvanisé · Coloris/, "décision de Nico a-f055f9 : la matière publique est affichée (01 §5.4)");
   assert.doesNotMatch(out, /PRO-INTENS/, "gamme propre seulement si own_range est publié vrai");
   assert.match(html({ ...data, ownRange: true }), /PRO-INTENS®/);
@@ -86,13 +86,14 @@ test("famille mixte : prix, seuil et modèles du produit ; accessoires comptés 
 
 test("Q18-053 : le palier nomme ce qu'il compte, à la forme de la fiche — unités, ou nombre × conditionnement publié", () => {
   const detail = (from) => /data-testid="family-price-detail">([^<]*)</.exec(renderToStaticMarkup(React.createElement(CardPrice, { from: { amount: "10.00", basis: "HT", ...from }, unpriced: null })))[1];
-  assert.equal(detail({ threshold: 22 }), "dès 22 unités");
-  assert.equal(detail({ threshold: 3, pack: "Lot de 10" }), "dès 3 × Lot de 10", "jamais « conditionnements », jamais converti en unités, le conditionnement dit une fois");
-  assert.equal(detail({ threshold: 3, pack: "Lot de 10", minimum: 3 }), "dès 3 × Lot de 10 · Min. 3 × Lot de 10");
+  assert.equal(detail({ threshold: 22 }), "Dès 22 unités");
+  assert.equal(detail({ threshold: 3, pack: "Lot de 10" }), "Dès 3 × Lot de 10", "jamais « conditionnements », jamais converti en unités, le conditionnement dit une fois");
+  assert.equal(detail({ threshold: 3, pack: "Lot de 10", minimum: 3 }), "Dès 3 × Lot de 10 · Min. 3 × Lot de 10");
   assert.equal(detail({ pack: "Lot de 10" }), "Lot de 10", "sans palier, le conditionnement reste dit");
-  assert.equal(detail({ threshold: 22, minimum: 10 }), "dès 22 unités · Min. 10 unités");
+  assert.equal(detail({ threshold: 22, minimum: 10 }), "Dès 22 unités · Min. 10 unités");
   assert.equal(detail({ minimum: 3, pack: "Lot de 10" }), "Min. 3 × Lot de 10", "le minimum nomme aussi ce qu'il compte ; le conditionnement n'est pas répété seul");
   assert.equal(detail({ minimum: 10 }), "Min. 10 unités");
+  assert.equal(detail({ threshold: 1000, minimum: 1000 }).replace(/\s/g, " "), "Dès 1 000 unités · Min. 1 000 unités");
 });
 
 test("base fiscale : « HT » seulement quand la ligne retenue le déclare, jamais écrite en dur (B07)", () => {
