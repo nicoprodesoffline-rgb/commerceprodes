@@ -410,6 +410,7 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     await activateKey(page, page.getByRole("button", { name: "Réessayer", exact: true }));
     await page.getByText("Connexion indisponible", { exact: true }).waitFor();
     assert.equal(await page.getByTestId("cart-line").count(), 1);
+    assert.equal(await page.getByTestId("cart-total").innerText(), "non vérifiable", "réseau coupé : panne, pas vérification en cours (UX-C15)");
     await fits(page, "réseau coupé");
     await page.unroute("**/api/site/cart/preview");
     await activateKey(page, page.getByRole("button", { name: "Réessayer", exact: true }));
