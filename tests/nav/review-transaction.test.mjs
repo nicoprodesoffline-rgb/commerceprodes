@@ -167,7 +167,7 @@ test("P : reçu d'une commande dont une ligne n'est pas déclarée HT → ni TVA
   h.reset();
   const unq = text(ResultPanel({ outcome: outcome("UNQUALIFIED") }));
   assert.doesNotMatch(unq, /TVA \d|· TVA|comprises \d|174,00|29,00/, "aucun montant de TVA ni de TTC");
-  assert.match(unq, /Total des lignes 100,00\s€ \(base non précisée\)/);
+  assert.match(unq, /Total des articles 100,00\s€ \(base non précisée\)/);
   assert.match(unq, /ne sont pas affichés ici/);
   h.reset();
   const ht = text(ResultPanel({ outcome: outcome("HT") }));
