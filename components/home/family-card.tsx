@@ -20,7 +20,7 @@ export function FamilyCard({ data, note, from, category, showBasis = true, promo
         </div>
         <span className="flex flex-1 flex-col p-4">
           {category && <span className="mb-1 inline-block self-start rounded-md bg-signal-subtle px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-signal">{category}</span>}
-          <span className="text-lg font-bold leading-snug text-ink group-hover:text-brand">{data.name}</span>
+          <span className="text-[14px] font-[560] leading-[1.25] tracking-[-0.025em] text-ink group-hover:text-brand" data-testid="family-card-name">{data.name}</span>
           <span className="mt-2 line-clamp-2 text-sm text-ink-2">{data.description}</span>
           {from !== undefined && (
             <span className="mt-4 text-base" data-testid="family-price">

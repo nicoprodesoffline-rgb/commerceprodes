@@ -14,7 +14,8 @@
 }
 .cx-main button, .cx-main input, .cx-main select { font: inherit; }
 .cx-main a:focus-visible, .cx-main button:focus-visible, .cx-main select:focus-visible, .cx-main input:focus-visible { outline: 2px solid var(--cx-red); outline-offset: 3px; }
-.cx-main h1 { font-size: clamp(34px, 3.2vw, 46px); line-height: 1.04; font-weight: 650; letter-spacing: -.045em; overflow-wrap: anywhere; }
+/* Titre de page (QA LECTURE_STYLES H-cat ; V5 design-v5.css:7 #ecran h1 et :249 à 32 px sous 760). */
+.cx-main h1 { font-size: 44px; line-height: 1.06; font-weight: 650; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .cx-main h2 { font-size: 25px; line-height: 1.15; letter-spacing: -.03em; font-weight: 650; }
 .cx-main h3 { font-size: 17px; line-height: 1.25; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .cx-main .cx-small { color: var(--cx-muted); font-size: 12px; line-height: 1.45; }
@@ -72,7 +73,7 @@
 .sx-filter-group label .text-ink-3 { margin-left: auto; font-size: 11px; color: var(--cx-muted); font-variant-numeric: tabular-nums; }
 .sx-filter-group input[type="checkbox"] { width: 15px; height: 15px; flex: none; accent-color: var(--cx-ink); }
 .sx-filter-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.sx-filter-prices input { width: 100%; min-width: 0; height: 39px; border: 1px solid var(--cx-line-strong); border-radius: 2px; padding: 0 8px; font-size: 13px; background: #fff; color: var(--cx-ink); }
+.sx-filter-prices input { width: 100%; min-width: 0; height: 39px; border: 1px solid var(--cx-line-strong); border-radius: 0; padding: 0 8px; font-size: 12px; background: #fff; color: var(--cx-ink); }   /* QA C9 : V5 design-v3.css:249 #filtres input rayon 0 (!important) ; 12 px mesurés */
 .sx-apply { width: 100%; margin-top: 15px; }
 .sx-filter-note { margin-top: 10px; font-size: 12px; color: var(--color-caution); }
 .sx-filter-active { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -282,7 +283,7 @@
   .category-children { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .cx-main h1 { font-size: 34px; }
+  .cx-main h1 { font-size: 32px; }
   .cx-title { display: block; margin-bottom: 17px; }
   .cx-catstrip { margin-bottom: 12px; }
   .cx-catstrip a { font-size: 12px; padding-right: 5px; margin-right: 12px; }

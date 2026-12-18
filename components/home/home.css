@@ -11,7 +11,8 @@
 .mag-home {
   --home-gap: 24px; --panel-gap: 12px; --heading-gap: 16px; --inset: 24px;
   --h-red: var(--color-brand); --h-ink: var(--color-ink); --h-muted: var(--color-ink-2); --h-line: var(--color-line);
-  padding-top: 24px;
+  /* QA E8 : le hero touche l'en-tête comme dans la maquette (aucune marge haute de .mag-home en V5 ; 24 px de trop mesurés). */
+  padding-top: 0;
 }
 .mag-home h2, .mag-home h3 { margin: 0; }
 .mag-home a:focus-visible, .mag-home button:focus-visible, .mag-home [tabindex="0"]:focus-visible { outline: 2px solid var(--h-red); outline-offset: 3px; }
@@ -141,7 +142,10 @@
 .mag-home .big-card.gold, .mag-home .big-card.rose { background: radial-gradient(ellipse at 70% 80%, #faf9f7, #eeeae3); color: #2b2926; }
 .mag-home .big-card .big-title { position: relative; z-index: 2; max-width: 100%; width: 100%; display: grid; gap: 6px; align-content: start; }
 .mag-home .big-title .eyebrow { letter-spacing: .08em; font-size: 10px; color: #686c66; }
-.mag-home .big-title h3 { font-size: var(--card-title-size); line-height: 1.12; min-height: 2.24em; font-weight: 680; letter-spacing: -.035em; overflow-wrap: anywhere; }
+/* QA H-une : V5 design-v3.css:7 #ecran h3 (600, −0,032 em) l'emporte sur .big-title h3 ; taille design-v5.css:62, à toutes les largeurs. */
+.mag-home .big-title h3 { font-size: var(--card-title-size); line-height: 1.12; min-height: 2.24em; font-weight: 600; letter-spacing: -.032em; overflow-wrap: anywhere; }
+/* QA H-rail : sélection datée = h2.section-title de la maquette (da.css:3 h2 28 px / 24 sous 700, interligne 1,16 ; #ecran h2 600, −0,032 em). */
+.mag-home .dated-section .large-rail-heading h2 { font-size: 28px; line-height: 1.16; font-weight: 600; letter-spacing: -.032em; }
 .mag-home .big-card .big-visual { position: relative; min-height: 0; margin: 0 auto; width: 100%; align-self: stretch; }
 .mag-home .big-card .big-visual > img, .mag-home .big-card .big-visual > div { position: absolute; inset: 0; }
 .mag-home .big-card .ed-link { position: relative; justify-self: end; align-self: end; background: #ffffffdf; color: #343a36; padding: 7px 8px 7px 12px; border-radius: 30px; font-size: 11px; gap: 7px; }
@@ -177,7 +181,6 @@
   .mag-home .big-card { min-width: 230px; min-height: 300px; }
 }
 @media (max-width: 760px) {
-  .mag-home { padding-top: 16px; }
   .mag-home .hero h1 { font-size: 34px; }
   .mag-home .cover h2 { font-size: 43px; }
   .mag-home .campaign-detail h3 { font-size: 26px; }
@@ -225,7 +228,8 @@
   .mag-home .large-rail-section { margin-top: 28px; }
   .mag-home .large-rail-heading { gap: 10px; }
   .mag-home .large-rail-heading h2 { font-size: 31px; }
+  .mag-home .dated-section .large-rail-heading h2 { font-size: 24px; }
   .mag-home .large-rail-heading .rail-control { width: 30px; height: 30px; }
-  .mag-home .big-card { --card-title-size: 27px; flex: 0 0 79%; min-width: 0; min-height: 290px; padding: 18px; }
+  .mag-home .big-card { flex: 0 0 79%; min-width: 0; min-height: 290px; padding: 18px; }
   .mag-home .dated-section .big-card { flex-basis: 79%; }
 }
