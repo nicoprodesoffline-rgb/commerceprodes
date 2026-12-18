@@ -1,5 +1,5 @@
 /**
- * État commercial d'un article publié (contrat c0v2, Factory ee4a7f8e1 ; décision de Nico du 18/12/2026).
+ * État commercial d'un article publié (contrat c0v2, Factory ee4a7f8e1 ; décision de l'Owner du 18/12/2026).
  * - « on_request » : « Prix sur demande » — la mention et le devis, jamais le panier.
  * - « unavailable » : « Temporairement indisponible » — la fiche reste visible, le prix est masqué, le panier est fermé, le devis reste possible.
  * Un article qui a un état ne porte aucune fenêtre de prix (le contrat le garantit) ; l'état l'emporte sur la fenêtre « rq- » (quote-only.ts).

@@ -1,4 +1,4 @@
-// Profils de commande V5 (03 UX-C18) et décision de Nico du 13/12 : Particulier → « Nom ou organisation », visible, obligatoire, envoyé dans organisation_name ;
+// Profils de commande V5 (03 UX-C18) et décision de l'Owner du 13/12 : Particulier → « Nom ou organisation », visible, obligatoire, envoyé dans organisation_name ;
 // rien rempli à sa place ; profil jamais envoyé ; références d'organisation masquées et non envoyées pour un particulier. NON LANCÉ pendant la pause machine.
 import { test } from "node:test";
 import assert from "node:assert/strict";

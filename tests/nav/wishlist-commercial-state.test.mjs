@@ -1,5 +1,5 @@
 // Lot E1 (V5.2), ajout de PRODUIT : « Tout ajouter au panier » des favoris ne met jamais au panier un article « Prix sur demande » ou « Temporairement indisponible »
-// (décision de Nico du 18/12 : ces articles se demandent par devis, sans panier). L'acheteur apprend combien ont été laissés de côté, lesquels et pourquoi.
+// (décision de l'Owner du 18/12 : ces articles se demandent par devis, sans panier). L'acheteur apprend combien ont été laissés de côté, lesquels et pourquoi.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -38,7 +38,7 @@ test("la page des favoris dit combien ont été laissés de côté, lesquels, av
   const view = readFileSync(new URL("../../components/site/selection-views.tsx", import.meta.url), "utf8");
   assert.match(view, /data-testid="wishlist-set-aside"/);
   assert.match(view, /result\.setAside\.length/);
-  assert.match(view, /COMMERCIAL_STATE_LABEL\[state\]/, "le libellé de Nico pour chaque produit");
+  assert.match(view, /COMMERCIAL_STATE_LABEL\[state\]/, "le libellé de l'Owner pour chaque produit");
   assert.match(view, /laissé\$\{result\.setAside\.length > 1 \? "s" : ""\} de côté/);
   assert.match(view, /ne se commande\$\{result\.setAside\.length > 1 \? "nt" : ""\} pas en ligne pour le moment ; demandez un devis depuis \$\{result\.setAside\.length > 1 \? "leur" : "sa"\} fiche\./);
 });

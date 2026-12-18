@@ -57,7 +57,7 @@ test("accueil, réassurance : flèche de 34 px rouge comme l'icône (« .service
   assert.match(homeCss.slice(homeCss.indexOf("@media (max-width: 700px)")), /\.mag-home \.service > svg, \.mag-home \.service > svg:last-child:not\(:first-child\) \{ width: 28px; height: 28px; \}/);
 });
 
-test("rubrique (arbitrage a-8febc3 de Nico) : plus d'illustration de catégorie sous le titre ; le texte d'introduction reste, l'image reste à l'atlas et aux couvertures", () => {
+test("rubrique (arbitrage a-8febc3 de l'Owner) : plus d'illustration de catégorie sous le titre ; le texte d'introduction reste, l'image reste à l'atlas et aux couvertures", () => {
   const page = read("app/categorie/[key]/page.tsx");
   const intro = page.slice(page.indexOf('data-testid="category-intro"'), page.indexOf("</div>", page.indexOf('data-testid="category-intro"')));
   assert.ok(intro.length > 0, "le bloc d'introduction existe toujours");

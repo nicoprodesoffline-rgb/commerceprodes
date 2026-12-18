@@ -1,5 +1,5 @@
 /**
- * Q18-053 (tranché par Nico le 18/12) : un palier nomme toujours ce qu'il compte — des unités, ou des lots (`lot` = `lotValue`, le conditionnement publié,
+ * Q18-053 (tranché par l'Owner le 18/12) : un palier nomme toujours ce qu'il compte — des unités, ou des lots (`lot` = `lotValue`, le conditionnement publié,
  * jamais converti en unités). Module sans dépendance : la fiche, le comparateur, le studio et le PDF écrivent les quantités de la même façon.
  */
 const plural = (n: number): string => (n > 1 ? "unités" : "unité");

@@ -40,7 +40,7 @@ export function familyPrice(catalog: Catalog, family: Family, nowUtc: string): F
 
 /**
  * Pourquoi une Famille n'a pas de prix « à partir de » (`familyPrice` = `null`). À n'appeler que pour une Famille sans prix. Ordre retenu par EC le 18/12
- * (lot E2, décision de Nico du 18/12 sur les états commerciaux) : « ON_REQUEST » si un Item du produit est « sur demande » ; sinon « QUOTE_ONLY » si un Item du
+ * (lot E2, décision de l'Owner du 18/12 sur les états commerciaux) : « ON_REQUEST » si un Item du produit est « sur demande » ; sinon « QUOTE_ONLY » si un Item du
  * produit est publié « sur devis » (fenêtre `rq-`) ; sinon « TEMP_UNAVAILABLE » si un Item du produit est « temporairement indisponible » ; sinon
  * « UNAVAILABLE » (aucun prix en cours à cet instant : fenêtre expirée, future, ou rien de publié). Libellés : `unpricedReasonLabel` (components/site/format).
  */

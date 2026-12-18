@@ -1,5 +1,5 @@
 // Lot E1 (V5.2) : aide partagée `commercialStateOf` (lib/site-catalog/commercial-state.ts), utilisée par la fiche (PRODUIT, E2), le panier et le tiroir.
-// Contrat c0v2 (Factory ee4a7f8e1) : item.commercial_state ∈ {null, "on_request", "unavailable"} ; décision de Nico du 18/12 :
+// Contrat c0v2 (Factory ee4a7f8e1) : item.commercial_state ∈ {null, "on_request", "unavailable"} ; décision de l'Owner du 18/12 :
 // « Prix sur demande » (mention + devis, sans panier) et « Temporairement indisponible » (fiche visible, prix masqué, panier fermé, devis possible).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -19,7 +19,7 @@ test("commercialStateOf : les deux états du contrat, et null pour tout le reste
   assert.equal(commercialStateOf(undefined), null);
 });
 
-test("libellés décidés par Nico (18/12), un par état", () => {
+test("libellés décidés par l'Owner (18/12), un par état", () => {
   assert.deepEqual(COMMERCIAL_STATE_LABEL, { on_request: "Prix sur demande", unavailable: "Temporairement indisponible" });
 });
 

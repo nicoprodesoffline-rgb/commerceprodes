@@ -237,7 +237,7 @@ function lineState(state: PreviewState, pl: PreviewLineJson | undefined): string
   if (state.kind !== "ready" || !pl) return "outage";
   if (pl.accepted) return "priced";
   if (isQuoteOnly(pl)) return "quote";
-  // Lot E1 (P2 de PARCOURS) : comme le panier et le tiroir, l'état commercial se dit avec le libellé de Nico.
+  // Lot E1 (P2 de PARCOURS) : comme le panier et le tiroir, l'état commercial se dit avec le libellé de l'Owner.
   if (pl.commercial_state && isUnpriced(pl)) return "commercial";
   return isUnpriced(pl) ? "unpriced" : "refused";
 }

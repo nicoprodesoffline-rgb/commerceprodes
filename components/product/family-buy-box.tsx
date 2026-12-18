@@ -47,7 +47,7 @@ export type BuyBoxItem = {
   /** Le « Reflet » (brillant / mat) posé au même endroit que la Pastille. */
   reflet?: string | undefined;
   rows: PriceGridRow[];
-  /** État commercial (lot E2, décision de Nico du 18/12) : la mention à la place du prix, pas de panier, le devis en action principale. Absent = vendable. */
+  /** État commercial (lot E2, décision de l'Owner du 18/12) : la mention à la place du prix, pas de panier, le devis en action principale. Absent = vendable. */
   commercial_state?: CommercialState;
   /** Caractéristiques publiques de l'article (famille, puis article prioritaire ; ni Pastille, Teinte, Reflet, ni « Filtre : ») : onglet Caractéristiques (B16). */
   characteristics?: { label: string; value: string }[];

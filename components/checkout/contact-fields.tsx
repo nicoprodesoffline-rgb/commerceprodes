@@ -74,7 +74,7 @@ const FIELDS: [keyof Contact, string, string, number, string, string][] = [
 ];
 
 /**
- * `organisation` : libellé et aide du champ organisation_name selon le profil de commande (décision de Nico du 13/12 : « Nom ou organisation » pour un particulier,
+ * `organisation` : libellé et aide du champ organisation_name selon le profil de commande (décision de l'Owner du 13/12 : « Nom ou organisation » pour un particulier,
  * visible et obligatoire, jamais rempli à sa place). Par défaut « Organisation ».
  */
 export function ContactFields({ value, onChange, errors, showErrors, splitName = false, hideLegend = false, organisation }: { value: Contact; onChange: (c: Contact) => void; errors: FieldErrors; showErrors: boolean; splitName?: boolean; hideLegend?: boolean; organisation?: { label: string; hint: string } }) {

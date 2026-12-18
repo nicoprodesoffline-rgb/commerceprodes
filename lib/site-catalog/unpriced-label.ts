@@ -1,6 +1,6 @@
 /**
  * Le libellé d'une Famille sans prix « à partir de », selon sa raison (`familyUnpriced`, listing-price.ts) : seule source des cartes, de l'accueil, des favoris,
- * de la recherche et de l'en-tête du PDF (lot E2, décision de Nico du 18/12 et règles d'EC). Les deux états commerciaux viennent de l'aide
+ * de la recherche et de l'en-tête du PDF (lot E2, décision de l'Owner du 18/12 et règles d'EC). Les deux états commerciaux viennent de l'aide
  * (`COMMERCIAL_STATE_LABEL`), « Sur devis » et « Prix non disponible » de `unpricedLabel`. Module à part : format.ts reste une feuille sans dépendance.
  */
 import { unpricedLabel } from "@/components/site/format";

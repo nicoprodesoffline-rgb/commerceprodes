@@ -58,7 +58,7 @@ export function PriceGrid({ rows, selectedRateId, caption = "Prix selon la quant
                 aria-current={current ? "true" : undefined}
                 className={`border-b border-line ${current ? "bg-[#eaeae8] shadow-[inset_2px_0_#404144]" : ""}`}
               >
-                {/* L3 (maquette V5 .tier-table) : lignes compactes, « Quantité choisie » en petit sur la ligne. L'en-tête de colonnes reste (arbitrage de Nico). */}
+                {/* L3 (maquette V5 .tier-table) : lignes compactes, « Quantité choisie » en petit sur la ligne. L'en-tête de colonnes reste (arbitrage de l'Owner). */}
                 <td className="py-2 pr-2.5 pl-2.5 text-xs leading-snug">
                   {tierQuantity(r.quantity_min, r.quantity_max, lot)}
                   {/* Une espace avant la mention (lue d'un seul tenant sinon) ; elle compte dans les 7 px de la maquette. */}

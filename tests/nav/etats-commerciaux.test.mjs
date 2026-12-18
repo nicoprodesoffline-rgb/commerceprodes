@@ -1,4 +1,4 @@
-// États commerciaux d'un article (décision de Nico du 18/12/2026, contrat c0v2 Factory ee4a7f8e1 ; lot E2, règles d'EC du 18/12) :
+// États commerciaux d'un article (décision de l'Owner du 18/12/2026, contrat c0v2 Factory ee4a7f8e1 ; lot E2, règles d'EC du 18/12) :
 // « Prix sur demande » (on_request : la mention et le devis, jamais le panier) et « Temporairement indisponible » (unavailable : fiche visible,
 // prix masqué, panier fermé, devis possible). Un article qui a un état n'a aucune fenêtre de prix.
 // Carte et en-tête d'une famille : le plus bas prix des articles vendables ; sinon « Prix sur demande » si un article l'a, puis « Sur devis » (rq-),

@@ -1,4 +1,4 @@
-// Q18-053, tranché par Nico (#130) : « Prochain palier : dès 22 unités - 29,00 € HT chacun » — un « - » entre la quantité et le prix, l'unité toujours nommée.
+// Q18-053, tranché par l'Owner (#130) : « Prochain palier : dès 22 unités - 29,00 € HT chacun » — un « - » entre la quantité et le prix, l'unité toujours nommée.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";

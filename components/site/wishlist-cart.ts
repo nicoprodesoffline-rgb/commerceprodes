@@ -9,7 +9,7 @@ export type WishlistCartResult = {
   refused: { family: LookedUp; codes: string[] }[];
   failed: LookedUp[];
   choose: LookedUp[];
-  /** Lot E1 : « Prix sur demande » ou « Temporairement indisponible » — jamais au panier (décision de Nico du 18/12), le devis se demande depuis la fiche. */
+  /** Lot E1 : « Prix sur demande » ou « Temporairement indisponible » — jamais au panier (décision de l'Owner du 18/12), le devis se demande depuis la fiche. */
   setAside: { family: LookedUp; state: CommercialState }[];
 };
 

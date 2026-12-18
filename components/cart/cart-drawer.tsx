@@ -126,7 +126,7 @@ export function drawerLineState(state: PreviewState, pl: PreviewLineJson | undef
   if (pl.accepted && pl.selection && pl.line_total) return { kind: "priced", amount: price(pl.line_total, pl.selection.tax_basis_or_status) };
   if (pl.error_codes.length === 1 && pl.error_codes[0] === QUOTE_ONLY_CODE) return { kind: "quote" };
   const messages = lineMessages(pl, commercialMessage(pl.commercial_state, codeMessage));
-  // Lot E1 : « Prix sur demande » ou « Temporairement indisponible » (libellés de Nico, 18/12) ; jamais le « Prix non disponible » générique.
+  // Lot E1 : « Prix sur demande » ou « Temporairement indisponible » (libellés de l'Owner, 18/12) ; jamais le « Prix non disponible » générique.
   if (pl.commercial_state && isUnpricedOnly(pl.error_codes)) return { kind: "commercial", label: COMMERCIAL_STATE_LABEL[pl.commercial_state], messages };
   return isUnpricedOnly(pl.error_codes) ? { kind: "unpriced", messages } : { kind: "refused", messages: messages.length ? messages : [codesMessage(pl.error_codes)] };
 }

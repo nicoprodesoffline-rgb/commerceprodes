@@ -1,5 +1,5 @@
-// Lot L3 « coller à la maquette » (fiche et comparateur, demande de Nico relayée par EC le 14/12) : actions de fiche en liens texte avec icône, panneau de galerie
-// gris encadré de hauteur fixe avec son compteur, grille de prix compacte (« Quantité choisie » sur la ligne, en-tête gardé : arbitrage de Nico), pastille collée
+// Lot L3 « coller à la maquette » (fiche et comparateur, demande de l'Owner relayée par EC le 14/12) : actions de fiche en liens texte avec icône, panneau de galerie
+// gris encadré de hauteur fixe avec son compteur, grille de prix compacte (« Quantité choisie » sur la ligne, en-tête gardé : arbitrage de l'Owner), pastille collée
 // au titre, cadre d'image de 268 px au comparateur (mesure 1:1 de la planche, accord EC du 14/12). Jamais de mention « Visuel de référence » (décision EC du 14/12 : affirmation de contenu inventée par le site).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -96,7 +96,7 @@ test("L3 : galerie en panneau gris clair encadré de hauteur fixe, compteur dans
   for (const file of ["components/product/gallery.tsx", "components/site/selection-views.tsx"]) assert.doesNotMatch(read(file), /Visuel de référence/i);
 });
 
-test("L3 : grille de prix compacte, « Quantité choisie » en petit sur la ligne, en-tête Quantité / Prix unitaire gardé (arbitrage de Nico)", () => {
+test("L3 : grille de prix compacte, « Quantité choisie » en petit sur la ligne, en-tête Quantité / Prix unitaire gardé (arbitrage de l'Owner)", () => {
   const { PriceGrid } = load("components/product/price-grid.tsx", {
     "@/components/site/format": { money: (v) => `${v} €`, basisLabel: () => "HT", quantityRange: (min, max) => `${min} à ${max}` },
   });

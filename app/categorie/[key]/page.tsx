@@ -96,7 +96,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       <Breadcrumbs items={[{ label: "Accueil", href: "/" }, ...categoryCrumbs(catalog, key)]} />
       <div className="cx-title"><div><h1>{cat.name}</h1></div></div>
       <CategoryChildren items={children.map((c) => ({ key: c.key, name: c.name }))} />
-      {/* Arbitrage a-8febc3 de Nico : plus d'illustration de catégorie sous le titre (elle poussait les produits d'environ 90 px) ; l'image reste à l'atlas et aux couvertures. */}
+      {/* Arbitrage a-8febc3 de l'Owner : plus d'illustration de catégorie sous le titre (elle poussait les produits d'environ 90 px) ; l'image reste à l'atlas et aux couvertures. */}
       {record?.intro_text && (
         <div className="category-intro" data-testid="category-intro">
           <p className="whitespace-pre-line [overflow-wrap:anywhere]">{record.intro_text}</p>

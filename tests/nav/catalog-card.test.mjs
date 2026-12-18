@@ -78,7 +78,7 @@ test("famille mixte : prix, seuil et modèles du produit ; accessoires comptés 
   assert.match(out, /10,00\s€/);
   assert.doesNotMatch(out, /5,25/, "jamais le prix de l'accessoire");
   assert.match(out, />Dès 20 unités</);
-  assert.match(out, /Acier galvanisé · Coloris/, "décision de Nico a-f055f9 : la matière publique est affichée (01 §5.4)");
+  assert.match(out, /Acier galvanisé · Coloris/, "décision de l'Owner a-f055f9 : la matière publique est affichée (01 §5.4)");
   assert.doesNotMatch(out, /PRO-INTENS/, "gamme propre seulement si own_range est publié vrai");
   assert.match(html({ ...data, ownRange: true }), /PRO-INTENS®/);
   assert.match(out, /href="\/famille\/banc"/);

@@ -28,7 +28,7 @@ export type CatalogCardData = {
   category: string | null;
   ownRange: boolean;
   spec: string;
-  /** La matière publiée du produit (décision de Nico a-f055f9) : colonne « Matière » de l'index G ; vide si aucune. */
+  /** La matière publiée du produit (décision de l'Owner a-f055f9) : colonne « Matière » de l'index G ; vide si aucune. */
   material: string;
   /** Les axes du produit (sans « Type » ni « Accessoire ») : colonne « Configuration » de l'index G. */
   configuration: string;
@@ -57,7 +57,7 @@ function materialOf(family: Family, items: Family["items"]): string {
 export function catalogCardData(family: Family, ctx: { catalog: Catalog; nav: Navigation; now: string; novelties: ReadonlySet<string>; price: FamilyPrice; note?: string | undefined }): CatalogCardData {
   const product = productOf(family);
   const anchor = ctx.nav.anchor(family.primary_category_key);
-  // Matière (décision de Nico a-f055f9, 01 §5.4 et §5.6) : la caractéristique publique « Matière » du produit et de ses modèles (jamais de ses accessoires), lue
+  // Matière (décision de l'Owner a-f055f9, 01 §5.4 et §5.6) : la caractéristique publique « Matière » du produit et de ses modèles (jamais de ses accessoires), lue
   // comme la facette du même nom ; aucun libellé réservé (Pastille, Teinte, Reflet, « Filtre : … »), aucune valeur vide. Trois valeurs ou plus : leur nombre.
   const material = materialOf(family, product.items);
   const configuration = product.axes.map((a) => a.label).join(" · ");

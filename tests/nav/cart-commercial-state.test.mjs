@@ -1,5 +1,5 @@
-// Lot E1 (V5.2) : une ligne du panier dont l'article est devenu « Prix sur demande » ou « Temporairement indisponible » (contrat c0v2 ee4a7f8e1, décision de Nico du 18/12).
-// L'aperçu serveur porte l'état sur la ligne ; le panier et le tiroir le nomment (libellé de Nico) avec ce qui reste possible ; la commande est fermée, le devis permis.
+// Lot E1 (V5.2) : une ligne du panier dont l'article est devenu « Prix sur demande » ou « Temporairement indisponible » (contrat c0v2 ee4a7f8e1, décision de l'Owner du 18/12).
+// L'aperçu serveur porte l'état sur la ligne ; le panier et le tiroir le nomment (libellé de l'Owner) avec ce qui reste possible ; la commande est fermée, le devis permis.
 // Aucun serveur, aucun catalogue ; données inventées.
 import { test } from "node:test";
 import assert from "node:assert/strict";
