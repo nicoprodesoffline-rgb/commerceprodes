@@ -36,15 +36,20 @@ const later=(days)=>new Date(NOW.getTime()+days*DAY);
 /** Un compte confirmé dont la dernière connexion date de `idle` jours avant NOW. */
 async function account(idle,{verified=true,email}={}){
  const id=randomUUID(), mail=email??`compte-${id.slice(0,8)}@example.invalid`, at=ago(idle);
- await pool.query('INSERT INTO site_account_user(id,name,email,"emailVerified",phone,"customerType","createdAt","lastLoginAt") VALUES($1,$2,$3,$4,$5,$6,$7,$7)',[id,'Personne fictive',mail,verified,'0100000000','collectivite',ago(2000)]);
- await pool.query('UPDATE site_account_user SET "lastLoginAt"=$2 WHERE id=$1',[id,at]);
+ await pool.query('INSERT INTO site_account_user(id,name,email,"emailVerified",phone,"customerType","createdAt","lastLoginAt") VALUES($1,$2,$3,$4,$5,$6,$7,$7)',[id,'Personne fictive',mail,verified,'0100000000','collectivite',at]);
  return {id,email:mail};
 }
 let seq=0;
 async function quote(email,createdAt){
  seq++; const ref=`Q-purge-${seq}`;
- await pool.query(`INSERT INTO site_quote_request (quote_ref,idempotency_key,request_fingerprint,contact,status,access_token_sha256,created_at_utc,number,privacy_notice,amounts,acked_at)
-   VALUES ($1,$2,$3,$4,'RECEIVED',$3,$5,$6,'v1',$7,now())`,[ref,`idem-${ref}`,'a'.repeat(64),{organisation:'Mairie fictive',name:'Personne fictive',email,phone:null},createdAt.toISOString().replace(/\.\d{3}Z$/,'Z'),`DEV-2030-${String(seq).padStart(6,'0')}`,{total_ht:'10.00',total_tva:'2.00',total_ttc:'12.00'}]);
+ const client=await pool.connect();
+ try{
+ await client.query('BEGIN');
+ const q=await client.query(`INSERT INTO site_quote_request (quote_ref,idempotency_key,request_fingerprint,contact,status,access_token_sha256,created_at_utc,number,privacy_notice,amounts,acked_at)
+   VALUES ($1,$2,$3,$4,'RECEIVED',$3,$5,$6,'v1',$7,now()) RETURNING id`,[ref,`idem-${ref}`,'a'.repeat(64),{organisation:'Mairie fictive',name:'Personne fictive',email,phone:null},createdAt.toISOString().replace(/\.\d{3}Z$/,'Z'),`DEV-2030-${String(seq).padStart(6,'0')}`,{total_ht:'10.00',total_tva:'2.00',total_ttc:'12.00'}]);
+ await client.query(`INSERT INTO site_quote_line (quote_id,line_no,public_item_key,variant_axes,quantity,priced,item_label) VALUES ($1,1,'PI-012345678','{}',2,false,'Article fictif')`,[q.rows[0].id]);
+ await client.query('COMMIT');
+ } finally { client.release(); }
  return ref;
 }
 const exists=async id=>(await pool.query('SELECT 1 FROM site_account_user WHERE id=$1',[id])).rowCount===1;

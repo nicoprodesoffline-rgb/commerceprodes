@@ -71,15 +71,18 @@ export async function erasureHousekeeping(pool: Pool, env: Env = process.env): P
   return { forgotten, removed };
 }
 
-/** Efface le compte `userId` (session déjà vérifiée et réauthentifiée par l'appelant). `null` : le compte n'existe plus. */
-export async function eraseAccount(pool: Pool, env: Env, userId: string): Promise<ErasureResult | null> {
+/**
+ * Efface le compte `userId` (session déjà vérifiée et réauthentifiée par l'appelant, ou purge après préavis). `guard` est relu une fois le
+ * compte verrouillé. `null` : le compte n'existe plus, ou la garde a refusé.
+ */
+export async function eraseAccount(pool: Pool, env: Env, userId: string, guard?: (client: PoolClient) => Promise<boolean>): Promise<ErasureResult | null> {
   const client = await pool.connect();
   let released = false;
   try {
     await client.query("BEGIN");
     const user = await client.query<{ email: string; verified: boolean }>('SELECT email, "emailVerified" AS verified FROM site_account_user WHERE id=$1 FOR UPDATE', [userId]);
     const row = user.rows[0];
-    if (!row) { await client.query("ROLLBACK"); return null; }
+    if (!row || (guard && !await guard(client))) { await client.query("ROLLBACK"); return null; }
     // Rattachement de « Mes demandes » : une demande faite avec cette adresse mais jamais ouverte dans le compte est aussi effacée.
     if (row.verified) await client.query(
       `INSERT INTO site_account_request (user_id, kind, request_ref)

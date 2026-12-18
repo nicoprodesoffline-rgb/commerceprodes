@@ -1,16 +1,18 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, open, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
 import { accountConfig, LINK_SECONDS, type Env } from "./config";
 import { accountText, currentAccountTexts } from "./texts";
 export const tokenHash = (token: string): string => createHash("sha256").update(token).digest("hex");
 export const verificationIdentifier = (token: string): string => createHash("sha256").update(`reset-password:${token}`).digest("base64url");
 type User = { id: string; email: string };
-type Kind = "confirm" | "reset" | "two_factor_changed";
+type Kind = "confirm" | "reset" | "two_factor_changed" | "inactivity_notice";
+/** Message au texte déjà composé (sans lien à jeton), et ce qui doit s'écrire dans la même transaction que lui. */
+type Prepared = { text: { subject: string; body: string }; inTransaction: (client: PoolClient) => Promise<void> };
 /** Génération au moment où le message est écrit, jamais dans une file à expédier plus tard. */
-export async function accountMail(pool: Pool, env: Env, user: User, kind: Kind, resetToken?: string): Promise<void> {
+export async function accountMail(pool: Pool, env: Env, user: User, kind: Kind, resetToken?: string, prepared?: Prepared): Promise<void> {
   const mode = ackMailMode(env);
   const directory = mode === "fichier" ? privateAckDirectory(env.SITE_ACK_MAIL_DIR) : null;
   const client = await pool.connect();
@@ -23,9 +25,9 @@ export async function accountMail(pool: Pool, env: Env, user: User, kind: Kind, 
     const id = randomUUID();
     const created = new Date();
     const expires = new Date(created.getTime() + LINK_SECONDS * 1000);
-    const token = kind === "two_factor_changed" ? null : resetToken ?? randomBytes(32).toString("base64url");
+    const token = kind === "two_factor_changed" || kind === "inactivity_notice" ? null : resetToken ?? randomBytes(32).toString("base64url");
     const link = token ? `${accountConfig(env).origin}/compte/${kind === "confirm" ? "confirmation" : "nouveau-mot-de-passe"}#token=${encodeURIComponent(token)}` : null;
-    const { subject, body } = accountText(commerce, kind, link);
+    const { subject, body } = prepared?.text ?? accountText(commerce, kind as Exclude<Kind, "inactivity_notice">, link);
     if (token) {
       // L'ancienne preuve BetterAuth de récupération est supprimée, en plus du remplacement du lien public.
       const old = await client.query("DELETE FROM site_account_link WHERE user_id=$1 AND purpose=$2 RETURNING verification_identifier", [user.id, kind]);
@@ -47,6 +49,7 @@ export async function accountMail(pool: Pool, env: Env, user: User, kind: Kind, 
       } finally { await handle.close(); }
       await client.query("UPDATE site_account_mail SET file_written_at=$2 WHERE id=$1", [id, new Date()]);
     }
+    await prepared?.inTransaction(client);
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
