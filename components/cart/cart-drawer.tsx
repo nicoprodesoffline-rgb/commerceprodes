@@ -12,6 +12,7 @@ import { QUOTE_REFUSED, startQuote } from "@/components/checkout/quote-draft";
 import { codeMessage, codesMessage } from "@/components/site/codes";
 import { MediaImage } from "@/components/site/media-image";
 import { isUnpricedOnly, QUOTE_ONLY_CODE } from "@/lib/site-catalog/quote-only";
+import { COMMERCIAL_STATE_LABEL, commercialMessage } from "@/lib/site-catalog/commercial-state";
 import { lineMessages } from "@/lib/site-business/cart-minimum";
 import type { PreviewLineJson } from "@/lib/site-business/client-types";
 import { axesText, price } from "@/components/site/format";
@@ -116,6 +117,7 @@ export type DrawerLineState =
   | { kind: "priced"; amount: string }
   | { kind: "quote" }
   | { kind: "unpriced"; messages: string[] }
+  | { kind: "commercial"; label: string; messages: string[] }
   | { kind: "refused"; messages: string[] };
 
 export function drawerLineState(state: PreviewState, pl: PreviewLineJson | undefined): DrawerLineState {
@@ -123,11 +125,13 @@ export function drawerLineState(state: PreviewState, pl: PreviewLineJson | undef
   if (state.kind !== "ready" || !pl) return { kind: "outage" };
   if (pl.accepted && pl.selection && pl.line_total) return { kind: "priced", amount: price(pl.line_total, pl.selection.tax_basis_or_status) };
   if (pl.error_codes.length === 1 && pl.error_codes[0] === QUOTE_ONLY_CODE) return { kind: "quote" };
-  const messages = lineMessages(pl, codeMessage);
+  const messages = lineMessages(pl, commercialMessage(pl.commercial_state, codeMessage));
+  // Lot E1 : « Prix sur demande » ou « Temporairement indisponible » (libellés de Nico, 18/12) ; jamais le « Prix non disponible » générique.
+  if (pl.commercial_state && isUnpricedOnly(pl.error_codes)) return { kind: "commercial", label: COMMERCIAL_STATE_LABEL[pl.commercial_state], messages };
   return isUnpricedOnly(pl.error_codes) ? { kind: "unpriced", messages } : { kind: "refused", messages: messages.length ? messages : [codesMessage(pl.error_codes)] };
 }
 
-const CELL: Record<DrawerLineState["kind"], string> = { checking: "Vérification…", outage: "Prix non vérifiable", priced: "", quote: "Sur devis", unpriced: "Prix non disponible", refused: "—" };
+const CELL: Record<Exclude<DrawerLineState["kind"], "commercial">, string> = { checking: "Vérification…", outage: "Prix non vérifiable", priced: "", quote: "Sur devis", unpriced: "Prix non disponible", refused: "—" };
 
 export function DrawerBody({ onClose }: { onClose: () => void }) {
   const { setQuantity, remove, ackSequence } = useCart();
@@ -169,8 +173,8 @@ export function DrawerBody({ onClose }: { onClose: () => void }) {
                     <div className="min-w-0">
                       <Link href={`/famille/${l.family_slug}?article=${encodeURIComponent(l.public_item_key)}`} onClick={onClose} className="inline-flex min-h-11 items-center font-medium hover:underline">{l.family_name}</Link>
                       <p className="text-xs text-ink-3">{axesText(l.axes)}</p>
-                      {(st.kind === "unpriced" || st.kind === "refused") && (
-                        <p className="text-xs text-signal" data-testid="drawer-line-problem" data-codes={pl?.error_codes.join(" ")}>{st.messages.join(" ")}</p>
+                      {(st.kind === "unpriced" || st.kind === "refused" || st.kind === "commercial") && (
+                        <p className={`text-xs ${pl?.commercial_state === "on_request" ? "text-ink-2" : "text-signal"}`} data-testid="drawer-line-problem" data-codes={pl?.error_codes.join(" ")}>{st.messages.join(" ")}</p>
                       )}
                     </div>
                     <button type="button" onClick={() => remove(i)} aria-label={`Retirer ${l.family_name} du panier`} className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[9px] text-ink-3 hover:bg-surface">×</button>
@@ -183,7 +187,7 @@ export function DrawerBody({ onClose }: { onClose: () => void }) {
                       <button type="button" aria-label="Augmenter la quantité" onClick={() => setQuantity(i, Math.min(MAX_QUANTITY, l.quantity + 1))} className="-my-[6px] -mr-[12px] h-[44px] w-[44px] bg-clip-content py-[6px] pr-[12px] hover:bg-surface">+</button>
                     </div>
                     <p className={`tabular text-right text-sm ${st.kind === "priced" ? "font-semibold" : "text-ink-2"}`} data-testid="drawer-line-price">
-                      {st.kind === "priced" ? st.amount : CELL[st.kind]}
+                      {st.kind === "priced" ? st.amount : st.kind === "commercial" ? st.label : CELL[st.kind]}
                     </p>
                   </div>
                 </li>

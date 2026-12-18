@@ -16,6 +16,7 @@ import { pricedTotal } from "@/components/cart/tax-totals";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import { lineMessages } from "@/lib/site-business/cart-minimum";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
+import { COMMERCIAL_STATE_LABEL, commercialMessage } from "@/lib/site-catalog/commercial-state";
 import { MediaImage } from "@/components/site/media-image";
 import type { PreviewJson, PreviewLineJson } from "@/lib/site-business/client-types";
 
@@ -49,9 +50,10 @@ function LineStatus({ pl }: { pl: PreviewLineJson | undefined }) {
   }, [pl]);
   if (!pl || pl.accepted) return null;
   const canonical = Object.values(pl.superseded_by ?? {})[0];
-  const quoteOnly = pl.error_codes.length === 1 && pl.error_codes[0] === "QUOTE_ONLY";
+  // « Prix sur demande » se dit comme « sur devis » (rien d'anormal) ; « Temporairement indisponible » reste un empêchement de commander.
+  const quoteOnly = (pl.error_codes.length === 1 && pl.error_codes[0] === "QUOTE_ONLY") || pl.commercial_state === "on_request";
   // Cercle 9, 9.8 et 9-Q2 : seul le minimum est nommé, jamais un multiple.
-  const messages = lineMessages(pl, codeMessage);
+  const messages = lineMessages(pl, commercialMessage(pl.commercial_state, codeMessage));
   return (
     <p className={`mt-1 text-xs ${quoteOnly ? "text-ink-2" : "text-signal"}`} data-testid="line-problem" data-codes={pl.error_codes.join(" ")}>
       {messages.join(" ")}
@@ -97,7 +99,7 @@ export function CartLines({
           const sel = pl?.accepted ? pl.selection : null;
           const pack = packValue(l.variant_axes) !== null;
           const qid = `cart-qty-${i}`;
-          const state = loading ? "…" : !pls ? "non vérifiable" : sel ? null : pl?.error_codes.length === 1 && pl.error_codes[0] === "QUOTE_ONLY" ? "sur devis" : pl && isUnpricedOnly(pl.error_codes) ? "prix non disponible" : null;
+          const state = loading ? "…" : !pls ? "non vérifiable" : sel ? null : pl?.commercial_state ? COMMERCIAL_STATE_LABEL[pl.commercial_state] : pl?.error_codes.length === 1 && pl.error_codes[0] === "QUOTE_ONLY" ? "sur devis" : pl && isUnpricedOnly(pl.error_codes) ? "prix non disponible" : null;
           return (
             <div key={`${l.public_item_key}-${i}`} role="listitem" data-testid="cart-line" className="cx-cart-line">
               <div className="cx-cart-product">
