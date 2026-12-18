@@ -80,3 +80,14 @@ test("T8 : le nom d'une carte Famille (produits similaires, complémentaires, pa
   for (const cls of ["text-[14px]", "font-[560]", "leading-[1.25]", "tracking-[-0.025em]"]) assert.ok(name.split(" ").includes(cls), `${cls} attendu dans « ${name} »`);
   assert.ok(!/\btext-lg\b|\bfont-bold\b/.test(name), "plus de 18 px en gras");
 });
+
+test("axe aria-allowed-role (même défaut que le panier, TRANSACTION 180b17fd) : une ligne de l'index est un div role=listitem, plus un article ; classe et data-testid gardés", () => {
+  const index = read("components/catalog/catalog-index.tsx");
+  assert.match(index, /<div key=\{c\.slug\} className="cx-indexrow" role="listitem" data-testid="family-card" data-slug=\{c\.slug\}>/);
+  // Aucun élément à rôle implicite (article, section, aside, nav, header, footer, li) ne reçoit role="listitem" dans le catalogue ni l'accueil.
+  for (const dir of ["components/catalog", "components/home"]) {
+    for (const file of fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith(".tsx"))) {
+      assert.doesNotMatch(read(`${dir}/${file}`), /<(article|section|aside|nav|header|footer|li)\b[^>]*role="listitem"/, `${dir}/${file}`);
+    }
+  }
+});

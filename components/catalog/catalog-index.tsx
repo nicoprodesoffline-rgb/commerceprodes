@@ -19,7 +19,7 @@ export function CatalogIndex({ cards, label }: { cards: CatalogCardData[]; label
       {cards.map((c) => {
         const href = `/famille/${c.slug}`;
         return (
-          <article key={c.slug} className="cx-indexrow" role="listitem" data-testid="family-card" data-slug={c.slug}>
+          <div key={c.slug} className="cx-indexrow" role="listitem" data-testid="family-card" data-slug={c.slug}>
             <Link href={href} tabIndex={-1} aria-hidden="true"><div className="cx-img"><MediaImage sha256={c.imageSha} alt="" width={160} /></div></Link>
             <div className="cx-index-title">
               <h3><Link href={href}>{c.name}</Link></h3>
@@ -37,7 +37,7 @@ export function CatalogIndex({ cards, label }: { cards: CatalogCardData[]; label
               <WishlistButton slug={c.slug} name={c.name} variant="icon" />
               <CompareButton slug={c.slug} name={c.name} variant="icon" />
             </div>
-          </article>
+          </div>
         );
       })}
     </div>
