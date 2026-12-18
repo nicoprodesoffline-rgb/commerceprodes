@@ -73,9 +73,10 @@ export async function erasureHousekeeping(pool: Pool, env: Env = process.env): P
 
 /**
  * Efface le compte `userId` (session déjà vérifiée et réauthentifiée par l'appelant, ou purge après préavis). `guard` est relu une fois le
- * compte verrouillé. `null` : le compte n'existe plus, ou la garde a refusé.
+ * compte verrouillé. `null` : le compte n'existe plus, ou la garde a refusé. `notify: false` : aucune adresse gardée, donc aucun message
+ * « effacement effectué » (inscription jamais confirmée : l'adresse n'a jamais été prouvée).
  */
-export async function eraseAccount(pool: Pool, env: Env, userId: string, guard?: (client: PoolClient) => Promise<boolean>): Promise<ErasureResult | null> {
+export async function eraseAccount(pool: Pool, env: Env, userId: string, guard?: (client: PoolClient) => Promise<boolean>, { notify = true }: { notify?: boolean } = {}): Promise<ErasureResult | null> {
   const client = await pool.connect();
   let released = false;
   try {
@@ -108,7 +109,7 @@ export async function eraseAccount(pool: Pool, env: Env, userId: string, guard?:
     // Les preuves BetterAuth sans clé étrangère : connexion en attente du second facteur, appareil de confiance, lien d'accès perdu.
     await client.query("DELETE FROM site_account_verification WHERE value=$1 OR identifier IN (SELECT verification_identifier FROM site_account_link WHERE user_id=$1 AND verification_identifier IS NOT NULL)", [userId]);
     await client.query("DELETE FROM site_account_user WHERE id=$1", [userId]);
-    await keepAddressForNotice(client, statusHash, row.email);
+    if (notify) await keepAddressForNotice(client, statusHash, row.email);
     await client.query("COMMIT");
     client.release(); released = true;
     await erasureHousekeeping(pool, env);

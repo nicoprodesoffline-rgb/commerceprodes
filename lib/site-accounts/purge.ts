@@ -8,13 +8,18 @@ import { accountMail } from "./mail";
  * ou faite avec son adresse confirmée (la règle de « Mes demandes » et de l'effacement), depuis 1 095 jours (la durée de la migration 029).
  * 30 jours avant, un préavis ; l'effacement, par le chemin existant, n'a lieu que 30 jours au moins après l'ENVOI PROUVÉ de ce préavis (heure
  * rendue par le transport). Le site n'a aucun transport réel : sans transport passé par l'appelant, rien n'est écrit ni effacé, quels que soient
- * les réglages (un fichier écrit n'est pas un envoi). Un compte jamais confirmé n'est ni prévenu ni effacé (arbitrage en attente de l'Owner).
+ * les réglages (un fichier écrit n'est pas un envoi).
+ *
+ * Inscription JAMAIS confirmée (décision de l'Owner du 18/12) : effacée par le même chemin 30 jours après l'inscription, SANS préavis ni e-mail.
+ * AUCUN TRANSPORT N'EST NÉCESSAIRE pour cette règle, puisqu'il n'y a rien à envoyer : avec `apply` et la purge ouverte, elle efface réellement.
+ * Tant que le site n'envoie aucun lien de confirmation, aucune inscription ne peut être confirmée : ne pas l'ouvrir avant.
  * L'heure est un paramètre, la fonction est idempotente et ne planifie rien.
  */
 /** L'envoi réel d'un préavis : rend l'heure de l'envoi, ou lève. Aucune implémentation dans le site ; jamais choisie par une variable d'environnement. */
 export type NoticeTransport = { send(message: { to: string; subject: string; body: string }): Promise<Date> };
 export const INACTIVE_DAYS = 1095;
 export const WARNING_DAYS = 30;
+export const UNCONFIRMED_DAYS = 30;
 const DAY = 86_400_000;
 
 /** Fermé sauf `SITE_ACCOUNT_PURGE_ENABLED=1`, et seulement si l'effacement du compte est lui-même ouvert. */
@@ -24,6 +29,8 @@ export const purgeEnabled = (env: Env = process.env): boolean => erasureEnabled(
 export type PurgeReport = {
   state: "eteint" | "sans_envoi_reel" | "deja_en_cours" | "a_blanc" | "fait";
   warned: string[]; purged: string[]; cancelled: string[]; waiting: string[]; failed: string[];
+  /** Inscriptions jamais confirmées effacées (à blanc : qui le seraient). */
+  unconfirmed: string[];
 };
 
 const requests = (table: "site_quote_request" | "site_order", ref: "quote_ref" | "order_ref", kind: "quote_request" | "order") => `
@@ -75,19 +82,42 @@ const stillDue = (userId: string, activity: Date) => async (client: PoolClient):
   (await client.query(`SELECT 1 FROM site_account_user u JOIN site_account_purge_notice n ON n.user_id = u.id
       WHERE u.id = $1 AND u."emailVerified" AND n.delivered_at IS NOT NULL AND n.activity_at = $2 AND ${ACTIVITY} = $2`, [userId, activity])).rowCount === 1;
 
+/** Sous le verrou du compte : toujours jamais confirmé, et inscrit depuis assez longtemps. */
+const stillUnconfirmed = (userId: string, limit: Date) => async (client: PoolClient): Promise<boolean> =>
+  (await client.query('SELECT 1 FROM site_account_user WHERE id = $1 AND NOT "emailVerified" AND "createdAt" <= $2', [userId, limit])).rowCount === 1;
+
+async function dropUnconfirmed(pool: Pool, env: Env, now: Date, apply: boolean, report: PurgeReport): Promise<void> {
+  const limit = new Date(now.getTime() - UNCONFIRMED_DAYS * DAY);
+  const { rows } = await pool.query<{ id: string }>('SELECT id FROM site_account_user WHERE NOT "emailVerified" AND "createdAt" <= $1 ORDER BY id', [limit]);
+  for (const { id } of rows) {
+    try {
+      if (!apply || await eraseAccount(pool, env, id, stillUnconfirmed(id, limit), { notify: false })) report.unconfirmed.push(id);
+    } catch {
+      report.failed.push(id);
+      console.error("[site-accounts] ACCOUNT_PURGE_FAILED");
+    }
+  }
+}
+
 type Options = { now: Date; apply: boolean; transport?: NoticeTransport | undefined };
 
 export async function purgeInactiveAccounts(pool: Pool, env: Env, { now, apply, transport }: Options): Promise<PurgeReport> {
-  const report: PurgeReport = { state: "a_blanc", warned: [], purged: [], cancelled: [], waiting: [], failed: [] };
+  const report: PurgeReport = { state: "a_blanc", warned: [], purged: [], cancelled: [], waiting: [], failed: [], unconfirmed: [] };
   if (!purgeEnabled(env)) return { ...report, state: "eteint" };
-  if (!apply) return scan(pool, env, now, report, null);
-  if (!transport) return scan(pool, env, now, { ...report, state: "sans_envoi_reel" }, null);
+  if (!apply) {
+    await dropUnconfirmed(pool, env, now, false, report);
+    return scan(pool, env, now, report, null);
+  }
   // Un seul passage qui écrit à la fois : jamais deux préavis envoyés pour le même compte.
   const lock = await pool.connect();
   try {
     const got = await lock.query<{ ok: boolean }>("SELECT pg_try_advisory_lock(hashtextextended('account-purge', 0)) AS ok");
     if (!got.rows[0]?.ok) return { ...report, state: "deja_en_cours" };
-    try { return await scan(pool, env, now, { ...report, state: "fait" }, transport); }
+    try {
+      report.state = transport ? "fait" : "sans_envoi_reel";
+      await dropUnconfirmed(pool, env, now, true, report);
+      return await scan(pool, env, now, report, transport ?? null);
+    }
     finally { await lock.query("SELECT pg_advisory_unlock(hashtextextended('account-purge', 0))"); }
   } finally { lock.release(); }
 }
