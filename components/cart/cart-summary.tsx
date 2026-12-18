@@ -99,7 +99,7 @@ export function CartLines({
           const qid = `cart-qty-${i}`;
           const state = loading ? "…" : !pls ? "non vérifiable" : sel ? null : pl?.error_codes.length === 1 && pl.error_codes[0] === "QUOTE_ONLY" ? "sur devis" : pl && isUnpricedOnly(pl.error_codes) ? "prix non disponible" : null;
           return (
-            <article key={`${l.public_item_key}-${i}`} role="listitem" data-testid="cart-line" className="cx-cart-line">
+            <div key={`${l.public_item_key}-${i}`} role="listitem" data-testid="cart-line" className="cx-cart-line">
               <div className="cx-cart-product">
                 {images && (
                   <div className="cx-cart-thumb" aria-hidden="true">
@@ -133,7 +133,7 @@ export function CartLines({
                 {sel ? <small>{common.uniform ? money(sel.unit_amount) : price(sel.unit_amount, sel.tax_basis_or_status)} / {pack ? "conditionnement" : "unité"}</small>
                   : state && state !== "…" ? <small data-testid={state === "non vérifiable" ? "line-unverified" : undefined}>{state}</small> : null}
               </div>
-            </article>
+            </div>
           );
         })}
       </div>
