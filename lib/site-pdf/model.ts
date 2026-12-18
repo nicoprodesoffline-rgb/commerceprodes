@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Derivative, MediaView } from "../site-catalog/media-view";
-import { money, price, quantityRange } from "@/components/site/format";
+import { money, price } from "@/components/site/format";
+import { tierQuantity } from "@/lib/site-catalog/tier-text";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import type { UnpricedReason } from "@/lib/site-catalog/listing-price";
 
@@ -57,8 +58,8 @@ export function pdfVariant(view: { public_item_key: string; axes: { label: strin
     pack: pack !== null,
     offer: offer ? `${offer.paid_units} acheté${offer.paid_units > 1 ? "s" : ""} + ${offer.free_units} offert${offer.free_units > 1 ? "s" : ""}` : null,
     rows: view.rows.map((r) => r.selected && r.unit_amount !== null
-      ? { quantity: quantityRange(r.quantity_min, r.quantity_max), amount: price(r.unit_amount, r.tax_basis_or_status), reference: r.reference_amount ? money(r.reference_amount) : null, status: null }
-      : { quantity: quantityRange(r.quantity_min, r.quantity_max), amount: null, reference: null, status: r.error_codes.includes("QUOTE_ONLY") ? "Prix sur devis" : "Prix sur demande" }),
+      ? { quantity: tierQuantity(r.quantity_min, r.quantity_max, pack), amount: price(r.unit_amount, r.tax_basis_or_status), reference: r.reference_amount ? money(r.reference_amount) : null, status: null }
+      : { quantity: tierQuantity(r.quantity_min, r.quantity_max, pack), amount: null, reference: null, status: r.error_codes.includes("QUOTE_ONLY") ? "Prix sur devis" : "Prix sur demande" }),
   };
 }
 

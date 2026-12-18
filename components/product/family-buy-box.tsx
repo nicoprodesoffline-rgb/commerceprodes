@@ -20,6 +20,7 @@ import { AccessoryPicker, firstTierPrice, type AccessoryQuote } from "@/componen
 import { minimumQuantity, quantityMessage, readQuantity } from "@/components/product/minimum-quantity";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
 import { lotValue, openingKey } from "@/lib/site-catalog/conditionnement";
+import { nextTierFrom } from "@/lib/site-catalog/tier-text";
 import { ACCESSORY_AXIS, TYPE_AXIS, isShown, splitAccessories } from "@/lib/site-catalog/variant-choice";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import { PriceGrid, type PriceGridRow } from "@/components/product/price-grid";
@@ -599,10 +600,10 @@ export function FamilyBuyBox({
             </p>
             {nextTier && (
               <p className="-mt-2 text-sm text-ink-2" data-testid="next-tier">
-                Prochain palier : dès {nextTier.quantity_min}{isPack ? "" : " unités"}, {price(nextTier.unit_amount!, nextTier.tax_basis_or_status)} {pack ? "chacun" : "l'unité"}.
+                Prochain palier : {nextTierFrom(nextTier.quantity_min, pack)} - {price(nextTier.unit_amount!, nextTier.tax_basis_or_status)} chacun.
               </p>
             )}
-            {showGrid && itemState === null && <PriceGrid pack={pack !== null} rows={item.rows} selectedRateId={priced?.selection?.rate_id ?? null} />}
+            {showGrid && itemState === null && <PriceGrid pack={pack !== null} lot={pack} rows={item.rows} selectedRateId={priced?.selection?.rate_id ?? null} />}
             {addButtons}
             {showSummary && (
               <div className="space-y-1 text-sm" data-testid="order-summary" aria-live="polite">

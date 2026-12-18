@@ -5,7 +5,8 @@
  * quantité saisie (aperçu), jamais déduite localement ; sa ligne est gris neutre avec un trait encre, jamais rouge (V5, 02 §9.1). Attributs `data-rate-id` / `data-tier` / `data-unavailable`
  * conservés (tests A2).
  */
-import { basisLabel, money, quantityRange } from "@/components/site/format";
+import { basisLabel, money } from "@/components/site/format";
+import { tierQuantity } from "@/lib/site-catalog/tier-text";
 
 export type PriceGridRow = {
   tier_quantity: number;
@@ -26,7 +27,7 @@ export type PriceGridRow = {
 };
 
 /** `pack` : l'Item est un conditionnement (lot, X+Y) : le montant est celui de l'article entier, la colonne ne s'appelle pas « Prix unitaire ». `showBasis` : chaque ligne porte sa base fiscale (défaut) ; faux = la base est dite UNE fois par le bandeau de la fiche (`BasisNotice`, friction 14). */
-export function PriceGrid({ rows, selectedRateId, caption = "Prix selon la quantité", showBasis = true, pack = false }: { rows: PriceGridRow[]; selectedRateId?: string | null; caption?: string; showBasis?: boolean; pack?: boolean }) {
+export function PriceGrid({ rows, selectedRateId, caption = "Prix selon la quantité", showBasis = true, pack = false, lot = null }: { rows: PriceGridRow[]; selectedRateId?: string | null; caption?: string; showBasis?: boolean; pack?: boolean; lot?: string | null }) {
   if (!rows.some((r) => r.selected)) {
     // « Prix sur devis » : l'étiquette près du prix et la phrase du bloc d'achat le disent déjà ; pas de troisième formulation ici.
     if (rows.length > 0 && rows.every((r) => r.error_codes.includes("QUOTE_ONLY"))) return null;
@@ -59,7 +60,7 @@ export function PriceGrid({ rows, selectedRateId, caption = "Prix selon la quant
               >
                 {/* L3 (maquette V5 .tier-table) : lignes compactes, « Quantité choisie » en petit sur la ligne. L'en-tête de colonnes reste (arbitrage de Nico). */}
                 <td className="py-2 pr-2.5 pl-2.5 text-xs leading-snug">
-                  {quantityRange(r.quantity_min, r.quantity_max)}
+                  {tierQuantity(r.quantity_min, r.quantity_max, lot)}
                   {/* Une espace avant la mention (lue d'un seul tenant sinon) ; elle compte dans les 7 px de la maquette. */}
                   {current && <>{" "}<span className="ml-1 text-[10px] font-medium text-[#454648]">Quantité choisie</span></>}
                   {r.economy && <span className="mt-1 block text-xs font-medium text-signal" data-testid="economy">Vous économisez {money(r.economy)}{pack ? " par lot" : ""}</span>}
@@ -71,7 +72,7 @@ export function PriceGrid({ rows, selectedRateId, caption = "Prix selon la quant
               </tr>
             ) : (
               <tr key={`t${r.tier_quantity}`} data-tier={r.tier_quantity} data-unavailable={r.error_codes.join(",")} className="border-b border-line">
-                <td className="py-2 pr-2.5 pl-2.5 text-xs leading-snug">{quantityRange(r.quantity_min, r.quantity_max)}</td>
+                <td className="py-2 pr-2.5 pl-2.5 text-xs leading-snug">{tierQuantity(r.quantity_min, r.quantity_max, lot)}</td>
                 <td className="py-2 pr-2.5 text-right leading-snug text-ink-2">{r.error_codes.includes("QUOTE_ONLY") ? "Prix sur devis" : "Prix sur demande"}</td>
               </tr>
             );

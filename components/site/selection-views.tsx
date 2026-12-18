@@ -12,7 +12,8 @@ import { CarouselRow } from "@/components/site/carousel-row";
 import { MediaImage } from "@/components/site/media-image";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import { CompareButton, WishlistButton } from "@/components/site/list-buttons";
-import { axesText, basisLabel, count, money, price, quantityRange, unpricedLabel } from "@/components/site/format";
+import { axesText, basisLabel, count, money, price, unpricedLabel } from "@/components/site/format";
+import { tierQuantity } from "@/lib/site-catalog/tier-text";
 import { KEYS, LIMITS, clearList, copyCompareSlot, removeCompareSlot, rememberRecent, removeFromList, setCompareConfig, useCompareConfigs, useCompareSlots, useLocalList, type CompareConfig, type CompareSlot } from "@/components/site/local-list";
 import { useFamilies, useFamilyItems, type FamilyItemsJson } from "@/components/site/use-families";
 import { lotValue, packValue } from "@/lib/site-catalog/conditionnement";
@@ -250,7 +251,7 @@ export function CompareColumn({ slot, family, config, quote, best, showDelay, sh
               const on = !!line?.selection && line.selection.rate_id === r.rate_id;
               return (
                 <li key={r.tier_quantity} className={`flex justify-between gap-2 border-b border-line py-1 ${on ? "border-l-2 border-l-ink bg-[#eaeae8] pl-1 font-semibold" : ""}`} aria-current={on ? "true" : undefined}>
-                  <span>{quantityRange(r.quantity_min, r.quantity_max)}</span>
+                  <span>{tierQuantity(r.quantity_min, r.quantity_max, pack)}</span>
                   <span>{money(r.unit_amount!)} {basisLabel(r.tax_basis_or_status)}</span>
                 </li>
               );

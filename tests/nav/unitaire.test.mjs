@@ -67,7 +67,7 @@ function fiche(value) {
 test("fiche : un article « Unitaire » est à l'unité partout — libellé, total, prochain palier, tableau", () => {
   const html = fiche("Unitaire");
   assert.match(html, />Prix unitaire</);
-  assert.doesNotMatch(html, /Prix du conditionnement|price-pack|chacun|× Unitaire/);
+  assert.doesNotMatch(html, /Prix du conditionnement|price-pack|× Unitaire/);
   assert.match(html, /Pour 10 ?: <strong>/);
   assert.match(html, /Prochain palier : dès 22 unités - [^<]*chacun\./);
 });

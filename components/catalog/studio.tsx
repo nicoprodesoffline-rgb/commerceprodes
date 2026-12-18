@@ -21,7 +21,8 @@ import { minimumQuantity, quantityMessage, readQuantity } from "@/components/pro
 import { VariantSelector } from "@/components/product/variant-selector";
 import { previewCart } from "@/components/site/api";
 import { codeMessage, codesMessage } from "@/components/site/codes";
-import { count, money, price, quantityRange } from "@/components/site/format";
+import { count, money, price } from "@/components/site/format";
+import { tierQuantity } from "@/lib/site-catalog/tier-text";
 import { CompareButton, WishlistButton } from "@/components/site/list-buttons";
 import { MediaImage } from "@/components/site/media-image";
 import { useFamilyItems, type FamilyItemsJson } from "@/components/site/use-families";
@@ -252,7 +253,7 @@ export function StudioBody({ family, target, quoteClosed }: { family: FamilyItem
             <div className="cx-tiers" style={{ gridTemplateColumns: `repeat(${tiers.length}, minmax(0, 1fr))` }} aria-label="Prix selon la quantité" role="list">
               {tiers.map((r) => (
                 <div key={r.rate_id ?? r.tier_quantity} role="listitem" className={priced?.selection?.rate_id === r.rate_id ? "on" : undefined} {...(priced?.selection?.rate_id === r.rate_id ? { "aria-current": "true" as const } : {})}>
-                  <small>{quantityRange(r.quantity_min, r.quantity_max)}</small><b>{money(r.unit_amount!)}</b>
+                  <small>{tierQuantity(r.quantity_min, r.quantity_max, pack)}</small><b>{money(r.unit_amount!)}</b>
                 </div>
               ))}
             </div>

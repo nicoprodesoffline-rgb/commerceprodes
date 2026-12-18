@@ -301,7 +301,7 @@ function priceTable(doc: Doc, variants: PdfVariant[]) {
       // La référence et la variante sont imprimées sur la première ligne de la variante et redites en haut de page : la hauteur en tient compte.
       const height = (withLabel: boolean) => {
         doc.font(FONT).fontSize(9);
-        return Math.max(withLabel ? doc.heightOfString(T(label), { width: cols[1]!.w - 8 }) : 0, doc.heightOfString(T(unit), { width: cols[3]!.w - 8 }) + (r.reference ? 11 : 0), 11) + 10;
+        return Math.max(withLabel ? doc.heightOfString(T(label), { width: cols[1]!.w - 8 }) : 0, doc.heightOfString(T(r.quantity), { width: cols[2]!.w - 8 }), doc.heightOfString(T(unit), { width: cols[3]!.w - 8 }) + (r.reference ? 11 : 0), 11) + 10;
       };
       let first = n === 0;
       let h = height(first);
