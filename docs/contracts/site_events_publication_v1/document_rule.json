@@ -1,0 +1,16 @@
+{
+ "case_id": "site_events.publication.v1.document_rule",
+ "note": "une règle de document ne s'envoie pas",
+ "event_text": "{\"catalogue_sequence\":7,\"contract_version\":\"site_events.publication.v1\",\"created_at_utc\":\"2026-12-18T10:00:00Z\",\"event_id\":\"EV-SA-0001\",\"event_type\":\"catalogue.set_aside\",\"event_version\":1,\"idempotency_key\":\"catalogue.set_aside:s7.276b07a11ae9510df8ecc0cca9ac31e1.1\",\"object_ref\":\"s7.276b07a11ae9510df8ecc0cca9ac31e1.1\",\"payload\":{\"entries\":[{\"family_key\":\"PF-00000035E\",\"public_item_keys\":[],\"rule\":\"envelope.keys\"}],\"list_sha256\":\"276b07a11ae9510df8ecc0cca9ac31e10047e7a819e5dccd95c4175f91f534a5\",\"part\":1,\"parts\":1,\"payload_sha256\":\"2a998fb3f96ea5e5d7bc69ae552931d8b9a28d441a3f2c72cd909c1f3cbcaec8\",\"total_families\":1},\"payload_digest\":\"9ee13b8cd82da8f4fe908934e172c6c0cb2ff5082a0075d7dead4290c282a92e\"}",
+ "consumed": [],
+ "expected": {
+  "accepted": false,
+  "outcome": "REJECTED",
+  "error_codes": [
+   "EVENT_PAYLOAD_INVALID"
+  ],
+  "rules": [
+   "entry_shape"
+  ]
+ }
+}

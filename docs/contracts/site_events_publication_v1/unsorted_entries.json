@@ -1,0 +1,16 @@
+{
+ "case_id": "site_events.publication.v1.unsorted_entries",
+ "note": "familles dans le désordre",
+ "event_text": "{\"catalogue_sequence\":7,\"contract_version\":\"site_events.publication.v1\",\"created_at_utc\":\"2026-12-18T10:00:00Z\",\"event_id\":\"EV-SA-0001\",\"event_type\":\"catalogue.set_aside\",\"event_version\":1,\"idempotency_key\":\"catalogue.set_aside:s7.e59e7cb7e228a013b5ec54e255e1d5a4.1\",\"object_ref\":\"s7.e59e7cb7e228a013b5ec54e255e1d5a4.1\",\"payload\":{\"entries\":[{\"family_key\":\"PF-000000365\",\"public_item_keys\":[\"PI-0000006AP\"],\"rule\":\"family.name\"},{\"family_key\":\"PF-00000035E\",\"public_item_keys\":[\"PI-00000069X\"],\"rule\":\"family.slug\"}],\"list_sha256\":\"e59e7cb7e228a013b5ec54e255e1d5a48579596663d66e9091a64b6ec122cbbe\",\"part\":1,\"parts\":1,\"payload_sha256\":\"2a998fb3f96ea5e5d7bc69ae552931d8b9a28d441a3f2c72cd909c1f3cbcaec8\",\"total_families\":2},\"payload_digest\":\"0a533afa6cb162c2229701205ee489bf2a543c4b964a10421ac58e57211f27d5\"}",
+ "consumed": [],
+ "expected": {
+  "accepted": false,
+  "outcome": "REJECTED",
+  "error_codes": [
+   "EVENT_PAYLOAD_INVALID"
+  ],
+  "rules": [
+   "entries_order"
+  ]
+ }
+}
