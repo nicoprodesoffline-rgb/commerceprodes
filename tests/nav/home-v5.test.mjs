@@ -138,7 +138,8 @@ test("services : livraison des réglages, devis (ou contact si fermé), faits di
   // Décision EC W : la demande de devis exige un article (devis libre bloqué) ; le service mène au contact et ne promet pas de recherche.
   assert.match(html, /href="\/contact" class="service" data-testid="service-quote"><svg[^]*?<h2>Devis sur mesure<\/h2><p>Décrivez votre besoin, nous vous répondons\.<\/p>/);
   assert.doesNotMatch(html, /href="\/devis"|nous recherchons/);
-  assert.match(html, /data-testid="trust-bar"[^>]*>.*5 références au catalogue.*Prix HT/s);
+  // Q18-007 : la ligne ne dit plus que le nombre de références servi — ni horaires ni base fiscale.
+  assert.match(html, /data-testid="trust-bar"[^>]*><li>5 références au catalogue<\/li><\/ul>/);
   assert.doesNotMatch(html, /quote-banner|aria-label="Parcourir les catégories"/);
 });
 

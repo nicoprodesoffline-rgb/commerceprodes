@@ -48,7 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const shopEntries: { href: string; label: string }[] = [];
   if (catalog) {
     const now = serverNowUtc();
-    if (catalog.families.some((f) => f.own_range === true)) shopEntries.push({ href: "/gamme-pro-intens", label: "PRO-INTENS®" });
+    if (catalog.families.some((f) => f.own_range === true)) shopEntries.push({ href: "/gamme-pro-intens", label: "La gamme PRO-INTENS®" });
     if (promoFamilies(catalog.families, now).length > 0) shopEntries.push({ href: "/promotions", label: "Promotions" });
     if (novelFamilies(catalog.families, now, shop.noveltyDays, shop.noveltyCount).length > 0) shopEntries.push({ href: "/nouveautes", label: "Nouveautés" });
   }

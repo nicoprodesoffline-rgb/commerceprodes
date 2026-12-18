@@ -56,7 +56,7 @@
 .mag-home .service h2 { font-size: 21px; font-weight: 640; letter-spacing: -.02em; line-height: 1.2; }
 .mag-home .service p { font-size: 13px; color: var(--h-muted); margin-top: 4px; }
 .mag-home a.service:hover h2 { color: var(--h-red); }
-.mag-home .services-facts { list-style: none; margin: 18px 0 0; padding: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 22px; font-size: 12px; color: var(--h-muted); }
+.mag-home .services-facts { list-style: none; margin: 18px 0 0; padding: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 22px; font-size: 15px; font-weight: 620; color: var(--h-ink); }
 .mag-home .services-facts li { font-variant-numeric: tabular-nums; }
 
 /* 3. Campagne PRO-INTENS */

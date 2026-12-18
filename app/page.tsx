@@ -16,7 +16,6 @@ import { onlineRequestClosed } from "@/components/checkout/closed-notice";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
 import { familyPrice, familyUnpriced } from "@/lib/site-catalog/listing-price";
 import { imagesAllowed } from "@/lib/site-catalog/media-policy";
-import { catalogBasis } from "@/lib/site-catalog/basis";
 import type { Family } from "@/lib/site-catalog/catalog";
 import { catalogForPage } from "@/lib/site-catalog/page";
 import { getShopSettings } from "@/lib/site-shop/source";
@@ -74,7 +73,8 @@ export default async function HomePage() {
 
   // 2. Services : réglages de la boutique ; la livraison mène à sa page seulement si elle existe ; le devis devient « nous contacter » si la demande est fermée.
   const references = catalog.families.reduce((n, f) => n + f.items.length, 0);
-  const facts = references > 0 ? [`${count(references)} référence${references > 1 ? "s" : ""} au catalogue`, shop.openingHours, ...(catalogBasis(catalog.families, catalog.meta.payload_sha256) === "HT" ? ["Prix HT"] : [])].filter(Boolean) : [];
+  // Q18-007 : la ligne ne porte que le nombre servi ; horaires et base fiscale restent au pied de page et sur les fiches.
+  const facts = references > 0 ? [`${count(references)} référence${references > 1 ? "s" : ""} au catalogue`] : [];
   const deliveryPage = editorial?.pages.some((p) => p.slug === "/livraison") === true;
 
   // 3. Campagne : le 1er bloc « selection » de la gamme propre, sinon les familles own_range publiées du catalogue.
