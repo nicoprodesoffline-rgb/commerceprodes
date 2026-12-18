@@ -136,13 +136,16 @@ describe("3 niveaux", () => {
         // La hauteur du panneau suit le groupe affiché (un clic à gauche choisit un autre univers) : la boîte est remesurée avant CHAQUE clic, et le
         // point visé doit être dans le panneau, sinon le clic serait un clic « en dehors ».
         let box;
+        let inertes = 0;
         for (const at of [(b) => [6, b.height / 2], (b) => [b.width / 2, 6], (b) => [b.width - 6, b.height / 2], (b) => [b.width / 2, b.height - 6]]) {
           box = await panel.asElement().boundingBox();
           const [dx, dy] = at(box);
           assert.ok(await panel.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [box.x + dx, box.y + dy]), `point (${Math.round(dx)},${Math.round(dy)}) dans le panneau`);
+          if (await panel.evaluate((el, [x, y]) => !document.elementFromPoint(x, y).closest("a,button,input,select,textarea,[role=button]"), [box.x + dx, box.y + dy])) inertes += 1;
           await p.mouse.click(box.x + dx, box.y + dy);
           assert.equal(await button.getAttribute("aria-expanded"), "true", `clic sur la marge (${Math.round(dx)},${Math.round(dy)}) : le menu reste ouvert`);
         }
+        assert.ok(inertes >= 2, `au moins deux clics de marge sur une zone non interactive (${inertes})`);
         await p.mouse.click(5, 600);
         assert.equal(await button.getAttribute("aria-expanded"), "false", "un clic en dehors ferme le menu");
         // Toucher (mobile, 375 px) : le focus quitte le bouton APRÈS le pointerup ; un tap sur la marge gauche du panneau ne ferme pas
