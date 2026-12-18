@@ -15,12 +15,14 @@
  * (ni ACK ni Factory : transport à convenir par avenant de contrat).
  */
 import type { Json } from "../../c0/ts/src/jsonc";
+import { isKey } from "../../c0/ts/src/identity";
 import { shapeProblem } from "../../c0/ts/src/snapshot";
 
 type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj => typeof value === "object" && value !== null && !Array.isArray(value);
 
-export type SetAsideEntry = { family_key: string; public_item_keys: string[]; rule: string };
+/** Entrée du contrat `site_events.publication.v1` §3 : `family_key` null seulement si la clé est illisible ; clés d'article lisibles, triées, uniques. */
+export type SetAsideEntry = { family_key: string | null; public_item_keys: string[]; rule: string };
 export type DroppedMedia = { sha256: string; rule: string };
 export type TolerantRead =
   | { ok: true; doc: Obj; setAside: SetAsideEntry[]; droppedMedia: DroppedMedia[] }
@@ -39,7 +41,8 @@ function familyRefs(family: unknown): string[] {
 
 function itemKeys(family: unknown): string[] {
   const items = isObj(family) && Array.isArray(family["items"]) ? family["items"] : [];
-  return items.flatMap((item) => (isObj(item) && typeof item["public_item_key"] === "string" ? [item["public_item_key"]] : [])).sort();
+  const keys = items.flatMap((item) => (isObj(item) && isKey(item["public_item_key"], "item") ? [item["public_item_key"] as string] : []));
+  return [...new Set(keys)].sort();
 }
 
 const shaOf = (media: unknown): string | null => (isObj(media) && typeof media["sha256"] === "string" ? media["sha256"] : null);
@@ -75,7 +78,7 @@ export function readTolerant(doc: unknown, project: (doc: Obj) => Obj, versions:
     let rule = shapeProblem({ ...skeleton, families: [family] } as unknown as Json);
     if (rule === null) for (const ref of familyRefs(family)) { const bad = faultyBySha.get(ref); if (bad !== undefined) { rule = bad; break; } }
     if (rule === null) { kept.push(i); return; }
-    const key = isObj(family) && typeof family["public_family_key"] === "string" ? family["public_family_key"] : `#${i + 1}`;
+    const key = isObj(family) && isKey(family["public_family_key"], "family") ? (family["public_family_key"] as string) : null;
     setAside.push({ family_key: key, public_item_keys: itemKeys(family), rule });
   });
   if (kept.length === 0) return { ok: false, rule: "families.none_served" };
@@ -101,6 +104,7 @@ export function readTolerant(doc: unknown, project: (doc: Obj) => Obj, versions:
   const served: Obj = { ...doc, families: servedFamilies, media_refs: servedMedia };
   const residual = shapeProblem(project(served) as unknown as Json);
   if (residual !== null) return { ok: false, rule: residual };
-  setAside.sort((a, b) => (a.family_key < b.family_key ? -1 : a.family_key > b.family_key ? 1 : 0));
+  // Ordre du contrat : family_key croissant, null en dernier (tri stable : les null gardent l'ordre du document).
+  setAside.sort((a, b) => (a.family_key === b.family_key ? 0 : a.family_key === null ? 1 : b.family_key === null ? -1 : a.family_key < b.family_key ? -1 : 1));
   return { ok: true, doc: served, setAside, droppedMedia };
 }
