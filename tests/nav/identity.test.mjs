@@ -174,7 +174,7 @@ test("pied V5 : tous les liens des quatre colonnes sont des liens de liste, à 2
   for (const rule of footerLinkRules) assert.doesNotMatch(rule, /margin(?:-block|-top|-bottom)?:\s*-/, `aucune marge négative sur les liens du pied : ${rule}`);
   assert.ok(css.indexOf("@media (pointer: coarse) { .site-footer li a") > css.indexOf(".site-footer li a { display"), "la règle tactile vient après la règle du pied");
   assert.match(css, /\.site-footer p, \.site-footer li \{[^}]*font-size: 12px; line-height: 1\.8;/);
-  assert.match(css, /\.site-footer h3 \{[^}]*line-height: 1\.25; letter-spacing: -\.015em;/);
+  assert.match(css, /\.site-footer h2 \{[^}]*line-height: 1\.25; letter-spacing: -\.015em;/);
   assert.doesNotMatch(css, /\.site-footer[^{]*::after/);
 });
 

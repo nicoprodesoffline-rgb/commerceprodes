@@ -33,7 +33,7 @@ export function SiteFooter({ meta, shop = DEFAULT_SHOP, universe = [], shopEntri
           <p>© PRODES — Tous droits réservés</p>
         </div>
         <nav aria-label="Le catalogue">
-          <h3>Le catalogue</h3>
+          <h2>Le catalogue</h2>
           <ul>
             <li><Link href="/recherche">Tous les produits</Link></li>
             <li><Link href="/catalogue">Tous les univers</Link></li>
@@ -44,7 +44,7 @@ export function SiteFooter({ meta, shop = DEFAULT_SHOP, universe = [], shopEntri
           </ul>
         </nav>
         <nav aria-label="Nos services">
-          <h3>Nos services</h3>
+          <h2>Nos services</h2>
           <ul>
             <li><Link href={quoteHref}>{quoteHref === "/devis" ? "Devis express" : "Demande par contact"}</Link></li>
             {delivery && <li><Link href="/livraison">Livraison</Link></li>}
@@ -53,7 +53,7 @@ export function SiteFooter({ meta, shop = DEFAULT_SHOP, universe = [], shopEntri
           </ul>
         </nav>
         <div>
-          <h3>Informations</h3>
+          <h2>Informations</h2>
           <nav aria-label="Informations pratiques">
             <ul>
               <li><Link href="/faq">Questions fréquentes</Link></li>

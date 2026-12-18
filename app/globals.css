@@ -191,7 +191,7 @@ h1, h2, h3 { font-weight: 650; }
 .site-footer-grid { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 24px; }
 .site-footer-grid > * { min-width: 0; }
 .site-footer .site-brand { margin-bottom: 12px; }
-.site-footer h3 { margin: 0 0 10px; font-size: 14px; font-weight: 620; line-height: 1.25; letter-spacing: -.015em; color: #202124; }
+.site-footer h2 { margin: 0 0 10px; font-size: 14px; font-weight: 620; line-height: 1.25; letter-spacing: -.015em; color: #202124; }
 .site-footer p, .site-footer li { margin: 0; font-size: 12px; line-height: 1.8; color: #62646a; overflow-wrap: anywhere; }
 .site-footer a:hover { text-decoration: underline; }
 /* WCAG 2.5.8 : boîte de 24 px pleins ET pas de 24 px, sans marge négative. Le pas V5 de 21,6 px fait chevaucher les boîtes voisines
