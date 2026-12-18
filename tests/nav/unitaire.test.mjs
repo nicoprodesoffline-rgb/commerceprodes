@@ -16,6 +16,7 @@ function load(file, stubs = {}) {
   new Function("require", "module", "exports", code)((name) => {
     if (name in stubs) return stubs[name];
     const local = name.startsWith("@/") ? name.slice(2) : name.startsWith(".") ? new URL(name, new URL(file, root)).pathname.slice(root.pathname.length) : null;
+    if (local !== null && local.endsWith(".json")) return JSON.parse(read(local));
     if (local !== null) {
       const found = [".ts", ".tsx"].map((ext) => local + ext).find((candidate) => existsSync(new URL(candidate, root)));
       assert.ok(found, `Module introuvable : ${name}`);
@@ -112,4 +113,32 @@ test("« Ma sélection » et cartes : le prix « à partir de » d'un article «
 
 test("PDF : la fiche produit écrit « / unité » pour un article « Unitaire » (même aide)", () => {
   assert.match(read("lib/site-pdf/source.ts"), /pdfVariant\([^\n]*lotValue\(item\.variant_axes\)/);
+});
+
+test("reçu et devis : une ligne « Unitaire » garde l'en-tête « Prix unitaire » ; un lot non", () => {
+  const { ReceiptDetails } = load("components/checkout/receipt-details.tsx", { "next/link": "a", "@/components/checkout/receipt-amounts": { ReceiptAmounts: () => null } });
+  const receipt = (value) => ({ total_amount: "20.00", lines: [{ public_item_key: "PI-0000001", variant_axes: axes(value), quantity: 2, priced: true, unit_amount: "10.00", tax_basis_or_status: "HT", line_total: "20.00" }] });
+  const head = (value) => flat(renderToStaticMarkup(React.createElement(ReceiptDetails, { receipt: receipt(value), isOrder: true })));
+  assert.match(head("Unitaire"), />Prix unitaire</);
+  assert.doesNotMatch(head("Lot de 10"), />Prix unitaire</);
+});
+
+test("studio du catalogue : « Unitaire » est un prix unitaire ; un lot est un prix du conditionnement", () => {
+  const { StudioBody } = load("components/catalog/studio.tsx", {
+    "next/link": "a", "next/navigation": { useRouter: () => ({ push() {} }) },
+    "@/components/site/media-image": { MediaImage: () => null },
+    "@/components/site/list-buttons": { CompareButton: () => null, WishlistButton: () => null },
+    "@/components/cart/cart-provider": { MAX_QUANTITY: 1000000, useCart: () => ({ add() {} }) },
+    "@/components/cart/use-cart-preview": { quoteAllowed: () => true },
+    "@/components/checkout/quote-draft": { startQuote: () => true },
+    "@/components/site/api": { previewCart() {} },
+    "@/components/site/use-families": { useFamilyItems: () => ({ status: "loading" }) },
+  });
+  const body = (value) => flat(renderToStaticMarkup(React.createElement(StudioBody, {
+    family: { slug: "p", name: "Potelet inventé", image_sha256: null, schema: [], opening_key: "PI-1", delivery_delay: null,
+      items: [{ public_item_key: "PI-1", variant_axes: axes(value), axes: [], image_sha256: null, own_image_sha256: null, rows: ROWS }] },
+    target: { slug: "p", name: "Potelet inventé", category: null }, quoteClosed: false,
+  })));
+  assert.match(body("Unitaire"), />Prix unitaire</);
+  assert.match(body("Lot de 10"), />Prix du conditionnement</);
 });
