@@ -30,6 +30,7 @@ import { markVerified } from "@/lib/site-db/verified";
 import { SiteDbConfigError, getPool } from "@/lib/site-db/pool";
 import { asV1, servedIndex, tolerantRead } from "./v1-view";
 import type { SetAsideEntry } from "./set-aside";
+import { scheduleSetAsideEmission } from "./set-aside-emit";
 import { CatalogUnavailable, type CatalogSource, type ServedGeneration, type ServedMedia } from "./source";
 
 const SHA_RE = /^[0-9a-f]{64}$/;
@@ -107,6 +108,9 @@ export class ActiveGenerationSource implements CatalogSource {
       return { snapshot: null, status: "UNSAFE", catalogue_sequence: active.catalogue_sequence };
     }
     const snapshot = servedDoc({ ...active, snapshot: active.snapshot }) as unknown as Json;
+    // Contrat site_events.publication.v1 §4 : la liste lue part vers la boîte d'envoi (éteint par défaut, une fois par contenu, jamais bloquant).
+    const read = tolerantRead(active.snapshot);
+    if (read.ok) scheduleSetAsideEmission(getPool, { catalogueSequence: active.catalogue_sequence, payloadSha256: active.payload_sha256, entries: read.setAside });
     return { snapshot, status: "ACTIVE", catalogue_sequence: active.catalogue_sequence };
   }
 
