@@ -56,7 +56,7 @@ vaut `false` (cas `v2_own_range_absent_reads_false`). La Factory l'envoie toujou
 | Famille | `own_range` | `true` ou `false`. La Factory le donne toujours ; **absent, il vaut `false`**, et `null` ou un texte sont refusés. Ainsi un SITE déjà à jour accepte les catalogues d'une Factory d'avant CA-5, et un retour arrière de la Factory seule ne casse rien. Le SITE doit donc être mis à jour **avant la Factory, ou en même temps** : un SITE d'avant cette règle refuse un catalogue qui porte la clé. La famille est de la **gamme propre de Prodes** selon le réglage de l'écran « Relations de catalogue » (son fournisseur, ou son mot dans le nom de la famille ou la désignation d'un de ses produits). Jamais le réglage lui-même : ni le fournisseur, ni le mot. Changer le réglage republie le catalogue | `family.own_range` | CA-5 (Owner A.4-d1, 24/11) |
 | Famille | `documents` | `[{label, kind: TECHNICAL_SHEET\|NOTICE\|OTHER, sha256, mime: application/pdf, size ≤ 30 Mio}]`, triée par empreinte | `family.documents`, `family.documents_order` | 3.15 |
 | Variante | `pack` | `{paid_units, free_units}` (entiers ≥ 1) ou `null` | `item.pack` | 3.20 |
-| Variante | `commercial_state` | `null`, `"on_request"` ou `"unavailable"` — clé **toujours présente**, liste fermée ; non nul : `public_sell_price_windows` **vide** | `item.keys`, `item.commercial_state`, `item.commercial_state_windows` | p18 (Nico 18/12) |
+| Variante | `commercial_state` | `null`, `"on_request"` ou `"unavailable"` — clé **facultative** (la Factory ne l’envoie que réglée pour ; absente = `null`), liste fermée ; non nul : `public_sell_price_windows` **vide** | `item.keys`, `item.commercial_state`, `item.commercial_state_windows` | p18 (Owner 18/12) |
 | Variante | `characteristics` | comme la famille : ce qui diffère d'une variante à l'autre | `item.characteristics`, `item.characteristics_unique` | 3.14 |
 | Fenêtre de prix | `price_nature` | `BASE`, `PROMOTION`, `URGENCE` ou `null` | `window.price_nature` | 3.20 |
 | Fenêtre de prix | `reference_unit_amount` | montant > 0 sur toute nature de fenêtre : le **prix barré fourni par le fichier du Calculateur** (lot à prix fixe d'abord, M02), sinon `null` ; la Factory n'en calcule jamais | `window.reference_unit_amount` | 3.20 |
@@ -100,7 +100,7 @@ ne lit un média). Mêmes prix, mêmes codes, mêmes résultats ; un catalogue v
 - **Prix barré** : `reference_unit_amount`, fourni par le fichier du Calculateur, jamais calculé ; économie = `reference_unit_amount −
   unit_amount` ; absent, rien n'est barré (M03).
 - **Lot** : `item.pack = {paid_units, free_units}` pour « N achetés + M offerts » d'un seul produit ; `null` pour tout autre article.
-- **État commercial** (lot p18 ; décisions de Nico du 18/12 sur la page : p18-prix-sur-demande, p18-temporairement-indisponible ;
+- **État commercial** (lot p18 ; décisions de l’Owner du 18/12 sur la page : p18-prix-sur-demande, p18-temporairement-indisponible ;
   accord d'EC et d'EC-Commerce le 18/12) : `item.commercial_state`, posé et levé à la main dans la Factory.
   - `"on_request"` — « Prix sur demande » : l'article est publié **sans prix** ; le SITE dit « Prix sur demande » avec la demande de devis,
     sans panier. Le motif (« sans prix d'achat », « vente pas encore calculée ») reste interne à la Factory et n'est jamais envoyé. Il
@@ -115,7 +115,9 @@ ne lit un média). Mêmes prix, mêmes codes, mêmes résultats ; un catalogue v
     l'emporte et aucune fenêtre ne part, `rq-` comprise.
   - Le blocage du panier et de la commande est celui du SITE (`PRICE_WINDOW_UNAVAILABLE`) ; le devis non chiffré y est accepté. Une
     famille mixte s'affiche selon les règles du SITE (EC-Commerce, 18/12), rien n'est calculé ici.
-  - Cas : `V2_CATALOGUE.v2_commercial_state_on_request`, `…_unavailable` (acceptés), `…_with_windows`, `…_unknown`, `…_absent` (refusés).
+  - Cas : `V2_CATALOGUE.v2_commercial_state_on_request`, `…_unavailable`, `…_absent` (acceptés ; clé absente = `null`) ;
+    `…_with_windows`, `…_unknown`, `…_instead_of_a_key` et `v2_item_unknown_key` (refusés : la clé facultative ne remplace pas une
+    clé obligatoire et n'en ouvre aucune autre).
 - **Caractéristiques** (C01–C03) : servies à la recherche **et affichées** sur la fiche (onglet), dans le comparateur et sur les
   cartes (mention Matière) — décision de l'Owner a-f055f9 (13/12) : « Oui, champs publics seulement ». Le SITE n'affiche que ce
   qu'il reçoit ici, avec le même filtre que la recherche (rien d'interne), **hors les libellés réservés de `site_filters_v1` qui ne

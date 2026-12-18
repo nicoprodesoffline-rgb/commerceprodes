@@ -1,7 +1,7 @@
 {
   "factory_repo": "nicoprodesoffline-rgb/prodes-data-factory-poc",
-  "branch": "crm-admin/maxime-bloc-legal (Factory, locale au 18/12)",
-  "archived_from_sha": "78a1885be3454e45a2562a7cf98cbea8092844f8",
+  "branch": "candidat Factory #781 (NON FUSIONNÉ, suite Factory rouge au 18/12) — provisoire, à refaire au SHA final",
+  "archived_from_sha": "a909e8bb88efc0f9734d48eb8d54e69d73e16500",
   "archive_paths": [
     "c0v2/README.md",
     "c0v2/fixtures",
@@ -12,12 +12,5 @@
     "c0v2/ts/tsconfig.json",
     "docs/contracts/c0_site_v2.md"
   ],
-  "note": "Copie sans modification (contrat v2) prise sur 78a1885be : shop.tagline et shop.legal_notice facultatifs (Q18-003 / Q18-014) ; lue par git show, sans fetch ni checkout. La v1 (c0/) est intacte. Recopie précédente : ee4a7f8e1 (commercial_state, lot p18).",
-  "partial_copy": {
-    "sha": "ab4fcf759",
-    "paths": [
-      "c0v2/ts/src/snapshot.ts"
-    ],
-    "reason": "Lot p18 : item.commercial_state facultative (absente = null). Seul snapshot.ts est recopié à l'identique ; fixtures, content.ts et docs/contracts/c0_site_v2.md attendent le SHA Factory commun aux deux lots (clé facultative + maxime et bloc légal), puis recopie complète à zéro écart."
-  }
+  "note": "Copie sans modification (contrat v2) prise sur a909e8bb8, candidat non fusionné : contient le lot p18 « commercial_state facultative » (absente = null, 1290f5a9d) et la maxime / bloc légal (78a1885be). Lue par git show, sans fetch ni checkout. La v1 (c0/) est intacte. Recopies précédentes : 78a1885be (maxime, bloc légal), ab4fcf759 (snapshot.ts seul), ee4a7f8e1 (commercial_state)."
 }

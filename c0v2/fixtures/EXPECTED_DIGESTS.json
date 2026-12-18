@@ -21,6 +21,10 @@
       "canonical_sha256": "b2c15a63a2138d9546ad7f0dc0e2d29bac482f9de78de5709a40e28ba3abb199",
       "file_sha256": "b2c15a63a2138d9546ad7f0dc0e2d29bac482f9de78de5709a40e28ba3abb199"
     },
+    "documents/V2_CATALOGUE/snapshot_v2_commercial_state_instead_of_a_key.json": {
+      "canonical_sha256": "bf2cf52fb255ddc3a3dfb015079e6470ce8ffde03762c44623acce52b879b0ea",
+      "file_sha256": "bf2cf52fb255ddc3a3dfb015079e6470ce8ffde03762c44623acce52b879b0ea"
+    },
     "documents/V2_CATALOGUE/snapshot_v2_commercial_state_on_request.json": {
       "canonical_sha256": "9a1f2d179d77c9c9723ccbfb21365de02d6d792a633abed5ba18a64d703d96d0",
       "file_sha256": "9a1f2d179d77c9c9723ccbfb21365de02d6d792a633abed5ba18a64d703d96d0"
@@ -48,6 +52,10 @@
     "documents/V2_CATALOGUE/snapshot_v2_derivative_not_webp_png_jpeg.json": {
       "canonical_sha256": "f207123dcfbd543d1d948d5f3cfec5f8b25be503a4378a46639517dec1c69f93",
       "file_sha256": "f207123dcfbd543d1d948d5f3cfec5f8b25be503a4378a46639517dec1c69f93"
+    },
+    "documents/V2_CATALOGUE/snapshot_v2_item_unknown_key.json": {
+      "canonical_sha256": "47ad7aa0c7f1084a0f3a654298605bf3eca925464c28dd73bc980d6021ff4ce0",
+      "file_sha256": "47ad7aa0c7f1084a0f3a654298605bf3eca925464c28dd73bc980d6021ff4ce0"
     },
     "documents/V2_CATALOGUE/snapshot_v2_missing_v2_key.json": {
       "canonical_sha256": "2647cbe132d35183760c8764ff80c62eeedd83a89c480728ef08191eb55d2016",
@@ -490,6 +498,10 @@
       "contract_version": "site_snapshot.v2",
       "payload_sha256": "fee2b32a09579a75e3679f3082a252104130251e58bf0115991e59a39e301e13"
     },
+    "documents/V2_CATALOGUE/snapshot_v2_commercial_state_instead_of_a_key.json": {
+      "contract_version": "site_snapshot.v2",
+      "payload_sha256": "3817c92bcffa2a5d80e673c66ae31bbe7316026f486ab09f4946e7e29050e8ae"
+    },
     "documents/V2_CATALOGUE/snapshot_v2_commercial_state_on_request.json": {
       "contract_version": "site_snapshot.v2",
       "payload_sha256": "c0fadf947a3b3ed799c494c78884bdac1a703643c93228d209862648aaa84b6d"
@@ -517,6 +529,10 @@
     "documents/V2_CATALOGUE/snapshot_v2_derivative_not_webp_png_jpeg.json": {
       "contract_version": "site_snapshot.v2",
       "payload_sha256": "d2e8f29abadffd7590da2680a4115852ffcfba985eb0da1c89b5c46b4875e6a3"
+    },
+    "documents/V2_CATALOGUE/snapshot_v2_item_unknown_key.json": {
+      "contract_version": "site_snapshot.v2",
+      "payload_sha256": "d683cd6b2ed0fdbd9fbd84844fc8de6f3eef5c19d6bfb074b6ae46852466ac01"
     },
     "documents/V2_CATALOGUE/snapshot_v2_missing_v2_key.json": {
       "contract_version": "site_snapshot.v2",
@@ -947,7 +963,8 @@
     "V2_CATALOGUE.v2_ack_verified_by_v1": "73e32add7a9ed93161d77224e083b3f869f0c2918c434fc386c65d87f4c96b1e",
     "V2_CATALOGUE.v2_alias_meets_a_slug": "badbdd9150057edf4e8c7561031d4f1b1a6293fbcb86efad793b54a687846dad",
     "V2_CATALOGUE.v2_category_image_unknown": "2ea929d4405a163ed1b0e4db1bd731d41871b2ef44c0566677c7235160fa7772",
-    "V2_CATALOGUE.v2_commercial_state_absent": "2a00f52ec0a5361f359382a0c6765f9b795b2ace6a5c00991be4f6df2d202316",
+    "V2_CATALOGUE.v2_commercial_state_absent": "7c6cc0535d44557091605c7a7a282e53da2af28ed16086cb6213a49e00af10cb",
+    "V2_CATALOGUE.v2_commercial_state_instead_of_a_key": "2a00f52ec0a5361f359382a0c6765f9b795b2ace6a5c00991be4f6df2d202316",
     "V2_CATALOGUE.v2_commercial_state_on_request": "8024c8564fb5973754df9075e0dbd5aaeba3cf50d908c33bcc73b33a2390c0d2",
     "V2_CATALOGUE.v2_commercial_state_unavailable": "b5946886218b48a29c4b85ccc1160e9226862f1e5e5e041b19f39bc3891f2c52",
     "V2_CATALOGUE.v2_commercial_state_unknown": "931fe975850f71aa78318a67cd6111e8af23d82482cee4bcf5c61ce1fd8db309",
@@ -958,6 +975,7 @@
     "V2_CATALOGUE.v2_derivative_missing": "72f6e4027d2c9c15bbafc81f609efdda7e16c472b11bf4af7b79122b4cde2094",
     "V2_CATALOGUE.v2_derivative_not_webp_png_jpeg": "8abf60938a5ecc132f05ca6d589332cd9ee6731095786d022e4a853272e3a311",
     "V2_CATALOGUE.v2_document_missing": "72f6e4027d2c9c15bbafc81f609efdda7e16c472b11bf4af7b79122b4cde2094",
+    "V2_CATALOGUE.v2_item_unknown_key": "2a00f52ec0a5361f359382a0c6765f9b795b2ace6a5c00991be4f6df2d202316",
     "V2_CATALOGUE.v2_missing_v2_key": "fe03a8047b40fb21086ae8a1e949a8eb58ca76457af3cebb7eefb6ce2b400420",
     "V2_CATALOGUE.v2_own_range_absent_reads_false": "795bcf0f3f620107d6055b4a31f297121b5d5536f8f986c0114baf36037668de",
     "V2_CATALOGUE.v2_own_range_not_yes_or_no": "fc86b786dbba46b14b1db9945c219a4edfde9a8e1a4c7425682a3d05c2fe457a",

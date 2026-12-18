@@ -71,6 +71,6 @@
       "signature": "c9a5cd6ae096e4a872b57d6dd04c695bf760035528865283cfecfab92570ae77"
     }
   },
-  "notes": "p18 : la clé est toujours présente (null sans état), comme « pack ».",
+  "notes": "p18 : la clé est facultative, absente = null (une Factory qui n'est pas réglée pour l'envoyer).",
   "scenario": "V2_CATALOGUE"
 }

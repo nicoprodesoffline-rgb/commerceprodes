@@ -274,6 +274,15 @@
       "outcome": "REJECTED"
     },
     "V2_CATALOGUE.v2_commercial_state_absent": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "p18 : la clé est facultative, absente = null (une Factory qui n'est pas réglée pour l'envoyer).",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CATALOGUE.v2_commercial_state_instead_of_a_key": {
       "accepted": false,
       "error_codes": [
         "SNAPSHOT_INVALID"
@@ -283,7 +292,7 @@
           "item.keys"
         ]
       },
-      "notes": "p18 : la clé est toujours présente (null sans état), comme « pack ».",
+      "notes": "p18 : la clé facultative ne remplace pas une clé obligatoire.",
       "outcome": "REJECTED"
     },
     "V2_CATALOGUE.v2_commercial_state_on_request": {
@@ -394,6 +403,19 @@
         "stage": "media"
       },
       "notes": "A PDF document is verified like an image.",
+      "outcome": "REJECTED"
+    },
+    "V2_CATALOGUE.v2_item_unknown_key": {
+      "accepted": false,
+      "error_codes": [
+        "SNAPSHOT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.keys"
+        ]
+      },
+      "notes": "p18 : la clé facultative n'ouvre rien d'autre : une clé inconnue d'article reste refusée.",
       "outcome": "REJECTED"
     },
     "V2_CATALOGUE.v2_missing_v2_key": {
