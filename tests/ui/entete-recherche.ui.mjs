@@ -45,3 +45,32 @@ test("en-tête : hauteur et place des gestes inchangées par la révélation de 
     assert.ok(held > 0, "aucune page n'a envoyé la recherche après coup : le test ne prouverait rien");
   }, { file: "snapshot_s1.json" });
 });
+
+// Q18-003 (P3 de relecture) : au doigt il n'y a pas de survol ; une maxime longue doit se lire. Texte inventé de 120 caractères, la borne du contrat, posé dans la page.
+const LONG = "Une maxime inventée assez longue pour essayer la ligne du haut sur un petit téléphone, avec des mots courts et ordinaire";
+
+async function tagline(width) {
+  const context = await browser.newContext({ viewport: { width, height: 812 }, locale: "fr-FR" });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/`, { waitUntil: "load" });
+  await page.locator('header [data-testid="live-search"]').waitFor();
+  const read = () => page.evaluate(() => {
+    const el = document.querySelector(".site-tagline"), row = el.closest(".site-utility-row"), style = getComputedStyle(el);
+    return { row: row.getBoundingClientRect().height, lines: Math.round(el.getBoundingClientRect().height / parseFloat(style.lineHeight === "normal" ? "16" : style.lineHeight)),
+      cut: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1, space: style.whiteSpace, page: document.documentElement.scrollWidth };
+  });
+  const short = await read();
+  await page.evaluate((text) => { document.querySelector(".site-tagline").textContent = text; }, LONG);
+  const long = await read();
+  await context.close();
+  return { short, long };
+}
+
+test("maxime longue : entière sur deux lignes au téléphone sans grandir la rangée ; sur ordinateur, toujours une seule ligne", async () => {
+  assert.equal(Array.from(LONG).length, 120);
+  await withServer("F_GMCE_VARIANTS", async () => {
+    const phone = await tagline(375), desk = await tagline(1280);
+    assert.deepEqual([phone.long.cut, phone.long.lines, phone.long.row, phone.long.page], [false, 2, phone.short.row, 375], JSON.stringify(phone));
+    assert.deepEqual([desk.long.space, desk.long.lines, desk.long.row, desk.long.page], ["nowrap", 1, desk.short.row, 1280], JSON.stringify(desk));
+  }, { file: "snapshot_s1.json" });
+});

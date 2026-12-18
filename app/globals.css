@@ -224,6 +224,8 @@ h1, h2, h3 { font-weight: 650; }
 @media (max-width: 760px) {
   .site-utility-row { height: 27px; }
   .site-utility-links, .site-annonce { display: none; }
+  /* Au doigt, pas de survol : une maxime longue passe à la ligne (deux au plus) dans les 27 px de la rangée, au lieu d'être coupée. */
+  .site-tagline { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 11px; line-height: 13px; }
   .site-header-row { height: auto; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 10px 0; }
   .site-brand { font-size: 22px; }
   .site-brand img { width: 31px; height: 31px; }
