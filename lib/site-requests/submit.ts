@@ -5,7 +5,7 @@
  * Corps reçu : `{ request?: <corps C0 du devis ou de la commande>, extras: {…} }`. Le corps C0 reste jugé tel quel par le C0 gelé (prix, lignes, génération, idempotence) ;
  * ce que le C0 ne connaît pas (adresses, SIRET, règlement, CGV, livraison, mention d'information, message libre) est dans `extras`, contrôlé ici avec les règles nommées du contrat.
  * Ordre : réglages de vente reçus (sinon `SHOP_NOT_READY`) → champ piège → extras → génération active → verdict C0 → idempotence → numéro (même transaction : un retour en arrière le rend)
- * → objet, lignes figées, événement v2 → COMMIT → réponse. Montants : calculés ici, jamais ceux du navigateur ; un TTC affiché différent est refusé (`PRICE_CHANGED`, attendu M05).
+ * → objet, lignes figées, événement v2 → COMMIT → réponse. Montants : calculés ici, jamais ceux du navigateur (Q18-035, décision Owner : réécrits avant le C0, le TTC envoyé est ignoré).
  */
 import type { Pool, PoolClient } from "pg";
 import { countQuoteSubmit } from "../site-metrics/store";
@@ -13,6 +13,7 @@ import { Generation, MAX_BYTES, selectPrice, validateOrderSubmit, validateQuoteR
 import { isHex64, isToken } from "../../c0/ts/src/formats";
 import { canonicalBytes, digest, isObject, parseBytes, type Json, type JsonObject } from "../../c0/ts/src/jsonc";
 import { asV1, tolerantRead } from "../site-catalog/v1-view";
+import { repriceRequest } from "./reprice";
 import { displayName } from "../site-catalog/display-name";
 import { isShown } from "../site-catalog/variant-choice";
 import { QUOTE_ONLY_CODE, isQuoteOnlyRate } from "../site-catalog/quote-only";
@@ -70,7 +71,8 @@ export function decoy(base: Base, kind: RequestKind): TxResponse {
 
 function extrasFingerprint(extras: JsonObject): string {
   const preimage: JsonObject = {};
-  for (const key of Object.keys(extras)) if (key !== "website" && key !== "idempotency_key") preimage[key] = extras[key] as Json;
+  // Q18-035, décision Owner : le TTC vu par le navigateur n'est ni contrôlé ni retenu ; il n'entre pas dans l'identité de la demande.
+  for (const key of Object.keys(extras)) if (key !== "website" && key !== "idempotency_key" && key !== "total_ttc") preimage[key] = extras[key] as Json;
   return digest(DOMAIN_EXTRAS, preimage);
 }
 
@@ -224,15 +226,20 @@ export async function submitRequest(deps: RequestDeps, kind: RequestKind, bytes:
     const active = await readActiveForUpdate(client);
     if (active === null) return await finish(json(503, { ...base, durable: false, accepted: false, site_status: "CATALOG_UNAVAILABLE", reason: "NO_ACTIVE_GENERATION", error_codes: [], verdict: null }), { operation, outcome: "CATALOG_UNAVAILABLE" });
     const generation: Json = { snapshot: asV1(active.snapshot as unknown as Json), status: active.status };
-    try { new Generation(generation); } catch {
+    let served: Generation;
+    try { served = new Generation(generation); } catch {
       return await finish(json(503, { ...base, durable: false, accepted: false, site_status: "CATALOG_UNAVAILABLE", reason: "ACTIVE_GENERATION_UNREADABLE", error_codes: [], verdict: null }), { operation, outcome: "CATALOG_UNAVAILABLE" });
     }
 
     // (3) Extras contrôlés AVANT toute écriture (règles nommées du contrat).
-    const request = outer["request"] as JsonObject;
-    const c0Bytes = canonicalBytes(request);
-    const key = typeof request["idempotency_key"] === "string" ? request["idempotency_key"] : null;
+    const sent = outer["request"] as JsonObject;
+    const key = typeof sent["idempotency_key"] === "string" ? sent["idempotency_key"] : null;
     let register = await readRegister(client, kind, key);
+    // Q18-035, décision Owner : montants et séquence réécrits par le serveur AVANT le C0 (reprice.ts) ; clé déjà au registre → ceux du reçu gardé.
+    const storedReceipt = register[0] ? (JSON.parse(Buffer.from(register[0].receipt_bytes).toString("utf8")) as JsonObject) : null;
+    const repriced = repriceRequest(kind, sent, served, storedReceipt, nowUtc);
+    const request = repriced.request;
+    const c0Bytes = canonicalBytes(request);
     let verdict = c0Validate(kind, c0Bytes, generation, c0Register(register), nowUtc);
     const fingerprint = extrasFingerprint(ex);
 
@@ -263,10 +270,6 @@ export async function submitRequest(deps: RequestDeps, kind: RequestKind, bytes:
       }
       const delivery = priceDelivery(read.option, read.option === DELIVERY_APPOINTMENT ? doc.delivery_rendez_vous.label : "Livraison incluse", doc.delivery_rendez_vous.amount_ht, doc.tax_rate);
       const amounts = totals(eventLines, delivery, doc.tax_rate);
-      // M05 : un TTC affiché que le serveur ne retrouve pas est refusé, comme un prix falsifié.
-      if (ex["total_ttc"] !== undefined && ex["total_ttc"] !== null && ex["total_ttc"] !== amounts.total_ttc) {
-        return await finish(refuse(base, 409, "PRICE_CHANGED", { superseded_by: {} }), { operation, outcome: "REJECTED", error_codes: ["PRICE_CHANGED"] });
-      }
       const ref = opaqueRef(kind === "order" ? "ORD" : "QR");
       const access = newAccessToken();
       const receipt: JsonObject = { ...receiptC0, receipt_ref: ref, created_at_utc: nowUtc };
@@ -323,7 +326,10 @@ export async function submitRequest(deps: RequestDeps, kind: RequestKind, bytes:
       await enqueueAcknowledgement(client, { eventType: event.event["event_type"] as AckEventType, objectRef: ref, payload: event.event["payload"] as JsonObject, accessToken: access.token });
       if (deps.hooks?.beforeCommit) await deps.hooks.beforeCommit(client);
       await client.query("COMMIT");
-      return await finish(received(base, "RECEIVED", receiptBytes, access.token), { operation, outcome: "RECEIVED", object_ref: ref }, false);
+      // Journal : le cas « prix réécrit » (compte de lignes et séquences ; aucun montant, aucune donnée client).
+      const rewritten = repriced.lines > 0 || repriced.requestSequence !== repriced.servedSequence;
+      return await finish(received(base, "RECEIVED", receiptBytes, access.token), { operation, outcome: "RECEIVED", object_ref: ref,
+        ...(rewritten ? { detail: { repriced: { lines: repriced.lines, request_sequence: repriced.requestSequence, served_sequence: repriced.servedSequence } } } : {}) }, false);
     }
     // Refus ou rejeu du C0 : aucune écriture.
     const settled = await replayOrRefuse(client, base, verdict, register, fingerprint, operation, active.catalogue_sequence, false);

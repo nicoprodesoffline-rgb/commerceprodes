@@ -62,14 +62,6 @@ test("M04 : réglages d'une autre séquence → à reconfirmer, rien d'écrit", 
   assert.equal(await n("site_order"), 0);
 });
 
-test("M05 : un TTC falsifié est refusé comme un prix falsifié ; aucun numéro consommé", async () => {
-  const r = await send("order", { request: orderRequest("order:v2:0002"), extras: orderExtras({ total_ttc: "1.00" }) });
-  assert.equal(r.status, 409);
-  assert.deepEqual(r.body.error_codes, ["PRICE_CHANGED"]);
-  assert.equal(await n("site_order"), 0);
-  assert.equal(await counter("CMD"), 0);
-});
-
 test("C01, C03, C04, C06 : adresse, SIRET, règlement, case des conditions ; refus nommés, rien d'écrit, aucun numéro consommé", async () => {
   const cases = [
     [{ addresses: { delivery: { ...address, city: "" }, billing: null } }, "address_required"],
@@ -210,4 +202,14 @@ test("clé inconnue dans extras, corps illisible, `request` manquante : refus ne
 test("journal : aucune coordonnée ni texte saisi", async () => {
   const text = JSON.stringify((await pool.query("SELECT operation, outcome, object_ref, detail, error_codes FROM site_transaction_log")).rows);
   assert.doesNotMatch(text, /example\.invalid|val-fictif|Camille|Mairie|ENG-0001|spam/);
+});
+
+// M05, mis à jour pour Q18-035 (décision Owner) : le TTC envoyé par le navigateur n'est plus contrôlé ; il est IGNORÉ. La garde d'argent reste,
+// plus forte : le TTC retenu et enregistré est celui du serveur, jamais celui du navigateur. Placé en dernier : il consomme un numéro.
+test("M05 (Q18-035) : un TTC falsifié est ignoré, le TTC retenu et enregistré est celui du serveur", async () => {
+  const r = await send("order", { request: orderRequest("order:v2:0002"), extras: orderExtras({ total_ttc: "1.00" }) });
+  assert.equal(r.status, 200, JSON.stringify(r.body).slice(0, 300));
+  assert.equal(r.body.amounts.total_ttc, "150.90");
+  const row = (await pool.query("SELECT amounts FROM site_order WHERE number = $1", [r.body.number])).rows[0];
+  assert.equal(row.amounts.total_ttc, "150.90", "jamais 1,00");
 });
