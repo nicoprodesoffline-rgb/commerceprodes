@@ -1,5 +1,5 @@
-// Lecture tolérante du catalogue (mandat EC 18/12, arbitrages a-868bab et a-321388, règle de Nico : « on doit envoyer ce qui fonctionne,
-// mettre de coté ce qui ne fonctionne pas »). Documents INVENTÉS, bâtis en mémoire à partir de la fixture v2 du contrat (dépôt public).
+// Lecture tolérante du catalogue (arbitrages a-868bab et a-321388, règle Owner, DF-1844 : une famille non conforme est mise de côté, le reste
+// est servi). Documents INVENTÉS, bâtis en mémoire à partir de la fixture v2 du contrat (dépôt public).
 // L1 : la photo d'origine d'un média qui a des dérivés n'est plus jugée sur sa taille (seuls les dérivés sont servis) ; dérivé > 20 Mo,
 //      média sans dérivé > 20 Mo et original > 30 Mo restent refusés.
 // L2 : une famille fautive (règle family.*, item.*, window.*, ou média qu'elle référence) est mise de côté, le reste est servi ;

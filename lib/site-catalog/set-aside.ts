@@ -1,7 +1,6 @@
 /**
- * Lecture tolérante d'une génération ACTIVE (mandat EC 18/12, arbitrages a-868bab / a-321388, DF-1844). Règle de Nico :
- * « un produit ou une ligne non conforme ne peuvent pas bloquer toute une mise à jour du site, on doit envoyer ce qui
- * fonctionne, mettre de coté ce qui ne fonctionne pas ».
+ * Lecture tolérante d'une génération ACTIVE (arbitrages a-868bab / a-321388, règle Owner, DF-1844) : une famille non conforme
+ * ne bloque pas la mise à jour du site ; elle est mise de côté, le reste est servi.
  *
  * Le juge reste la forme du contrat v1 gelé (`shapeProblem` de c0/, inchangé), appliquée à la vue v1 du document :
  * - unité mise de côté = la famille ENTIÈRE (règle family.*, item.*, window.*, ou média qu'elle référence par
