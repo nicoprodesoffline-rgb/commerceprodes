@@ -150,6 +150,8 @@ const canonical = (ack: Record<string, unknown>): string => JSON.stringify(Objec
 
 /** Le texte « effacement effectué » : celui réglé dans la Factory (site_commerce.v2), sinon celui du site. */
 export const ERASED_BUILTIN = { subject: "Votre compte PRODES est effacé", body: "Votre compte PRODES est effacé, ainsi que vos coordonnées dans vos demandes. Les numéros et montants de vos demandes restent chez PRODES." };
+/** Compte sans aucune demande : rien à dire de demandes ni de coordonnées, ni le texte réglé qui en parle. */
+export const ERASED_WITHOUT_REQUESTS = { subject: ERASED_BUILTIN.subject, body: "Votre compte PRODES est effacé." };
 function erasedText(document: Pick<CommerceDocument, "contract_version" | "account_messages"> | null): { subject: string; body: string } {
   return (document?.contract_version === "site_commerce.v2" ? document.account_messages?.erased : undefined) ?? ERASED_BUILTIN;
 }
@@ -158,7 +160,7 @@ function erasedText(document: Pick<CommerceDocument, "contract_version" | "accou
  * Tous les ordres du lien accusés : le message est écrit (mode fichier), puis l'adresse supprimée, dans la transaction de l'accusé. Le fichier
  * entre dans la file, dû à la fin des sept jours : l'adresse ne survit nulle part au-delà.
  */
-async function writeNotice(client: PoolClient, env: Env, statusHash: string): Promise<string | null> {
+async function writeNotice(client: PoolClient, env: Env, statusHash: string, fixed?: { subject: string; body: string }): Promise<string | null> {
   const open_ = await client.query("SELECT 1 FROM site_account_erasure WHERE status_hash=$1 AND ack IS NULL", [statusHash]);
   if (open_.rowCount) return null;
   const gone = await client.query<{ recipient: string; keep_until: Date }>("DELETE FROM site_account_erasure_notice WHERE status_hash=$1 AND keep_until > now() RETURNING recipient, keep_until", [statusHash]);
@@ -168,7 +170,7 @@ async function writeNotice(client: PoolClient, env: Env, statusHash: string): Pr
   const directory = privateAckDirectory(env.SITE_ACK_MAIL_DIR);
   await mkdir(directory, { recursive: true, mode: 0o700 });
   privateAckDirectory(directory);
-  const { subject, body } = erasedText(await currentAccountTexts(client));
+  const { subject, body } = fixed ?? erasedText(await currentAccountTexts(client));
   const id = randomUUID();
   const name = `compte-effacement-${id}.eml`;
   const file = join(directory, name);
@@ -197,7 +199,7 @@ async function writeNoticeNow(pool: Pool, env: Env, statusHash: string): Promise
   let written: string | null = null;
   try {
     await client.query("BEGIN");
-    written = await writeNotice(client, env, statusHash);
+    written = await writeNotice(client, env, statusHash, ERASED_WITHOUT_REQUESTS);
     await client.query("COMMIT");
   } catch {
     await client.query("ROLLBACK").catch(() => undefined);
