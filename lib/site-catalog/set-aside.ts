@@ -83,6 +83,18 @@ export function readTolerant(doc: unknown, project: (doc: Obj) => Obj, versions:
     setAside.push({ family_key: key, public_item_keys: itemKeys(family), rule });
   });
   if (kept.length === 0) return { ok: false, rule: "families.none_served" };
+  // Contrat §3 : une entrée par famille. Deux familles écartées sous la même clé : clés d'article réunies (triées, uniques),
+  // première règle en échec dans l'ordre du document. Les clés illisibles (null) restent chacune à part.
+  const byKey = new Map<string, SetAsideEntry>();
+  for (const entry of setAside.splice(0)) {
+    const known = entry.family_key === null ? undefined : byKey.get(entry.family_key);
+    if (known === undefined) {
+      if (entry.family_key !== null) byKey.set(entry.family_key, entry);
+      setAside.push(entry);
+      continue;
+    }
+    known.public_item_keys = [...new Set([...known.public_item_keys, ...entry.public_item_keys])].sort();
+  }
 
   const servedFamilies = kept.map((i) => sourceFamilies[i]);
   const used = new Set(servedFamilies.flatMap(familyRefs));

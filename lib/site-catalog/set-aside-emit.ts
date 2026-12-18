@@ -7,18 +7,26 @@
  * - Un échec d'écriture ne bloque JAMAIS l'affichage : l'écriture part à côté de la lecture, son échec est journalisé (code seulement)
  *   et réessayé à une lecture suivante, au plus une fois par `RETRY_AFTER_MS`. Jamais à chaque requête.
  * - Chaque partie est relue par le validateur du contrat avant d'être écrite : un événement que la Factory refuserait n'est pas écrit.
+ *   Ce refus est déterministe : noté UNE fois au journal pour ce (séquence, list_sha256), jamais réessayé.
+ * - Écriture par `withTransaction` (écouteur d'erreur sur le client : une coupure n'arrête pas le processus), délais courts de verrou et
+ *   d'instruction : une écriture lente ne retient ni la lecture ni les autres transactions.
  */
 import type { Pool } from "pg";
+import { withTransaction } from "../site-db/pool";
 import type { SetAsideEntry } from "./set-aside";
 import { EVENT_TYPE, CONTRACT_VERSION, buildSetAsideEvents, listDigest, validateEvent } from "./set-aside-event";
 
 export const RETRY_AFTER_MS = 60 * 1000;
+const LOCK_TIMEOUT = "200ms";
+const STATEMENT_TIMEOUT = "2s";
+
+class Refused extends Error {}
 
 export function setAsideEventsEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env["SITE_SET_ASIDE_EVENTS_ENABLED"] === "1";
 }
 
-const done = new Set<string>();
+const done = new Set<string>();   // écrit, ou refusé par le validateur (déterministe) : plus jamais tenté par ce processus
 const failedAt = new Map<string, number>();
 const inflight = new Map<string, Promise<void>>();
 const defaultClock = (): number => Date.now();
@@ -49,14 +57,19 @@ const codeOf = (error: unknown): string => {
 };
 
 async function write(pool: Pool, input: { catalogueSequence: number; payloadSha256: string; entries: SetAsideEntry[] }): Promise<void> {
-  const parts = buildSetAsideEvents({ ...input, createdAtUtc: utcSecond(clock()) });
+  let parts: ReturnType<typeof buildSetAsideEvents>;
+  try {
+    parts = buildSetAsideEvents({ ...input, createdAtUtc: utcSecond(clock()) });
+  } catch {
+    throw new Refused("famille trop grande pour un événement");
+  }
   for (const part of parts) {
     const verdict = validateEvent(part.bytes, []);
-    if (verdict.outcome !== "APPLY") throw Object.assign(new Error("événement refusé par le validateur du contrat"), { code: "EVENT_INVALID" });
+    if (verdict.outcome !== "APPLY") throw new Refused(verdict.detail.rules.join(",") || verdict.error_codes.join(","));
   }
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
+  await withTransaction(pool, async (client) => {
+    await client.query(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`);
+    await client.query(`SET LOCAL statement_timeout = '${STATEMENT_TIMEOUT}'`);
     for (const { event, bytes } of parts) {
       await client.query(
         `INSERT INTO site_outbox_event (event_id, event_type, event_version, contract_version, created_at_utc, object_ref, idempotency_key, catalogue_sequence, payload, payload_digest, event_bytes, status)
@@ -65,13 +78,7 @@ async function write(pool: Pool, input: { catalogueSequence: number; payloadSha2
           JSON.stringify(event["payload"]), event["payload_digest"], Buffer.from(bytes)],
       );
     }
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 /**
@@ -90,6 +97,11 @@ export function scheduleSetAsideEmission(pool: () => Pool, input: { catalogueSeq
       done.add(key);
       failedAt.delete(key);
     } catch (error) {
+      if (error instanceof Refused) {
+        done.add(key);
+        console.error(`[site-catalog] génération ${input.catalogueSequence} : liste des familles mises de côté refusée par le validateur du contrat, non réessayé (${error.message})`);
+        return;
+      }
       failedAt.set(key, clock());
       console.error(`[site-catalog] génération ${input.catalogueSequence} : liste des familles mises de côté non écrite (code=${codeOf(error)}), nouvel essai à une lecture suivante`);
     }
