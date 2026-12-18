@@ -155,13 +155,17 @@ describe("A — serveur BC4 (SITE_BUSINESS_PERSISTENCE=postgresql) sur prodes_si
     assert.equal(n.site_outbox_event, 2);
   });
 
-  test("POST /api/site/quote (F_QUOTE_ORDER.quote_unpriced_no_window) → RECEIVED priced:false ; falsifié (order_falsified_amount) → 409", async () => {
+  // Q18-035 (décision Owner), mis à jour sans exécution ; validé au gate PC du 23/12. Avant : montant falsifié → 409 PRICE_CHANGED.
+  // Désormais : le serveur réécrit les montants avant le C0 ; le montant falsifié du navigateur est ignoré, le reçu porte le prix du serveur.
+  test("POST /api/site/quote (F_QUOTE_ORDER.quote_unpriced_no_window) → RECEIVED priced:false ; falsifié (order_falsified_amount) → reçu au prix du serveur", async () => {
     const q = await http("POST", "/api/site/quote", { body: wrap("quote_request", businessCase("F_QUOTE_ORDER.quote_unpriced_no_window").bytes) });
     assert.equal(q.status, 200, q.text);
     assert.equal(q.json.receipt.lines[0].priced, false);
     const f = await http("POST", "/api/site/order", { body: wrap("order", businessCase("F_QUOTE_ORDER.order_falsified_amount").bytes) });
-    assert.equal(f.status, 409);
-    assert.deepEqual(f.json.error_codes, ["PRICE_CHANGED"]);
+    assert.equal(f.status, 200, f.text);
+    const chj = f.json.receipt.lines.find((l) => l.public_item_key === "PI-000000CHJ");
+    assert.deepEqual([chj.unit_amount, chj.line_total], ["11.00", "110.00"], "jamais 10,00 / 100,00 envoyés par le navigateur");
+    assert.equal(f.json.receipt.total_amount, "125.75");
   });
 
   test("POST /api/site/receipt {ref, code} : bon code 200 ; absent 401 ; faux 404 = réf inconnue 404 ; un GET ne sert plus une demande v2 (F_QUOTE_ORDER.lookup_*)", async () => {
