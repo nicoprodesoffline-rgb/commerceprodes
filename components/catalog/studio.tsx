@@ -25,7 +25,7 @@ import { count, money, price, quantityRange } from "@/components/site/format";
 import { CompareButton, WishlistButton } from "@/components/site/list-buttons";
 import { MediaImage } from "@/components/site/media-image";
 import { useFamilyItems, type FamilyItemsJson } from "@/components/site/use-families";
-import { packValue } from "@/lib/site-catalog/conditionnement";
+import { lotValue } from "@/lib/site-catalog/conditionnement";
 import { isUnpricedOnly } from "@/lib/site-catalog/quote-only";
 import { COMMERCIAL_STATE_LABEL, commercialStateOf } from "@/lib/site-catalog/commercial-state";
 import { shortRef } from "@/lib/site-catalog/short-ref";
@@ -161,7 +161,7 @@ export function StudioBody({ family, target, quoteClosed }: { family: FamilyItem
   // Lot E2 (même règle que la fiche) : un article avec un état commercial ne va jamais au panier ; la mention remplace le prix, le devis reste possible.
   const itemState = commercialStateOf(item);
   const quoteOnly = itemState !== null || (!!line && !priced && isUnpricedOnly(line.error_codes));
-  const pack = packValue(item.variant_axes);
+  const pack = lotValue(item.variant_axes);
   // Même règle que la fiche : « Type : Produit » n'est plus écrit quand les accessoires sont à part.
   const typeLabel = split.schema.some((a) => a.axis === TYPE_AXIS) ? undefined : family.schema.find((a) => a.axis === TYPE_AXIS)?.label;
   const fiche = `/famille/${family.slug}?article=${encodeURIComponent(item.public_item_key)}${quantity !== null ? `&quantite=${quantity}` : ""}`;

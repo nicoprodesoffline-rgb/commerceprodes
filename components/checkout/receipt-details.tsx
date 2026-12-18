@@ -1,7 +1,7 @@
 "use client";
 
 import { NO_AXIS_VALUE, axisValue, money, parisDate, price, totalBasisLabel, uniformBasis } from "@/components/site/format";
-import { packValue } from "@/lib/site-catalog/conditionnement";
+import { lotValue } from "@/lib/site-catalog/conditionnement";
 import { lotText } from "@/lib/site-requests/amounts";
 import { shortRef } from "@/lib/site-catalog/short-ref";
 import { ReceiptAmounts } from "@/components/checkout/receipt-amounts";
@@ -20,7 +20,7 @@ export function ReceiptDetails({ receipt, isOrder, hideTotal = false }: { receip
   const lines = receipt.lines ?? [];
   const bases = lines.filter((l) => l.unit_amount).map((l) => l.tax_basis_or_status);
   const common = uniformBasis(bases);
-  const anyPack = lines.some((l) => packValue(l.variant_axes) !== null); // conditionnement : montant de l'article entier, pas un prix unitaire
+  const anyPack = lines.some((l) => lotValue(l.variant_axes) !== null); // conditionnement : montant de l'article entier, pas un prix unitaire
   // Reçu relu (/recu) : les totaux figés, comme à la confirmation (qui les affiche au-dessus : `hideTotal`). Ancien reçu sans montants : rien d'inventé.
   const amounts = !hideTotal && receipt.amounts ? receipt.amounts : null;
   // Q18-047 : le nom du produit, figé dans le reçu au moment de la demande (`item_label`). Un ancien reçu sans nom figé garde sa variante, rien d'inventé.

@@ -18,7 +18,7 @@ function load(file, stubs = {}) {
     const local = name.startsWith("@/") ? name.slice(2) : name.startsWith(".") ? new URL(name, new URL(file, root)).pathname.slice(root.pathname.length) : null;
     if (local !== null && local.endsWith(".json")) return JSON.parse(read(local));
     if (local !== null) {
-      const found = [".ts", ".tsx"].map((ext) => local + ext).find((candidate) => existsSync(new URL(candidate, root)));
+      const found = [".ts", ".tsx", ""].map((ext) => local + ext).find((candidate) => existsSync(new URL(candidate, root)));
       assert.ok(found, `Module introuvable : ${name}`);
       return load(found, stubs);
     }
