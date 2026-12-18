@@ -66,3 +66,9 @@ test('Q18-014 : « Informations légales » ne s’imprime que depuis sa propre 
   assert.notEqual(fingerprint({ ...d, legal: 'A' }, []), fingerprint({ ...d, legal: 'B' }, []), 'un bloc changé refait la fiche');
   assert.equal(fingerprint({ ...d, legal: null }, []), fingerprint(d, []), 'sans la donnée, les fiches gardées restent valables');
 });
+
+test('Q18-014 : des fins de ligne « CR LF » dans le bloc légal ne s’impriment pas comme des « ? »', async () => {
+  const out = text((await buildFamilyPdf({ ...input(), legal: 'Société Exemple\r\nRCS Exemple 000' })).bytes);
+  assert.ok(out.includes('Société Exemple') && out.includes('RCS Exemple 000'));
+  assert.doesNotMatch(out, /Exemple\?/);
+});
