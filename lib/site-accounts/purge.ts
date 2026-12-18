@@ -12,7 +12,9 @@ import { accountMail } from "./mail";
  *
  * Inscription JAMAIS confirmée (décision de l'Owner du 18/12) : effacée par le même chemin 30 jours après l'inscription, SANS préavis ni e-mail.
  * GARDE : permise seulement avec le même transport réel que les préavis, preuve que le site peut envoyer le lien de confirmation. Sans lui,
- * personne ne peut confirmer : rien n'est effacé, quels que soient les réglages et `apply` (l'essai à blanc liste seulement).
+ * personne ne peut confirmer : rien n'est effacé, quels que soient les réglages et `apply` (l'essai à blanc liste seulement). Il faut EN PLUS,
+ * pour CETTE inscription, un lien de confirmation dont l'envoi est prouvé depuis 30 jours (`recordConfirmationDelivery`) : les inscriptions
+ * anciennes qui n'en ont jamais reçu restent. Pour une nouvelle inscription, les deux dates coïncident.
  * L'heure est un paramètre, la fonction est idempotente et ne planifie rien.
  */
 /** L'envoi réel d'un préavis : rend l'heure de l'envoi, ou lève. Aucune implémentation dans le site ; jamais choisie par une variable d'environnement. */
@@ -82,13 +84,22 @@ const stillDue = (userId: string, activity: Date) => async (client: PoolClient):
   (await client.query(`SELECT 1 FROM site_account_user u JOIN site_account_purge_notice n ON n.user_id = u.id
       WHERE u.id = $1 AND u."emailVerified" AND n.delivered_at IS NOT NULL AND n.activity_at = $2 AND ${ACTIVITY} = $2`, [userId, activity])).rowCount === 1;
 
-/** Sous le verrou du compte : toujours jamais confirmé, et inscrit depuis assez longtemps. */
+/** À appeler par l'envoi réel du lien de confirmation, avec l'heure qu'il rend. La première preuve reste. */
+export async function recordConfirmationDelivery(pool: Pool, userId: string, deliveredAt: Date): Promise<void> {
+  if (!(deliveredAt instanceof Date) || Number.isNaN(deliveredAt.getTime())) throw new Error("ACCOUNT_CONFIRM_NO_PROOF");
+  await pool.query("INSERT INTO site_account_confirm_delivery (user_id, delivered_at) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING", [userId, deliveredAt]);
+}
+
+/** Jamais confirmée, inscrite et son lien envoyé depuis assez longtemps (`$1` : la date limite). */
+const UNCONFIRMED = `FROM site_account_user u JOIN site_account_confirm_delivery c ON c.user_id = u.id
+    WHERE NOT u."emailVerified" AND u."createdAt" <= $1 AND c.delivered_at <= $1`;
+/** La même condition, relue sous le verrou du compte. */
 const stillUnconfirmed = (userId: string, limit: Date) => async (client: PoolClient): Promise<boolean> =>
-  (await client.query('SELECT 1 FROM site_account_user WHERE id = $1 AND NOT "emailVerified" AND "createdAt" <= $2', [userId, limit])).rowCount === 1;
+  (await client.query(`SELECT 1 ${UNCONFIRMED} AND u.id = $2`, [limit, userId])).rowCount === 1;
 
 async function dropUnconfirmed(pool: Pool, env: Env, now: Date, apply: boolean, report: PurgeReport): Promise<void> {
   const limit = new Date(now.getTime() - UNCONFIRMED_DAYS * DAY);
-  const { rows } = await pool.query<{ id: string }>('SELECT id FROM site_account_user WHERE NOT "emailVerified" AND "createdAt" <= $1 ORDER BY id', [limit]);
+  const { rows } = await pool.query<{ id: string }>(`SELECT u.id ${UNCONFIRMED} ORDER BY u.id`, [limit]);
   for (const { id } of rows) {
     try {
       if (!apply || await eraseAccount(pool, env, id, stillUnconfirmed(id, limit), { notify: false })) report.unconfirmed.push(id);
