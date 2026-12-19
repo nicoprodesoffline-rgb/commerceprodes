@@ -1,7 +1,7 @@
 {
   "factory_repo": "nicoprodesoffline-rgb/prodes-data-factory-poc",
-  "frozen_code_sha": "e3884e16fbbde39afde927148901e1e8c9c13cdd",
-  "archived_from_sha": "e3884e16fbbde39afde927148901e1e8c9c13cdd",
+  "frozen_code_sha": "5cd124d2fe705c7f6cf5dca2c4b72a3615bea2d5",
+  "archived_from_sha": "5cd124d2fe705c7f6cf5dca2c4b72a3615bea2d5",
   "archive_paths": [
     "c0/README.md",
     "c0/fixtures",

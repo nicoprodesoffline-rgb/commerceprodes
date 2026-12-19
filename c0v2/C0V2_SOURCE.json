@@ -1,7 +1,7 @@
 {
   "factory_repo": "nicoprodesoffline-rgb/prodes-data-factory-poc",
-  "branch": "candidat Factory #781 (NON FUSIONNÉ, suite Factory rouge au 18/12) — provisoire, à refaire au SHA final",
-  "archived_from_sha": "a909e8bb88efc0f9734d48eb8d54e69d73e16500",
+  "branch": "main Factory (#782 fusionnée, suite complète verte selon EC) — SHA final",
+  "archived_from_sha": "5cd124d2fe705c7f6cf5dca2c4b72a3615bea2d5",
   "archive_paths": [
     "c0v2/README.md",
     "c0v2/fixtures",
@@ -12,5 +12,5 @@
     "c0v2/ts/tsconfig.json",
     "docs/contracts/c0_site_v2.md"
   ],
-  "note": "Copie sans modification (contrat v2) prise sur a909e8bb8, candidat non fusionné : contient le lot p18 « commercial_state facultative » (absente = null, 1290f5a9d) et la maxime / bloc légal (78a1885be). Lue par git show, sans fetch ni checkout. La v1 (c0/) est intacte. Recopies précédentes : 78a1885be (maxime, bloc légal), ab4fcf759 (snapshot.ts seul), ee4a7f8e1 (commercial_state)."
+  "note": "Copie sans modification (contrat v2) prise sur le main Factory 5cd124d2f. Zéro écart avec la copie précédente a909e8bb8 (ancêtre de ce main) : 305 fichiers des chemins archivés comparés octet par octet par git show, sans fetch ni checkout. La v1 (c0/) est recopiée au même SHA par sync.mjs. Recopies précédentes : a909e8bb8 (candidat #781 : commercial_state facultative 1290f5a9d, maxime et bloc légal 78a1885be), ab4fcf759 (snapshot.ts seul), ee4a7f8e1 (commercial_state)."
 }
