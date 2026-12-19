@@ -10,7 +10,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { datedHeaders } from "../bc2/helpers.mjs";
-import { DB_URL, KEYRING, ROOT, activate, businessCase, c0events, counts, events, freshness, jsonc, pollContext, rawSign, resetDb, newPool } from "./helpers.mjs";
+import { DB_URL, KEYRING, ROOT, activate, businessCase, c0events, counts, events, freshness, jsonc, pollContext, rawSign, resetDb, newPool, siteRequest } from "./helpers.mjs";
 
 // Cercle 5 : les routes devis et commande reçoivent `{ request: <corps C0>, extras }` (docs/site_events_v2.md) et un événement site_events.v2 ; sans réglages de vente reçus, « la boutique n'est pas prête ».
 const requireBuild = createRequire(import.meta.url);
@@ -125,26 +125,27 @@ describe("A — serveur BC4 (SITE_BUSINESS_PERSISTENCE=postgresql) sur prodes_si
   after(async () => { await stopServer(server); await pool.end(); });
 
   let created;
+  // 4e3a6fe8 (Q18-032/038/048 : téléphone obligatoire) → les envois acceptés ou rejoués partent avec `siteRequest` (cas C0 + téléphone inventé), comme les tests BC4 voisins.
+  const sent = (caseId) => JSON.stringify(siteRequest(caseId));
   test("POST /api/site/order (F_QUOTE_ORDER.order_valid) → 200 RECEIVED durable, puis rejeu → même reçu", async () => {
-    const c = businessCase("F_QUOTE_ORDER.order_valid");
-    const r = await http("POST", "/api/site/order", { body: wrap("order", c.bytes), headers: { "content-type": "application/json" } });
+    const r = await http("POST", "/api/site/order", { body: wrap("order", sent("F_QUOTE_ORDER.order_valid")), headers: { "content-type": "application/json" } });
     assert.equal(r.status, 200, r.text);
     assert.equal(r.json.outcome, "RECEIVED");
     assert.equal(r.json.persistence, "POSTGRESQL_SITE_LOCAL");
     assert.equal(r.json.instant_utc, NOW, "instant serveur (SITE_NOW_UTC), jamais client");
     assert.equal(r.headers.get("cache-control"), "no-store");
     created = r.json;
-    const again = await http("POST", "/api/site/order", { body: wrap("order", c.bytes) });
+    const again = await http("POST", "/api/site/order", { body: wrap("order", sent("F_QUOTE_ORDER.order_valid")) });
     assert.equal(again.json.outcome, "REPLAY_SAME_RECEIPT");
     assert.deepEqual(again.json.receipt, created.receipt);
     assert.equal(again.json.access_token, undefined);
-    const other = await http("POST", "/api/site/order", { body: wrap("order", businessCase("F_QUOTE_ORDER.order_same_key_other_payload").bytes) });
+    const other = await http("POST", "/api/site/order", { body: wrap("order", sent("F_QUOTE_ORDER.order_same_key_other_payload")) });
     assert.equal(other.status, 409);
     assert.deepEqual(other.json.error_codes, ["DUPLICATE_KEY_DIFFERENT_PAYLOAD"]);
   });
 
   test("CE-T03 HTTP : deux POST simultanés même clé → 1 commande, 1 événement", async () => {
-    const o = JSON.parse(Buffer.from(businessCase("F_QUOTE_ORDER.order_valid").bytes).toString("utf8"));
+    const o = siteRequest("F_QUOTE_ORDER.order_valid");
     o.idempotency_key = "order:http:concurrent";
     const body = wrap("order", JSON.stringify(o));
     const rs = await Promise.all([http("POST", "/api/site/order", { body }), http("POST", "/api/site/order", { body })]);
@@ -158,10 +159,10 @@ describe("A — serveur BC4 (SITE_BUSINESS_PERSISTENCE=postgresql) sur prodes_si
   // Q18-035 (décision Owner), mis à jour sans exécution ; validé au gate PC du 23/12. Avant : montant falsifié → 409 PRICE_CHANGED.
   // Désormais : le serveur réécrit les montants avant le C0 ; le montant falsifié du navigateur est ignoré, le reçu porte le prix du serveur.
   test("POST /api/site/quote (F_QUOTE_ORDER.quote_unpriced_no_window) → RECEIVED priced:false ; falsifié (order_falsified_amount) → reçu au prix du serveur", async () => {
-    const q = await http("POST", "/api/site/quote", { body: wrap("quote_request", businessCase("F_QUOTE_ORDER.quote_unpriced_no_window").bytes) });
+    const q = await http("POST", "/api/site/quote", { body: wrap("quote_request", sent("F_QUOTE_ORDER.quote_unpriced_no_window")) });
     assert.equal(q.status, 200, q.text);
     assert.equal(q.json.receipt.lines[0].priced, false);
-    const f = await http("POST", "/api/site/order", { body: wrap("order", businessCase("F_QUOTE_ORDER.order_falsified_amount").bytes) });
+    const f = await http("POST", "/api/site/order", { body: wrap("order", sent("F_QUOTE_ORDER.order_falsified_amount")) });
     assert.equal(f.status, 200, f.text);
     const chj = f.json.receipt.lines.find((l) => l.public_item_key === "PI-000000CHJ");
     assert.deepEqual([chj.unit_amount, chj.line_total], ["11.00", "110.00"], "jamais 10,00 / 100,00 envoyés par le navigateur");
@@ -189,7 +190,8 @@ describe("A — serveur BC4 (SITE_BUSINESS_PERSISTENCE=postgresql) sur prodes_si
   test("GET /api/site/events + POST /api/site/events/ack : client Factory simulé (c0-test-events-01), re-service sans ACK, scopes", async () => {
     const p1 = await http("GET", "/api/site/events?cursor=&limit=10", { headers: pollHeaders(null, 10) });
     assert.equal(p1.status, 200, p1.text);
-    assert.equal(p1.json.events.length, 3);
+    // ba60c0ef (Q18-035/040 : montant falsifié reçu au prix du serveur) → 4 événements au lieu de 3, re-servis et acquittés tous les quatre.
+    assert.equal(p1.json.events.length, 4);
     const consumed = [];
     for (const e of p1.json.events) {
       // Événement v2 : le validateur TypeScript commun arrive avec le lot d'eb ; ici, enveloppe, octets canoniques et empreinte du domaine v2.
@@ -201,7 +203,7 @@ describe("A — serveur BC4 (SITE_BUSINESS_PERSISTENCE=postgresql) sur prodes_si
       consumed.push(e.event_bytes_b64);
     }
     const p2 = await http("GET", `/api/site/events?cursor=${p1.json.next_cursor}&limit=10`, { headers: pollHeaders(p1.json.next_cursor, 10) });
-    assert.equal(p2.json.events.length, 3, "non acquittés → re-servis");
+    assert.equal(p2.json.events.length, 4, "non acquittés → re-servis");
     for (const e of p2.json.events) assert.ok(consumed.includes(e.event_bytes_b64), "re-servi à l'identique");
     const ackBody = { cursor: p2.json.next_cursor };
     const a = await http("POST", "/api/site/events/ack", {
@@ -210,7 +212,7 @@ describe("A — serveur BC4 (SITE_BUSINESS_PERSISTENCE=postgresql) sur prodes_si
       headers: { ...datedHeaders("c0-test-events-01", "POST", "/api/site/events/ack", new TextEncoder().encode(JSON.stringify(ackBody))), "x-c0-signature": rawSign("c0-test-events-01", events.EVENTS_ACK_DOMAIN, ackBody) },
     });
     assert.equal(a.status, 200, a.text);
-    assert.equal(a.json.acked.length, 3);
+    assert.equal(a.json.acked.length, 4);
     const p3 = await http("GET", `/api/site/events?cursor=${p2.json.next_cursor}&limit=10`, { headers: pollHeaders(p2.json.next_cursor, 10) });
     assert.deepEqual(p3.json.events, []);
     const pub = await http("GET", "/api/site/events?cursor=&limit=10", { headers: pollHeaders(null, 10, "c0-test-publish-02") });

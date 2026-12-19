@@ -969,7 +969,8 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     assert.deepEqual(await page.locator('fieldset[data-axis="conditionnement"] input[type=radio]').evaluateAll((els) => els.map((e) => e.value)), ["Unitaire", "Lot de 11", "Lot de 20"], "ordre proposé : sans chiffre, puis le premier entier croissant");
     assert.equal(await page.locator('fieldset[data-axis="conditionnement"] input[value="Unitaire"]').isChecked(), true, "Unitaire présélectionné");
     assert.equal(flat(await page.locator("main").innerText()).toLowerCase().includes("l'unité"), false, "un article de conditionnement ne se dit pas « l'unité »");
-    assert.equal(flat(await page.locator("main").innerText()).includes("Prix unitaire"), false);
+    // 5bc430df (« Unitaire » est l'unité, pas un lot) → « Prix unitaire » est affiché à l'unité ; l'interdit reste vérifié sur le lot, plus bas.
+    assert.equal(flat(await page.locator("main").innerText()).includes("Prix unitaire"), true);
     await shot(page, "U19-unitaire-presélectionné");
     await page.locator('label:has(input[value="Lot de 11"])').click();
     assert.match(page.url(), new RegExp(`\\?article=${keys.lot10}$`));
