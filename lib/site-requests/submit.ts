@@ -5,14 +5,15 @@
  * Corps reçu : `{ request?: <corps C0 du devis ou de la commande>, extras: {…} }`. Le corps C0 reste jugé tel quel par le C0 gelé (prix, lignes, génération, idempotence) ;
  * ce que le C0 ne connaît pas (adresses, SIRET, règlement, CGV, livraison, mention d'information, message libre) est dans `extras`, contrôlé ici avec les règles nommées du contrat.
  * Ordre : réglages de vente reçus (sinon `SHOP_NOT_READY`) → champ piège → extras → génération active → verdict C0 → idempotence → numéro (même transaction : un retour en arrière le rend)
- * → objet, lignes figées, événement v2 → COMMIT → réponse. Montants : calculés ici, jamais ceux du navigateur ; un TTC affiché différent est refusé (`PRICE_CHANGED`, attendu M05).
+ * → objet, lignes figées, événement v2 → COMMIT → réponse. Montants : calculés ici, jamais ceux du navigateur (Q18-035, décision Owner : réécrits avant le C0, le TTC envoyé est ignoré).
  */
 import type { Pool, PoolClient } from "pg";
 import { countQuoteSubmit } from "../site-metrics/store";
 import { Generation, MAX_BYTES, selectPrice, validateOrderSubmit, validateQuoteRequest, type BusinessResult } from "../../c0/ts/src/business";
 import { isHex64, isToken } from "../../c0/ts/src/formats";
 import { canonicalBytes, digest, isObject, parseBytes, type Json, type JsonObject } from "../../c0/ts/src/jsonc";
-import { asV1 } from "../site-catalog/v1-view";
+import { asV1, tolerantRead } from "../site-catalog/v1-view";
+import { repriceRequest } from "./reprice";
 import { displayName } from "../site-catalog/display-name";
 import { isShown } from "../site-catalog/variant-choice";
 import { QUOTE_ONLY_CODE, isQuoteOnlyRate } from "../site-catalog/quote-only";
@@ -23,7 +24,8 @@ import { readActiveForUpdate } from "../site-db/generation";
 import { PERSISTENCE, appendLog, checkout, errorReason, httpStatusFor, json, jsonWithRaw, newAccessToken, opaqueRef, sha256OfBytes, type TxResponse } from "../site-transactions/common";
 import { DELIVERY_APPOINTMENT, DELIVERY_INCLUDED, priceDelivery, priceLine, totals, toCents, type DeliveryOption, type Lot } from "./amounts";
 import { buildEventV2, messagePayload, orderPayload, quotePayload, type EventLine, type ProductAbout } from "./event-v2";
-import { checkAddress, checkContact, checkCustomerRefs, checkMessage, checkPaymentMethod, checkPrivacyNotice, checkTerms, clean, type Address, type Contact, type Rule } from "./fields";
+import { checkTurnstile } from "../site-accounts/turnstile";
+import { checkAddress, checkContact, checkCustomerRefs, checkCustomerType, checkMessage, checkPaymentMethod, checkPrivacyNotice, checkTerms, clean, type Address, type Contact, type Rule } from "./fields";
 import { NUMBER_PREFIXES, formatNumber, yearOf, type RequestKind } from "./numbers";
 
 export interface RequestDeps {
@@ -32,6 +34,8 @@ export interface RequestDeps {
   now: () => string;
   /** Horloge de comptage injectée pour les tests/démos ; absente = instant SQL de l’écriture. */
   metricsNow?: () => Date;
+  /** Anti-robot du devis et du contact (Q18-033/049) ; absent = celui des comptes, éteint sans clés. */
+  challenge?: (token: string, action: "quote" | "contact") => Promise<boolean>;
   hooks?: { afterValidate?: (client: PoolClient) => Promise<void>; beforeCommit?: (client: PoolClient) => Promise<void> };
 }
 
@@ -52,9 +56,9 @@ const invalid = (base: Base, rules: Rule[]): TxResponse => refuse(base, 422, "RE
 
 /** Ce que le client a le droit d'envoyer en dehors du corps C0. Une clé inconnue est refusée (jamais ignorée). */
 const EXTRAS_KEYS = {
-  quote_request: ["commerce_sequence", "privacy_notice", "website", "delivery_option", "total_ttc"],
-  order: ["commerce_sequence", "privacy_notice", "website", "delivery_option", "total_ttc", "addresses", "customer_refs", "payment_method", "terms"],
-  message: ["idempotency_key", "commerce_sequence", "privacy_notice", "website", "contact", "message", "product"],
+  quote_request: ["commerce_sequence", "privacy_notice", "website", "delivery_option", "total_ttc", "turnstile_token"],
+  order: ["commerce_sequence", "privacy_notice", "website", "delivery_option", "total_ttc", "addresses", "customer_refs", "payment_method", "terms", "customer_type"],
+  message: ["idempotency_key", "commerce_sequence", "privacy_notice", "website", "contact", "message", "product", "turnstile_token"],
 } as const;
 
 const onlyKeys = (value: JsonObject, allowed: readonly string[]): boolean => Object.keys(value).every((k) => allowed.includes(k));
@@ -70,7 +74,8 @@ export function decoy(base: Base, kind: RequestKind): TxResponse {
 
 function extrasFingerprint(extras: JsonObject): string {
   const preimage: JsonObject = {};
-  for (const key of Object.keys(extras)) if (key !== "website" && key !== "idempotency_key") preimage[key] = extras[key] as Json;
+  // Q18-035, décision Owner : le TTC vu par le navigateur n'est ni contrôlé ni retenu ; il n'entre pas dans l'identité de la demande.
+  for (const key of Object.keys(extras)) if (key !== "website" && key !== "idempotency_key" && key !== "total_ttc" && key !== "customer_type" && key !== "turnstile_token") preimage[key] = extras[key] as Json;   // type de client : contrôlé, ni gardé ni compté dans l'identité
   return digest(DOMAIN_EXTRAS, preimage);
 }
 
@@ -119,6 +124,8 @@ function readExtras(kind: "quote_request" | "order", extras: JsonObject, contact
   const problems: Checked = { rules: [] };
   const contact = checkContact({ organisation: contactC0["organisation_name"], name: contactC0["contact_name"], email: contactC0["email"], phone: contactC0["phone"] });
   failIf(contact, problems);
+  // Q18-038 : le contrat admet `organisation_name` null ; le site ne l'accepte que pour la commande d'un particulier.
+  if (contactC0["organisation_name"] === null && !(kind === "order" && extras["customer_type"] === "particulier")) problems.rules.push("organisation_required");
   failIf(checkPrivacyNotice(extras["privacy_notice"], doc.privacy_notice.version), problems);
   const option = extras["delivery_option"] === undefined ? DELIVERY_INCLUDED : extras["delivery_option"];
   if (option !== DELIVERY_INCLUDED && option !== DELIVERY_APPOINTMENT) problems.rules.push("delivery_option");
@@ -129,9 +136,11 @@ function readExtras(kind: "quote_request" | "order", extras: JsonObject, contact
     const rawBilling = extras["addresses"] !== undefined && isObject(extras["addresses"] as Json) ? (extras["addresses"] as JsonObject)["billing"] : null;
     const billing = rawBilling === null || rawBilling === undefined ? null : checkAddress(rawBilling as JsonObject);
     if (billing !== null) failIf(billing, problems);
-    const refs = checkCustomerRefs(extras["customer_refs"] as JsonObject | undefined);
+    const customerType = checkCustomerType(extras["customer_type"]);
+    failIf(customerType, problems);
+    const refs = checkCustomerRefs(extras["customer_refs"] as JsonObject | undefined, customerType.ok ? customerType.value : null);
     failIf(refs, problems);
-    const method = checkPaymentMethod(extras["payment_method"]);
+    const method = checkPaymentMethod(extras["payment_method"], customerType.ok ? customerType.value : null);
     failIf(method, problems);
     const terms = checkTerms(extras["terms"], doc.cgv_version);
     failIf(terms, problems);
@@ -188,6 +197,17 @@ export async function submitRequest(deps: RequestDeps, kind: RequestKind, bytes:
     await appendLog(deps.pool, { operation, outcome: "REJECTED", error_codes: ["HONEYPOT"] });
     return decoy(base, kind);
   }
+  // Avant toute transaction. Un envoi déjà enregistré n'est pas recontrôlé : son jeton est à usage unique et le rejeu n'écrit rien.
+  if (kind !== "order") {
+    const key = kind === "message" ? ex["idempotency_key"] : (outer["request"] as JsonObject)["idempotency_key"];
+    const known = typeof key === "string" && (await deps.pool.query("SELECT 1 FROM site_idempotency WHERE kind = $1 AND idempotency_key = $2", [kind, key]).then((r) => r.rowCount !== 0, () => false));
+    const challenge = deps.challenge ?? ((token, action) => checkTurnstile(process.env, token, action));
+    const token = typeof ex["turnstile_token"] === "string" ? ex["turnstile_token"] : "";
+    if (!known && !(await challenge(token, kind === "message" ? "contact" : "quote"))) {
+      await appendLog(deps.pool, { operation, outcome: "REJECTED", error_codes: ["CHALLENGE_REFUSED"] });
+      return refuse(base, 403, "CHALLENGE_REFUSED");
+    }
+  }
 
   let client: PoolClient;
   let release: (failed: boolean) => void;
@@ -224,15 +244,20 @@ export async function submitRequest(deps: RequestDeps, kind: RequestKind, bytes:
     const active = await readActiveForUpdate(client);
     if (active === null) return await finish(json(503, { ...base, durable: false, accepted: false, site_status: "CATALOG_UNAVAILABLE", reason: "NO_ACTIVE_GENERATION", error_codes: [], verdict: null }), { operation, outcome: "CATALOG_UNAVAILABLE" });
     const generation: Json = { snapshot: asV1(active.snapshot as unknown as Json), status: active.status };
-    try { new Generation(generation); } catch {
+    let served: Generation;
+    try { served = new Generation(generation); } catch {
       return await finish(json(503, { ...base, durable: false, accepted: false, site_status: "CATALOG_UNAVAILABLE", reason: "ACTIVE_GENERATION_UNREADABLE", error_codes: [], verdict: null }), { operation, outcome: "CATALOG_UNAVAILABLE" });
     }
 
     // (3) Extras contrôlés AVANT toute écriture (règles nommées du contrat).
-    const request = outer["request"] as JsonObject;
-    const c0Bytes = canonicalBytes(request);
-    const key = typeof request["idempotency_key"] === "string" ? request["idempotency_key"] : null;
+    const sent = outer["request"] as JsonObject;
+    const key = typeof sent["idempotency_key"] === "string" ? sent["idempotency_key"] : null;
     let register = await readRegister(client, kind, key);
+    // Q18-035, décision Owner : montants et séquence réécrits par le serveur AVANT le C0 (reprice.ts) ; clé déjà au registre → ceux du reçu gardé.
+    const storedReceipt = register[0] ? (JSON.parse(Buffer.from(register[0].receipt_bytes).toString("utf8")) as JsonObject) : null;
+    const repriced = repriceRequest(kind, sent, served, storedReceipt, nowUtc);
+    const request = repriced.request;
+    const c0Bytes = canonicalBytes(request);
     let verdict = c0Validate(kind, c0Bytes, generation, c0Register(register), nowUtc);
     const fingerprint = extrasFingerprint(ex);
 
@@ -247,7 +272,9 @@ export async function submitRequest(deps: RequestDeps, kind: RequestKind, bytes:
         return await finish(json(httpStatusFor([QUOTE_ONLY_CODE]), { ...base, durable: false, accepted: false, outcome: "REJECTED", error_codes: [QUOTE_ONLY_CODE], superseded_by: {}, verdict: null }), { operation, outcome: "REJECTED", error_codes: [QUOTE_ONLY_CODE] });
       }
       // (4) Montants calculés ICI (jamais ceux du navigateur) : lignes, livraison, totaux.
-      const index = catalogueIndex(active.snapshot);
+      // Libellés et lots : le document SERVI (familles mises de côté retirées), comme les prix lus par `asV1` (revue QA de la lecture tolérante, P2).
+      const served = tolerantRead(active.snapshot);
+      const index = catalogueIndex(served.ok ? served.doc : active.snapshot);
       const eventLines: EventLine[] = [];
       for (const l of c0Lines) {
         const priced = kind === "order" ? true : l["priced"] === true;
@@ -261,10 +288,6 @@ export async function submitRequest(deps: RequestDeps, kind: RequestKind, bytes:
       }
       const delivery = priceDelivery(read.option, read.option === DELIVERY_APPOINTMENT ? doc.delivery_rendez_vous.label : "Livraison incluse", doc.delivery_rendez_vous.amount_ht, doc.tax_rate);
       const amounts = totals(eventLines, delivery, doc.tax_rate);
-      // M05 : un TTC affiché que le serveur ne retrouve pas est refusé, comme un prix falsifié.
-      if (ex["total_ttc"] !== undefined && ex["total_ttc"] !== null && ex["total_ttc"] !== amounts.total_ttc) {
-        return await finish(refuse(base, 409, "PRICE_CHANGED", { superseded_by: {} }), { operation, outcome: "REJECTED", error_codes: ["PRICE_CHANGED"] });
-      }
       const ref = opaqueRef(kind === "order" ? "ORD" : "QR");
       const access = newAccessToken();
       const receipt: JsonObject = { ...receiptC0, receipt_ref: ref, created_at_utc: nowUtc };
@@ -321,7 +344,10 @@ export async function submitRequest(deps: RequestDeps, kind: RequestKind, bytes:
       await enqueueAcknowledgement(client, { eventType: event.event["event_type"] as AckEventType, objectRef: ref, payload: event.event["payload"] as JsonObject, accessToken: access.token });
       if (deps.hooks?.beforeCommit) await deps.hooks.beforeCommit(client);
       await client.query("COMMIT");
-      return await finish(received(base, "RECEIVED", receiptBytes, access.token), { operation, outcome: "RECEIVED", object_ref: ref }, false);
+      // Journal : le cas « prix réécrit » (compte de lignes et séquences ; aucun montant, aucune donnée client).
+      const rewritten = repriced.lines > 0 || repriced.requestSequence !== repriced.servedSequence;
+      return await finish(received(base, "RECEIVED", receiptBytes, access.token), { operation, outcome: "RECEIVED", object_ref: ref,
+        ...(rewritten ? { detail: { repriced: { lines: repriced.lines, request_sequence: repriced.requestSequence, served_sequence: repriced.servedSequence } } } : {}) }, false);
     }
     // Refus ou rejeu du C0 : aucune écriture.
     const settled = await replayOrRefuse(client, base, verdict, register, fingerprint, operation, active.catalogue_sequence, false);

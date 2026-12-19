@@ -41,10 +41,22 @@ test("S13 — chaque variable lue par le code est dans .env.example", () => {
   assert.deepEqual(missing, [], `variables lues par le code mais absentes de .env.example : ${missing.join(", ")}`);
 });
 
-test("S13 — .env.example ne nomme aucune variable que le code ne lit pas", () => {
-  const read = readByCode();
-  const extra = [...listed.keys()].filter((name) => !read.has(name)).sort();
+/**
+ * Seule exception nommée : SITE_WITHDRAWAL_HOLD_POLICY (plafond de retraits retiré, décision Owner #130 du 19/12 ; le code ne la lit plus).
+ * Tolérée tant que le retour vers 0516ddbd est possible ; à retirer, avec sa ligne de .env.example, au train qui suit la pose du 20/12.
+ */
+const TOLERATED_UNREAD = new Set(["SITE_WITHDRAWAL_HOLD_POLICY"]);
+const unreadListed = (names, read) => [...names].filter((name) => !read.has(name) && !TOLERATED_UNREAD.has(name)).sort();
+
+test("S13 — .env.example ne nomme aucune variable que le code ne lit pas (hors l'exception nommée du retour arrière)", () => {
+  const extra = unreadListed(listed.keys(), readByCode());
   assert.deepEqual(extra, [], `variables de .env.example que le code ne lit pas : ${extra.join(", ")}`);
+});
+
+test("S13 — l'exception ne couvre que SITE_WITHDRAWAL_HOLD_POLICY : toute autre variable non lue fait toujours échouer", () => {
+  assert.deepEqual([...TOLERATED_UNREAD], ["SITE_WITHDRAWAL_HOLD_POLICY"]);
+  const read = new Set(["SITE_ENV"]);
+  assert.deepEqual(unreadListed(["SITE_ENV", "SITE_WITHDRAWAL_HOLD_POLICY", "SITE_AUTRE_INVENTEE"], read), ["SITE_AUTRE_INVENTEE"]);
 });
 
 test("S13 — aucune valeur réelle : pas de secret, pas de mot de passe, pas d'adresse de serveur", () => {

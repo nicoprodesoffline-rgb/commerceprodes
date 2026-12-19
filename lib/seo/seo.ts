@@ -94,7 +94,7 @@ export function nonEmptyCategories(categories: readonly SitemapCategory[], famil
 export function sitemapUrls(origin: string | null, categories: readonly SitemapCategory[], families: readonly SitemapFamily[], pages: readonly SitemapPage[]): string[] {
   if (origin === null) return [];
   const filled = nonEmptyCategories(categories, families);
-  const paths = new Set<string>(["/"]);
+  const paths = new Set<string>(["/", "/catalogue"]);
   for (const category of categories) if (filled.has(category.category_key) && category.hidden !== true) paths.add(categoryPath(category.category_key));
   for (const family of families) paths.add(familyPath(family.slug));
   for (const page of pages) paths.add(editorialPath(page.slug));

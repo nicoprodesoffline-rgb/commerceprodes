@@ -178,7 +178,7 @@ async function activateOverHttp(caseId) {
   return c;
 }
 
-const CONTACT = { organisation_name: "STAGING_FIXTURE Mairie Exemple", contact_name: "STAGING_FIXTURE Contact", email: "achats@example.invalid", phone: null };
+const CONTACT = { organisation_name: "STAGING_FIXTURE Mairie Exemple", contact_name: "STAGING_FIXTURE Contact", email: "achats@example.invalid", phone: "04 00 00 00 00" };
 const key = (p) => `${p}-bc3-${Math.random().toString(36).slice(2, 14)}`;
 
 function orderFrom(pv, overrides = {}) {
@@ -371,7 +371,10 @@ describe("BC3 — boutique sur génération ACTIVE réelle (base SITE, receiver 
     test("base fiscale : la génération déclare HT, le site peut le dire (pied de page, accueil) ; la règle inverse est dans basis.ui", async () => {
       const home = await get("/");
       assert.doesNotMatch(home.text, /data-testid="footer-basis"|Montant indicatif/, "le pied de page ne répète plus de mention fiscale");
-      assert.match(home.text, /Prix HT/);
+      // Q18-007 : la ligne de réassurance ne porte plus que le nombre servi (ni horaires, ni « Prix HT ») ; l'accueil dit toujours HT sur le prix de la carte.
+      assert.match(home.text, /data-testid="trust-bar"[^>]*><li>1 référence au catalogue<\/li><\/ul>/);
+      assert.doesNotMatch(home.text, /Prix HT/);
+      assert.match(home.text, /<small>HT<\/small>/);
       assert.doesNotMatch(home.text, /Les prix et la base fiscale sont précisés sur le devis/);
       assert.doesNotMatch(home.text, /data-testid="universe-bar"/, "aucune page publiée : la barre d'univers n'affiche rien (pas même un cadre vide)");
       const faq = await get("/faq");
@@ -406,10 +409,17 @@ describe("BC3 — boutique sur génération ACTIVE réelle (base SITE, receiver 
       const body = JSON.parse(found.text);
       assert.ok(body.results.length >= 1 && body.results.length <= 8);
       assert.equal(body.results[0].slug, "chaise-demo");
-      assert.deepEqual(Object.keys(body.results[0]).sort(), ["category", "imageSha", "name", "priceText", "slug"], "rien d'autre que ce qui est publié et affiché");
+      // V5, 01 §2.3 : `href` n'est pas une donnée nouvelle, c'est l'adresse de la fiche calculée par le SITE (la famille, ou CET article pour une référence exacte publiée).
+      assert.deepEqual(Object.keys(body.results[0]).sort(), ["category", "href", "imageSha", "name", "priceText", "slug"], "rien d'autre que ce qui est publié et affiché");
+      for (const r of body.results) assert.equal(r.href, `/famille/${r.slug}`, "recherche par mots : la fiche de la famille, jamais une adresse externe");
       const ref = await get("/api/site/search?q=PI-00000001R");
       assert.equal(JSON.parse(ref.text).results[0].slug, "chaise-demo");
-      for (const q of ["PI-000001", "pi-000001", "PI-1"]) assert.equal(JSON.parse((await get(`/api/site/search?q=${q}`)).text).results[0]?.slug, "chaise-demo", `forme courte ${q}`);
+      assert.equal(JSON.parse(ref.text).results[0].href, "/famille/chaise-demo?article=PI-00000001R", "référence exacte publiée : la fiche ouverte sur CET article (01 §2.3)");
+      for (const q of ["PI-000001", "pi-000001", "PI-1"]) {
+        const short = JSON.parse((await get(`/api/site/search?q=${q}`)).text).results[0];
+        assert.equal(short?.slug, "chaise-demo", `forme courte ${q}`);
+        assert.equal(short?.href, "/famille/chaise-demo?article=PI-00000001R", `forme courte ${q} : l'adresse garde la clé longue publiée`);
+      }
       assert.equal(JSON.parse((await get("/api/site/search?q=PI-999999")).text).results.length, 0, "forme courte inconnue : aucun résultat");
       const evil = await get(`/api/site/search?q=${encodeURIComponent('<script>alert(1)</script>"><img src=x onerror=alert(2)>')}`);
       assert.equal(evil.status, 200);
@@ -659,8 +669,8 @@ describe("BC3 — boutique sur génération ACTIVE réelle (base SITE, receiver 
     });
   });
 
-  // ── 3. Identité et CART_STALE réel (F_IDENTITY gen_a → gen_b → gen_c) ──────
-  describe("3 — F_IDENTITY : CART_STALE / CATALOG_CHANGED réels après activation d'une nouvelle génération par BC2, puis registre d'identité", () => {
+  // ── 3. Identité et changement de génération (F_IDENTITY gen_a → gen_b → gen_c) ──
+  describe("3 — F_IDENTITY : montants du serveur après activation d'une nouvelle génération par BC2, puis registre d'identité", () => {
     let pvA;
     before(async () => {
       await resetDb();
@@ -668,20 +678,33 @@ describe("BC3 — boutique sur génération ACTIVE réelle (base SITE, receiver 
       pvA = (await preview([{ public_item_key: "PI-000000JSY", variant_axes: { modele: "A" }, quantity: 4 }])).json;
     });
 
-    test("panier composé sur la génération 1, génération 2 activée par BC2 → commande CART_STALE, devis chiffré CATALOG_CHANGED, 0 ligne", async () => {
+    // 76cea255 (Q18-035, décision Owner) → avant : 409 CART_STALE / CATALOG_CHANGED et 0 ligne ; désormais la demande est acceptée, et le serveur
+    // réécrit la séquence et les montants. Le navigateur envoie ici un prix FAUX : aucun de ses montants ne doit se retrouver au reçu.
+    test("panier composé sur la génération 1, génération 2 activée par BC2 → commande et devis acceptés aux montants du serveur, jamais ceux du navigateur", async () => {
       assert.equal(pvA.catalogue_sequence, 1);
       assert.equal(pvA.lines[0].selection.unit_amount, "41.00");
       await activateOverHttp("F_IDENTITY.activate_gen_b_same_keys");
       const pvB = (await preview([{ public_item_key: "PI-000000JSY", variant_axes: { modele: "A" }, quantity: 4 }])).json;
       assert.equal(pvB.catalogue_sequence, 2, "l'aperçu suit la nouvelle ACTIVE (le client compare à sa génération vue)");
-      const o = await post("/api/site/order", orderFrom(pvA));
-      assert.equal(o.status, 409);
-      assert.deepEqual(o.json.error_codes, ["CART_STALE"]);
-      const q = await post("/api/site/quote", quoteFrom(pvA));
-      assert.equal(q.status, 409);
-      assert.deepEqual(q.json.error_codes, ["CATALOG_CHANGED"]);
-      assert.equal(Number(await scalar("SELECT count(*) FROM site_order")) + Number(await scalar("SELECT count(*) FROM site_quote_request")), 0);
-      // Reconfirmation sur la génération 2 : acceptée.
+      const expected = [pvB.lines[0].selection.unit_amount, pvB.lines[0].line_total];
+      assert.notEqual(expected[0], "1.00");
+      const forged = orderFrom(pvA);
+      forged.lines = forged.lines.map((l) => ({ ...l, unit_amount: "1.00", line_total: "4.00" }));
+      forged.total_amount = "4.00";
+      const o = await post("/api/site/order", forged);
+      assert.equal(o.status, 200, o.text.slice(0, 200));
+      assert.equal(o.json.outcome, "RECEIVED");
+      assert.equal(o.json.receipt.catalogue_sequence, 2, "génération servie");
+      assert.deepEqual([o.json.receipt.lines[0].unit_amount, o.json.receipt.lines[0].line_total], expected);
+      assert.equal(o.json.receipt.total_amount, pvB.total_amount);
+      const asked = quoteFrom(pvA);
+      asked.lines = asked.lines.map((l) => ({ ...l, displayed: { ...l.displayed, unit_amount: "1.00" } }));
+      const q = await post("/api/site/quote", asked);
+      assert.equal(q.status, 200, q.text.slice(0, 200));
+      assert.deepEqual([q.json.receipt.lines[0].priced, q.json.receipt.lines[0].unit_amount], [true, expected[0]], "le reçu de devis porte le prix unitaire du serveur");
+      assert.equal(Number(await scalar("SELECT count(*) FROM site_order")), 1);
+      assert.equal(Number(await scalar("SELECT count(*) FROM site_quote_request")), 1);
+      // Un envoi composé sur la génération 2 est accepté tel quel.
       const ok = await post("/api/site/order", orderFrom(pvB));
       assert.equal(ok.status, 200, ok.text.slice(0, 200));
       assert.equal(ok.json.outcome, "RECEIVED");

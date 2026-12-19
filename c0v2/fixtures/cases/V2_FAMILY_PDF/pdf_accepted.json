@@ -1,0 +1,26 @@
+{
+  "case_id": "V2_FAMILY_PDF.pdf_accepted",
+  "data_label": "STAGING_FIXTURE",
+  "function": "evaluate_family_pdf_preview",
+  "input": {
+    "keyring": {
+      "$doc": "keys/test_keyring.json"
+    },
+    "now_utc": "2026-11-17T07:00:00Z",
+    "preview": {
+      "$bytes": "documents/V2_FAMILY_PDF/content_pdf_accepted.json"
+    },
+    "stored_media": [
+      {
+        "sha256": "20992dad3fef3b12baee2cd2761d6481399b50a1d4b21cfcb778309c05416a3b",
+        "size": 132
+      }
+    ],
+    "transport": {
+      "key_id": "c0-test-publish-02",
+      "signature": "cde85146bf3282de5787db1ffbc6c26a3154b03e3fb75f0dd84132fcbec6b1ba"
+    }
+  },
+  "notes": "The sheet of a product being typed, with the layout the operator is looking at.",
+  "scenario": "V2_FAMILY_PDF"
+}

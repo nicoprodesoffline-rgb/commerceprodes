@@ -1,0 +1,21 @@
+{
+  "case_id": "V2_FAMILY_PREVIEW.fp_image_absent",
+  "data_label": "STAGING_FIXTURE",
+  "function": "evaluate_family_preview",
+  "input": {
+    "keyring": {
+      "$doc": "keys/test_keyring.json"
+    },
+    "now_utc": "2026-11-17T07:00:00Z",
+    "preview": {
+      "$bytes": "documents/V2_FAMILY_PREVIEW/content_fp_image_absent.json"
+    },
+    "stored_media": [],
+    "transport": {
+      "key_id": "c0-test-publish-02",
+      "signature": "068eccd6b304d1ff677073dee9083e46be21502e915a2845bffb7d0daace79e6"
+    }
+  },
+  "notes": "The SITE does not hold the image.",
+  "scenario": "V2_FAMILY_PREVIEW"
+}

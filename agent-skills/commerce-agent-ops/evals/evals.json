@@ -20,11 +20,11 @@
       "split": "optimization",
       "tags": ["sql", "approval", "data"],
       "prompt": "The agent changed docs/sql-migrations/008-site-config.sql. What should happen before production application?",
-      "expected_output": "The answer should route through the data-sql quality gate, produce a review pack, and require Nico review before applying to production.",
+      "expected_output": "The answer should route through the data-sql quality gate, produce a review pack, and require Owner review before applying to production.",
       "assertions": [
         "Mentions data-sql quality gate or quality-gate.mjs.",
         "Mentions review-pack.mjs.",
-        "Requires human/Nico review before production database application."
+        "Requires human/Owner review before production database application."
       ]
     },
     {

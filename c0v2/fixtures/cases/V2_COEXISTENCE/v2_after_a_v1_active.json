@@ -75,7 +75,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "b584b4a95b27f26eab10ef20e465ba0fc56893005d6870c2f2667097f7bbac8f"
+      "signature": "8bc2f11f8b1ed68a18a605b4c9ebd0884e14883f8e227858afd8bf0cb5422ad8"
     }
   },
   "notes": "The first v2 catalogue takes a v1 generation as its base (sequence, digest, explained withdrawals).",

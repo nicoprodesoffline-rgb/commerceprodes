@@ -1,7 +1,7 @@
 {
   "factory_repo": "nicoprodesoffline-rgb/prodes-data-factory-poc",
-  "branch": "main",
-  "archived_from_sha": "e873d151a2516e9b4e35490aa5b4fbcc2577eb48",
+  "branch": "Factory integ/2012-final (NON FUSIONNÉ en main ; deux PASS QA-BACKEND et QA-BACKEND-2 selon EC Factory) — provisoire, recopie finale au SHA de dimanche 10 h",
+  "archived_from_sha": "3c3daef67efb4de7f86c969f4c65bec4ea540eb6",
   "archive_paths": [
     "c0v2/README.md",
     "c0v2/fixtures",
@@ -12,5 +12,5 @@
     "c0v2/ts/tsconfig.json",
     "docs/contracts/c0_site_v2.md"
   ],
-  "note": "Copie sans modification (contrat v2), prise sur main de la Factory après la fusion de la PR 246 (retention_days de 0 à 365, 0 = aucune fiche gardée). La v1 (c0/) est intacte."
+  "note": "Copie sans modification (contrat v2) prise sur 3c3daef67, non fusionné : contient le main 5cd124d2f et 1d8c4cf46 (avenant Q18-062 855a2117f, jeu A3), plus Q18-012 (aperçu PDF de la fiche d'un produit en cours de saisie, site_content_preview_family_pdf.v1). 388 fichiers des chemins archivés comparés octet par octet par git show, sans fetch ni checkout. La v1 (c0/) reste au main 5cd124d2f (zéro écart avec 3c3daef67). Recopies précédentes : 1d8c4cf46 (Q18-062 + A3), 5cd124d2f (main), a909e8bb8 (candidat #781), ab4fcf759 (snapshot.ts seul), ee4a7f8e1 (commercial_state)."
 }

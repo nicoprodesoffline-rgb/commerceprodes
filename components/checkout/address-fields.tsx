@@ -15,13 +15,13 @@ const FIELDS: [keyof AddressDraft, string, number, string, boolean][] = [
   ["city", "Ville", 100, "address-level2", true],
 ];
 
-export function AddressFields({ prefix, legend, value, onChange, error, showError }: { prefix: string; legend: string; value: AddressDraft; onChange: (a: AddressDraft) => void; error: string | undefined; showError: boolean }) {
+export function AddressFields({ prefix, legend, value, onChange, error, showError, nameLabel }: { nameLabel?: string | undefined; prefix: string; legend: string; value: AddressDraft; onChange: (a: AddressDraft) => void; error: string | undefined; showError: boolean }) {
   return (
     <fieldset className="grid gap-4 sm:grid-cols-2" data-testid={`${prefix}-address`}>
       <legend className="mb-2 text-lg font-semibold">{legend}</legend>
       {FIELDS.map(([f, label, max, auto, required]) => (
         <div key={f} className={f === "line1" || f === "line2" ? "sm:col-span-2" : undefined}>
-          <label htmlFor={`f-${prefix}-${f}`} className="block text-sm font-medium">{label}{required && <span aria-hidden="true"> *</span>}</label>
+          <label htmlFor={`f-${prefix}-${f}`} className="block text-sm font-medium">{f === "name" && nameLabel ? nameLabel : label}{required && <span aria-hidden="true"> *</span>}</label>
           <input
             id={`f-${prefix}-${f}`}
             name={`${prefix}_${f}`}

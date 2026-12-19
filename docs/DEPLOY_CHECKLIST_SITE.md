@@ -17,9 +17,8 @@ du SITE sans GO propriétaire). À rejouer à chaque déploiement, résultat con
 ## 2. Configuration du receiver
 
 - [ ] `SITE_ENV=production` (hors staging).
-- [ ] `SITE_WITHDRAWAL_HOLD_POLICY.max_withdrawals_without_release` = **entier décidé par le propriétaire**
-      (`REQUIRES_OWNER_DECISION`, DF-0090 ; aucune valeur par défaut). `null` hors staging : le serveur **refuse de
-      démarrer** (`DÉMARRAGE REFUSÉ`, code 1) — vérifier au premier démarrage que ce message est absent du journal.
+- `SITE_WITHDRAWAL_HOLD_POLICY` : plus exigée (plafond de retraits retiré, décision Owner #130 du 19/12, C0 §8.4). La variable
+  peut rester posée ; elle est ignorée, et l'ancien site 0516ddbd l'exige.
 - [ ] `SITE_KEYRING_PATH` : trousseau de production hors Git, lisible par le seul compte du service ; aucune entrée
       `TEST_SECRET_NOT_FOR_PRODUCTION`. Isolation / Ed25519 : `REQUIRES_OWNER_DECISION` (Factory
       `docs/operations/SITE_ACK_SECRET_ISOLATION.md`, DF-0093).

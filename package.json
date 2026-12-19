@@ -9,7 +9,7 @@
     "test:nav:unit": "node --test tests/nav/*.test.mjs",
     "test:nav": "npm run c0:build && next build && node --test --test-concurrency=1 tests/nav/*.test.mjs tests/nav/navigation.http.mjs tests/nav/seo.http.mjs",
     "test:content": "npm run c0:build && next build && node --test --test-concurrency=1 tests/nav/*.test.mjs tests/http/site-content.test.mjs tests/http/site-merchandising.test.mjs",
-    "test:nav:ui": "node --test --test-concurrency=1 tests/nav/menu.ui.mjs",
+    "test:nav:ui": "node --test --test-concurrency=1 tests/nav/menu.ui.mjs tests/ui/entete-recherche.ui.mjs",
     "test:http": "node --test tests/http/site.test.mjs",
     "test:storefront": "npm run bc2:build && SITE_TEST_DATABASE_URL=${SITE_TEST_DATABASE_URL:-postgres://prodes_site:local-dev-only@localhost:54318/prodes_site_bc3_test} SITE_TEST_PORT=${SITE_TEST_PORT:-3361} node --test --test-concurrency=1 tests/http/storefront.test.mjs",
     "test:ui": "npm run c0:build && npm run bc2:build && SITE_TEST_DATABASE_URL=${SITE_TEST_DATABASE_URL:-postgres://prodes_site:local-dev-only@localhost:54318/prodes_site_order_flow_test} node --test --test-concurrency=1 tests/ui/storefront.ui.mjs",
@@ -35,6 +35,7 @@
     "test:e2e:flow": "npm run c0:build && npm run bc2:build && node --test --test-concurrency=1 tests/e2e/order-flow.ui.mjs",
     "test:basis:ui": "npm run c0:build && node --test --test-concurrency=1 tests/basis/basis.ui.mjs tests/basis/escape.ui.mjs",
     "accounts:build": "tsc -p tsconfig.accounts.json",
+    "accounts:purge": "npm run accounts:build && node scripts/accounts/purge.mjs",
     "test:accounts": "npm run accounts:build && SITE_TEST_DATABASE_URL=${SITE_TEST_DATABASE_URL:-postgres://prodes_site:local-dev-only@localhost:54318/prodes_site_accounts_test} node --test --test-concurrency=1 tests/accounts.test.mjs tests/accounts/*.test.mjs"
   },
   "engines": {

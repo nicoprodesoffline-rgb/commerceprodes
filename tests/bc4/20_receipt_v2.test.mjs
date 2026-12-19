@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { ROOT, activate, businessCase, enc, newPool, resetDb } from "./helpers.mjs";
+import { ROOT, activate, businessCase, enc, newPool, resetDb, siteRequest } from "./helpers.mjs";
 
 const requireBuild = createRequire(import.meta.url);
 const build = (rel) => requireBuild(join(ROOT, ".bc4-build", rel));
@@ -40,8 +40,8 @@ async function send(kind, body) {
   assert.equal(r.status, 200, JSON.stringify(parsed).slice(0, 300));
   return parsed;
 }
-const newQuote = (n) => send("quote_request", { request: { ...JSON.parse(Buffer.from(businessCase("F_QUOTE_ORDER.quote_priced").bytes).toString("utf8")), idempotency_key: `quote:c5p:${n}` }, extras: { commerce_sequence: 1, privacy_notice: "m1" } });
-const newMessage = (n) => send("message", { extras: { idempotency_key: `message:c5p:${n}`, commerce_sequence: 1, privacy_notice: "m1", contact: { organisation: "", name: "Camille Exemple", email: "camille@val-fictif.example", phone: "" }, message: "Une question d'essai.", product: null } });
+const newQuote = (n) => send("quote_request", { request: { ...siteRequest("F_QUOTE_ORDER.quote_priced"), idempotency_key: `quote:c5p:${n}` }, extras: { commerce_sequence: 1, privacy_notice: "m1" } });
+const newMessage = (n) => send("message", { extras: { idempotency_key: `message:c5p:${n}`, commerce_sequence: 1, privacy_notice: "m1", contact: { organisation: "", name: "Camille Exemple", email: "camille@val-fictif.example", phone: "04 00 00 00 00" }, message: "Une question d'essai.", product: null } });
 const post = async (fn, body) => {
   const r = await fn({ pool }, enc(body));
   const type = r.headers["content-type"] ?? "";

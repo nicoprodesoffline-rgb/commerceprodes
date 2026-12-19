@@ -1,0 +1,13 @@
+{
+  "activated_at_utc": "2026-11-17T06:30:00Z",
+  "active_digest": "171da5fd4b762123197d7cdf8200d4b582950de9e1611115ab684c4225dffc4c",
+  "catalogue_sequence": 2,
+  "contract_version": "site_activation.v1",
+  "key_id": "c0-test-ack-01",
+  "outcome": "ACTIVATED",
+  "payload_sha256": "cfcb97c4f053f9bec2c38584daeb69c8ebebeae456a4cbbca082a2821c7f80a8",
+  "projection_id": "PRJ-v2-ready",
+  "publication_id": "PUB-v2-ready",
+  "scope_key": "prodes.site.public.staging",
+  "signature": "e0a934e0e208ee1c039143a81c27012462723692ce8ac07580f680c7076d57f4"
+}

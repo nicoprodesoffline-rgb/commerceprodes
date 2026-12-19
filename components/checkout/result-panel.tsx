@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { codeMessage, reportCodes } from "@/components/site/codes";
 import { ReceiptDetails } from "@/components/checkout/receipt-details";
+import { ReceiptAmounts } from "@/components/checkout/receipt-amounts";
 import { money } from "@/components/site/format";
 import type { Outcome } from "@/components/checkout/submit";
 
@@ -34,13 +35,8 @@ export function ResultPanel({ outcome, onRetry, cartKept = false, cartOrderable 
           Référence : <span className="break-all font-mono font-semibold" data-testid="receipt-ref">{outcome.ref}</span>
         </p>
         {outcome.number && <p className="mt-1">Numéro : <span className="font-mono font-semibold" data-testid="receipt-number">{outcome.number}</span></p>}
-        {outcome.amounts && (
-          <p className="mt-1 text-sm" data-testid="receipt-amounts">
-            Total hors taxes {money(outcome.amounts.total_ht)} · TVA {money(outcome.amounts.total_tva)} · <strong>Total toutes taxes comprises {money(outcome.amounts.total_ttc)}</strong>
-            {outcome.amounts.excludes_quote_lines ? " (hors lignes sur devis)" : ""}
-          </p>
-        )}
-        {outcome.delivery && outcome.delivery.option === "rendez_vous" && <p className="mt-1 text-sm" data-testid="receipt-delivery">{outcome.delivery.label} : {money(outcome.delivery.amount_ht)} HT.</p>}
+        {outcome.amounts && <ReceiptAmounts amounts={outcome.amounts} delivery={outcome.delivery} lines={outcome.receipt?.lines ?? []} totalAmount={outcome.receipt?.total_amount} />}
+        {!outcome.amounts && outcome.delivery && outcome.delivery.option === "rendez_vous" && <p className="mt-1 text-sm" data-testid="receipt-delivery">{outcome.delivery.label} : {money(outcome.delivery.amount_ht)} HT.</p>}
         <p className="mt-1 text-sm text-ink-2">
           {message ? "Votre message est enregistré ; nous vous répondons rapidement."
             : quote

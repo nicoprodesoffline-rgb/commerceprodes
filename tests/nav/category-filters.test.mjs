@@ -38,7 +38,7 @@ test("filtres : cases à cocher natives, nombre de familles, une pastille par nu
   assert.match(html, /name="coloris" checked="" value="Noir"/);
   assert.match(html, /name="type" checked="" value="Banc"/);
   assert.doesNotMatch(html, /name="type" checked="" value="Table"/);
-  assert.match(html, /Noir<\/span><span class="text-ink-3">\(2\)<\/span>/);
+  assert.match(html, /Noir<\/span><span class="text-ink-3">2<\/span>/); // V5, 01 §5.2 : le nombre de familles seul, aligné à droite
   assert.match(html, /<legend[^>]*>Coloris<\/legend>/);
   assert.equal([...html.matchAll(/aria-hidden="true" class="h-4 w-4[^"]*"/g)].length, 3, "Noir, Rouge et Blanc ont une pastille ; « Inconnu » n'en a pas ; aucune sur Type");
   assert.match(html, />Inconnu<\/span>/);

@@ -7,11 +7,12 @@ const { buildFamilyPdf, MAX_PDF_BYTES } = await import('../../lib/site-pdf/rende
 const { fingerprint, printableText, filename, selectPhotos } = await import('../../lib/site-pdf/model.ts');
 const text = bytes => { const r = spawnSync('pdftotext', ['-layout', '-', '-'], { input: bytes }); assert.equal(r.status, 0, r.stderr?.toString()); return r.stdout.toString(); };
 const photo = (sha, bytes, mime = 'image/png') => ({ sha256: sha, mime, size: bytes.length, load: async () => bytes });
-test('PDF relisible, blocs dans l’ordre demandé, nom toujours présent', async () => {
+// Maquette 09 (accord EC du 13/12) : l'essentiel est en haut et le contact dans le pied ; l'ordre demandé est celui des sections du corps.
+test('PDF relisible, sections du corps dans l’ordre demandé, contact dans le pied, nom toujours présent', async () => {
   const d = input(); d.layout.blocks = ['coordonnees', 'prix', 'caracteristiques', 'description'];
   const { bytes } = await buildFamilyPdf(d); assert.equal(bytes.subarray(0, 4).toString(), '%PDF');
   const out = text(bytes); let previous = -1;
-  for (const s of ['Banc Exemple', 'Contact Exemple', '123,45', 'Bois Exemple', 'Description Exemple']) { const i = out.indexOf(s); assert.ok(i > previous, s); previous = i; }
+  for (const s of ['Banc Exemple', '123,45', 'Conditions commerciales', 'Caractéristiques techniques', 'Description Exemple', 'Contact Exemple']) { const i = out.indexOf(s); assert.ok(i > previous, s); previous = i; }
   assert.match(out, /au 3 janvier 2027/); assert.match(out, /prix susceptible d'évoluer/);
 });
 test('blocs absents et prix absent ne sont jamais imprimés', async () => {

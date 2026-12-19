@@ -68,7 +68,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "a2764bb078f54152a4bb3b2cbfcb41dcad8ee487e203df67fc241ede57b12f2e"
+      "signature": "8ec4c2d09b408429a72f3575ec30efe31a889e767c5ed152e257128879c6f910"
     }
   },
   "notes": "The lead time is 120 characters at most, as typed in the Factory.",

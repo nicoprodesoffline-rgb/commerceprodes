@@ -1,0 +1,12 @@
+{
+ "case_id": "site_events.publication.v1.part_1_of_2",
+ "note": "première de deux parties",
+ "event_text": "{\"catalogue_sequence\":7,\"contract_version\":\"site_events.publication.v1\",\"created_at_utc\":\"2026-12-18T10:00:00Z\",\"event_id\":\"EV-SA-39ff0a5470b1\",\"event_type\":\"catalogue.set_aside\",\"event_version\":1,\"idempotency_key\":\"catalogue.set_aside:s7.513511fed15e7b0403fa77a809d6afe0.1\",\"object_ref\":\"s7.513511fed15e7b0403fa77a809d6afe0.1\",\"payload\":{\"entries\":[{\"family_key\":\"PF-00000035E\",\"public_item_keys\":[\"PI-00000069X\"],\"rule\":\"family.slug\"},{\"family_key\":\"PF-000000365\",\"public_item_keys\":[\"PI-0000006AP\"],\"rule\":\"family.name\"}],\"list_sha256\":\"513511fed15e7b0403fa77a809d6afe0a5a2e106c6120206fe1f407a10274f10\",\"part\":1,\"parts\":2,\"payload_sha256\":\"2a998fb3f96ea5e5d7bc69ae552931d8b9a28d441a3f2c72cd909c1f3cbcaec8\",\"total_families\":3},\"payload_digest\":\"39ff0a5470b1b3ab38123fbc49154c0f612c13ddf87cc7853ed92c3f8ffcf69f\"}",
+ "consumed": [],
+ "expected": {
+  "accepted": true,
+  "outcome": "APPLY",
+  "error_codes": [],
+  "rules": []
+ }
+}

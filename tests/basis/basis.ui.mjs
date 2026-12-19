@@ -13,6 +13,11 @@ const { chromium } = require("playwright");
 const UNQ_ITEM = "PI-000000358";
 const NO_TAX_JARGON = /base fiscale|bases? (?:fiscales? )?différentes?|non précisée|inconnue|\bTTC\b|TVA/i;
 
+/** V5 (02 §9.1) : à 1, la ligne de prix n'écrit plus de sous-total ; on attend le marqueur de la réponse du serveur pour `quantity`, pas un texte (même aide que storefront.ui). */
+function quoted(page, quantity = 1) {
+  return page.locator(`[data-testid="qty-price"][data-quote-state="line"][data-quote-quantity="${quantity}"]`).waitFor({ state: "attached" });
+}
+
 let browser;
 before(async () => {
   writeBasisFixture();
@@ -34,17 +39,24 @@ describe("base fiscale — jamais affirmée sans la donnée, HT déclaré conser
   test("fiche : la variante HT dit HT, la variante sans base déclarée n'en dit rien", async () => {
     await withServer(FIXTURE, async () => {
       const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR" })).newPage();
+      // V5 (02 §9.1) : à 1, le grand prix porte le montant (prix unique : pas de grille) ; dès 2, le sous-total du serveur. Chacun dit HT, ou rien.
       await page.goto(`${BASE}/famille/${FAMILY_SLUG}?article=${HT_ITEM}`);
-      await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
-      assert.match(await page.getByTestId("qty-price").innerText(), /13,00\s€\sHT l'unité, soit 13,00\s€\sHT pour la ligne/);
-      assert.match(await page.locator("main table").first().innerText(), /13,00\s€\sHT/);
+      await quoted(page);
+      assert.match(await page.getByTestId("product-price").innerText(), /^13,00\s€\s*HT$/, "base déclarée HT : le prix la dit");
+      await page.locator("input[type=text]").first().fill("2");
+      await quoted(page, 2);
+      assert.match(await page.getByTestId("qty-price").innerText(), /^Pour 2 : 26,00\s€\sHT$/, "base déclarée HT : le sous-total la dit aussi");
       assert.equal(await page.getByText("Variantes proposées").count(), 0, "plus de tableau des variantes : les sélecteurs suffisent");
       await page.goto(`${BASE}/famille/${FAMILY_SLUG}?article=${UNQ_ITEM}`);
-      await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+      await quoted(page);
+      const head = await page.getByTestId("product-price").innerText();
+      assert.match(head, /^12,00\s€$/);
+      assert.doesNotMatch(head, /\bHT\b|TTC/, "base non déclarée : aucun HT ni TTC affirmé");
+      await page.locator("input[type=text]").first().fill("2");
+      await quoted(page, 2);
       const qty = await page.getByTestId("qty-price").innerText();
-      assert.match(qty, /12,00\s€/);
-      assert.doesNotMatch(qty, /\bHT\b|TTC/, "base non déclarée : aucun HT ni TTC affirmé");
-      assert.doesNotMatch(await page.locator("main table").first().innerText(), /\bHT\b/);
+      assert.match(qty, /^Pour 2 : 24,00\s€$/);
+      assert.doesNotMatch(qty, /\bHT\b|TTC/, "base non déclarée : le sous-total n'affirme rien non plus");
       await assertNoInventedBasis(page, "fiche sans base déclarée");
       await page.context().close();
     }, { now: "2026-10-20T07:00:00Z", file: FILE });
@@ -55,9 +67,10 @@ describe("base fiscale — jamais affirmée sans la donnée, HT déclaré conser
       const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR" })).newPage();
       for (const [key, qty] of [[UNQ_ITEM, 2], [HT_ITEM, 3]]) {
         await page.goto(`${BASE}/famille/${FAMILY_SLUG}?article=${key}`);
-        await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+        await quoted(page);
         await page.locator("input[type=text]").first().fill(String(qty));
-        await page.getByTestId("qty-price").getByText(new RegExp(`^Pour ${qty} : .*pour la ligne`)).waitFor();
+        await quoted(page, qty);
+        assert.match(await page.getByTestId("qty-price").innerText(), new RegExp(`^Pour ${qty} : [\\d\\s,]+\\s€`), "le sous-total de la ligne est chiffré avant l'ajout");
         await page.getByRole("button", { name: "Ajouter au panier" }).click();
         await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
       }
@@ -82,7 +95,7 @@ describe("base fiscale — jamais affirmée sans la donnée, HT déclaré conser
       const page = await ctx.newPage();
       for (const key of [UNQ_ITEM, HT_ITEM]) {
         await page.goto(`${BASE}/famille/${FAMILY_SLUG}?article=${key}`);
-        await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+        await quoted(page);
         await page.getByRole("button", { name: "Ajouter au panier" }).click();
         await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
       }
@@ -132,19 +145,30 @@ describe("la base fiscale n'est affirmée que si la génération la déclare (S1
   });
 });
 
-describe("pastilles de couleur du sélecteur de variantes (S1-A)", () => {
-  test("l'axe « Couleur » montre une pastille décorative devant chaque nom connu ; le texte reste ; l'axe « Taille » n'en a pas", async () => {
+// Décision de l'Owner du 18/11 (9f17acc4, 4.27 N3, factory #112) : le site ne devine plus aucune teinte d'après le nom ; la pastille vient SEULEMENT de la caractéristique
+// « Pastille » publiée. Une fixture C0 v1 ne peut pas la publier (c0/ts/src/snapshot.ts, clés exactes de l'article : aucune caractéristique) : ici, aucune pastille.
+// La règle S1-A du 31/10 (table générique de couleurs) est remplacée. Le cas « Pastille publiée → pastille » est couvert par tests/nav/color-swatch.test.mjs ;
+// ce test est le pendant navigateur de color-swatch.test.mjs:215 (« seule une valeur sans Pastille publiée reste en texte »).
+describe("pastilles du sélecteur de variantes : jamais devinées d'après le nom (décision de l'Owner du 18/11, 4.27 N3)", () => {
+  test("sans « Pastille » publiée, aucune pastille sur aucun axe ; Rouge et Bleu restent écrits en clair dans l'axe « Couleur » ; l'axe « Taille » n'en a pas", async () => {
     await withServer(FIXTURE, async () => {
       const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR" })).newPage();
       await page.goto(`${BASE}/famille/${FAMILY_SLUG}`);
-      const color = page.locator("fieldset", { hasText: "Couleur" }).first();
+      const selector = page.getByTestId("variant-selector");
+      const color = selector.locator("fieldset", { hasText: "Couleur" }).first();
       await color.waitFor();
-      const swatches = color.locator('span[aria-hidden="true"][style*="background-color"]');
-      assert.ok((await swatches.count()) >= 2, "une pastille par couleur connue (rouge, bleu)");
-      assert.match(await color.innerText(), /Rouge/);
-      assert.match(await color.innerText(), /Bleu/);
-      const size = page.locator("fieldset", { hasText: "Taille" }).first();
-      assert.equal(await size.locator('span[aria-hidden="true"][style*="background-color"]').count(), 0, "aucune pastille sur un axe qui n'est pas une couleur");
+      // Une pastille se peint en style en ligne : background-image depuis 4.27, background-color avant. Ni l'un ni l'autre, nulle part dans le sélecteur.
+      const painted = '[style*="background"]';
+      assert.equal(await selector.locator(painted).count(), 0, "aucune teinte devinée d'après « rouge » ou « bleu »");
+      for (const name of ["Rouge", "Bleu"]) {
+        const option = color.locator("label").filter({ hasText: name });
+        assert.equal(await option.count(), 1, `${name} : une option`);
+        assert.equal((await option.innerText()).trim(), name, `${name} écrit en clair dans son option`);
+        assert.equal(await option.locator(".sr-only", { hasText: name }).count(), 0, `${name} : texte visible, pas réservé au lecteur d'écran d'une pastille seule`);
+      }
+      const size = selector.locator("fieldset", { hasText: "Taille" }).first();
+      await size.waitFor();
+      assert.equal(await size.locator(painted).count(), 0, "aucune pastille sur un axe qui n'est pas une couleur");
       await page.context().close();
     }, { now: "2026-10-20T07:00:00Z", file: FILE });
   });
