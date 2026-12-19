@@ -1056,6 +1056,293 @@
       "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
       "outcome": "REJECTED"
     },
+    "V2_FAMILY_PREVIEW.fp_accessories": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "valid"
+      },
+      "notes": "A product with accessories.",
+      "outcome": "PREVIEW_VALID"
+    },
+    "V2_FAMILY_PREVIEW.fp_axes_mismatch": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.axes_match_family"
+        ],
+        "stage": "shape"
+      },
+      "notes": "An article carries exactly the axes.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_blank_text": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "family.description_short"
+        ],
+        "stage": "shape"
+      },
+      "notes": "A text is null or says something.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_combination_twice": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "family.combination_unique"
+        ],
+        "stage": "shape"
+      },
+      "notes": "Two articles never share a combination.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_complete": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "valid"
+      },
+      "notes": "Variants, images, a pack, a commercial state, documents by their names alone.",
+      "outcome": "PREVIEW_VALID"
+    },
+    "V2_FAMILY_PREVIEW.fp_empty_name": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "family.name"
+        ],
+        "stage": "shape"
+      },
+      "notes": "The designation is required.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_expired": {
+      "accepted": false,
+      "error_codes": [
+        "PREVIEW_EXPIRED"
+      ],
+      "expect": {
+        "stage": "expiry"
+      },
+      "notes": "Already expired.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_free_type_axis": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "valid"
+      },
+      "notes": "No value is imposed on the recognised keys: an axis « type » with other values is accepted.",
+      "outcome": "PREVIEW_VALID"
+    },
+    "V2_FAMILY_PREVIEW.fp_image_absent": {
+      "accepted": false,
+      "error_codes": [
+        "REFERENCE_MISSING"
+      ],
+      "expect": {
+        "stage": "semantic"
+      },
+      "notes": "The SITE does not hold the image.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_image_other_size": {
+      "accepted": false,
+      "error_codes": [
+        "REFERENCE_MISSING"
+      ],
+      "expect": {
+        "stage": "semantic"
+      },
+      "notes": "Held under the same digest with another size.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_image_unlisted": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "media.unlisted"
+        ],
+        "stage": "shape"
+      },
+      "notes": "A cited image is in media.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_image_unused": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "media.unused"
+        ],
+        "stage": "shape"
+      },
+      "notes": "Every entry of media is cited.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_media_twice": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "media.duplicate"
+        ],
+        "stage": "shape"
+      },
+      "notes": "No image twice.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_media_type": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "media.mime"
+        ],
+        "stage": "shape"
+      },
+      "notes": "The Factory sends the derivative.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_minimal": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "valid"
+      },
+      "notes": "A simple product: no image, no text, one article.",
+      "outcome": "PREVIEW_VALID"
+    },
+    "V2_FAMILY_PREVIEW.fp_no_item": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "family.items"
+        ],
+        "stage": "shape"
+      },
+      "notes": "At least one article.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_packaging": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "valid"
+      },
+      "notes": "A product sold in several packagings.",
+      "outcome": "PREVIEW_VALID"
+    },
+    "V2_FAMILY_PREVIEW.fp_too_big": {
+      "accepted": false,
+      "error_codes": [
+        "PAYLOAD_MALFORMED"
+      ],
+      "expect": {
+        "stage": "parse"
+      },
+      "notes": "More than 1 MiB: the evaluator alone; at the route the SITE answers 413.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_too_long": {
+      "accepted": false,
+      "error_codes": [
+        "PREVIEW_EXPIRED"
+      ],
+      "expect": {
+        "stage": "expiry"
+      },
+      "notes": "More than 30 minutes ahead.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_unknown_item_key": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.keys"
+        ],
+        "stage": "shape"
+      },
+      "notes": "No reference in an article.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_unknown_key": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "family.keys"
+        ],
+        "stage": "shape"
+      },
+      "notes": "A closed schema: no price can travel.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_unknown_version": {
+      "accepted": false,
+      "error_codes": [
+        "SCHEMA_UNSUPPORTED"
+      ],
+      "expect": {
+        "stage": "version"
+      },
+      "notes": "A version the SITE does not know.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_wrong_digest": {
+      "accepted": false,
+      "error_codes": [
+        "INTEGRITY_MISMATCH"
+      ],
+      "expect": {
+        "stage": "integrity"
+      },
+      "notes": "The digest of another document.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PREVIEW.fp_wrong_signature": {
+      "accepted": false,
+      "error_codes": [
+        "SIGNATURE_INVALID"
+      ],
+      "expect": {
+        "stage": "signature"
+      },
+      "notes": "A signature that is not the key's.",
+      "outcome": "REJECTED"
+    },
     "V2_PDF_LAYOUT.absent": {
       "accepted": true,
       "error_codes": [],
@@ -2090,6 +2377,15 @@
       },
       "notes": "Two families at the same place, two names that compare equal without accents nor capitals: the public key decides.",
       "outcome": "ORDERED"
+    },
+    "V2_TREE.three_levels_middle_hidden": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "A3: what the Factory's publisher sends for three levels of rubrics with the middle one hidden, plus a shown branch.",
+      "outcome": "ACTIVATED"
     }
   },
   "verdicts_version": "c0v2.verdicts.v1"

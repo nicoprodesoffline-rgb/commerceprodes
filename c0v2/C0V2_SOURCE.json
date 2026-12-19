@@ -1,7 +1,7 @@
 {
   "factory_repo": "nicoprodesoffline-rgb/prodes-data-factory-poc",
-  "branch": "main Factory (#782 fusionnée, suite complète verte selon EC) — SHA final",
-  "archived_from_sha": "5cd124d2fe705c7f6cf5dca2c4b72a3615bea2d5",
+  "branch": "Factory c/a3-sur-integ (NON FUSIONNÉ en main) — provisoire, recopie finale au SHA de dimanche 10 h",
+  "archived_from_sha": "1d8c4cf4620492a208ff2f7ce6d71e5ed1698792",
   "archive_paths": [
     "c0v2/README.md",
     "c0v2/fixtures",
@@ -12,5 +12,5 @@
     "c0v2/ts/tsconfig.json",
     "docs/contracts/c0_site_v2.md"
   ],
-  "note": "Copie sans modification (contrat v2) prise sur le main Factory 5cd124d2f. Zéro écart avec la copie précédente a909e8bb8 (ancêtre de ce main) : 305 fichiers des chemins archivés comparés octet par octet par git show, sans fetch ni checkout. La v1 (c0/) est recopiée au même SHA par sync.mjs. Recopies précédentes : a909e8bb8 (candidat #781 : commercial_state facultative 1290f5a9d, maxime et bloc légal 78a1885be), ab4fcf759 (snapshot.ts seul), ee4a7f8e1 (commercial_state)."
+  "note": "Copie sans modification (contrat v2) prise sur 1d8c4cf46, non fusionné : contient le main 5cd124d2f, l'avenant Q18-062 (aperçu d'une famille non créée, 855a2117f, cas V2_FAMILY_PREVIEW) et le jeu A3 (arbre à trois niveaux, rubrique du milieu masquée, cas V2_TREE.three_levels_middle_hidden). 356 fichiers des chemins archivés comparés octet par octet par git show, sans fetch ni checkout. La v1 (c0/) reste au main 5cd124d2f (zéro écart avec 1d8c4cf46). Recopies précédentes : 5cd124d2f (main), a909e8bb8 (candidat #781), ab4fcf759 (snapshot.ts seul), ee4a7f8e1 (commercial_state)."
 }

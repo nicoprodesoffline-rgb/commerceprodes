@@ -318,6 +318,127 @@ Transport : `POST /api/site/content/preview`, corps = octets canoniques, en-têt
 réponse `200 {accepted:true, outcome:"PREVIEW_STORED", path:"/apercu/<preview_id>", expires_at_utc}`, le jeton tiré au hasard par le SITE
 (le document n'en porte pas) ; refus `4xx` comme les contenus. La page d'aperçu est `noindex`, `no-store`, et répond 404 après expiration.
 
+### 4.6 Aperçu d'un produit non créé (`site_content_preview_family.v1`, Q18-062)
+
+Évaluateurs jumeaux `evaluate_family_preview`
+(`c0v2/python/c0_contracts_v2/content.py`) et `evaluateFamilyPreview` (`c0v2/ts/src/content.ts`), jeux `V2_FAMILY_PREVIEW`. Exemples inventés.
+
+#### 4.6.1 Objet
+
+L'opérateur voit « comme sur le site » un produit qu'il est en train de saisir. Rien n'est créé ni enregistré côté Factory ; le SITE ne
+publie rien, n'active rien, n'acquitte rien.
+
+#### 4.6.2 Enveloppe (jeu de clés exact)
+
+```text
+{ contract_version:"site_content_preview_family.v1", family:{…}, media:[…], generated_at_utc, expires_at_utc, payload_sha256 }
+```
+
+Octets canoniques C0, 1 Mio au plus. Empreinte `prodes.c0.site_content_preview_family.v1` (document sans `payload_sha256`). Signature avec la
+clé de publication, domaine `prodes.c0.sig.site_content_preview_family.v1`, contexte `{generated_at_utc, payload_sha256}`.
+
+#### 4.6.3 `family` (jeu de clés exact)
+
+| Clé | Valeur |
+|---|---|
+| `name` | texte, 200 au plus, **obligatoire** (sans désignation, le bouton attend) |
+| `description_short` | texte sur plusieurs lignes, 1000 au plus, ou `null` |
+| `description_long` | texte sur plusieurs lignes, 20 000 au plus, ou `null` |
+| `axes` | liste de `{axis_key, label}` (`label` 100 au plus), vide pour un produit simple |
+| `category_path` | liste de libellés (100 au plus chacun), de la racine à la rubrique ; vide pour « À classer » |
+| `image_main_sha256` | empreinte d'une image de `media`, ou `null` |
+| `characteristics` | liste de `{label, value}`, mêmes bornes que le catalogue, 200 au plus (Pastille, Teinte, Reflet compris) |
+| `delivery_delay` | texte, 120 au plus, ou `null` |
+| `documents` | liste de `{label, kind}` (`label` 200 au plus ; `kind` : `TECHNICAL_SHEET`, `NOTICE`, `OTHER`), 50 au plus ; des noms seuls, aucun fichier |
+| `items` | au moins 1 ; **l'ordre est celui de l'affichage** |
+
+Un texte non `null` n'est jamais vide ni fait d'espaces seuls ; une saisie vide s'envoie `null`.
+
+#### 4.6.4 Article
+
+Clés obligatoires : `variant_axes`, `media_refs`, `characteristics`. Clés facultatives : `pack`, `commercial_state` (absentes ou `null`
+quand elles ne sont pas saisies ; absente se lit `null`). Aucune autre clé.
+
+- `variant_axes` : objet, mêmes formes de clé et de valeur que `site_snapshot.v2` ; `{}` pour un produit simple. Une valeur absente s'écrit
+  `rv-none`, jamais un texte vide. Trois clés sont reconnues au mot exact par la fiche et s'envoient sous ce nom : `type` (valeurs `Produit` /
+  `Accessoire`), `accessoire`, `conditionnement`. Les autres clés sont libres. Aucune n'est gardée par le SITE ni rapprochée d'un axe publié.
+  **Aucune valeur n'est imposée** sur ces clés : un axe libre nommé « Type » ou « Accessoire » avec d'autres valeurs (« Pliant ») est accepté ; la
+  fiche ne met à part des accessoires que pour les articles dont `type` vaut `Accessoire`.
+- Règles du catalogue, mêmes noms : `axis_key` au format `AXIS_KEY` et uniques (`family.axes`) ; les clés de `variant_axes` sont exactement
+  celles de `axes` (`item.axes_match_family`) ; deux articles n'ont jamais la même combinaison (`family.combination_unique`).
+- `media_refs` : empreintes d'images de `media`, dans l'ordre d'affichage.
+- `characteristics` : comme la famille ; liste vide permise.
+- `pack` : `{paid_units, free_units}` comme au catalogue. `commercial_state` : `on_request` ou `unavailable`.
+
+Le SITE fabrique ses clés locales d'article (`apercu-1`…) ; il ne les affiche pas, ne les met ni dans l'adresse ni dans une mesure.
+
+#### 4.6.5 Images
+
+`media` : liste de `{sha256, mime, size}` sans doublon, `mime` `image/png`, `image/jpeg` ou `image/webp`, `size` de 1 à 20 Mio. Toute empreinte
+citée par `family` ou un article est dans `media`, et **toute entrée de `media` est citée** (la route d'image ne sert que ces empreintes).
+
+`sha256`, `mime` et `size` décrivent **les octets envoyés** (le dérivé public), jamais l'original, qui ne quitte pas la Factory (un original
+TIFF, GIF ou de plus de 20 Mio passe par son dérivé). La Factory fabrique le dérivé avant l'envoi ; si une image n'est pas prête, elle le dit à
+l'opérateur et n'envoie rien.
+
+La Factory envoie chaque image absente du SITE **avant** le document, par la route signée existante `PUT /api/site/publish/media/{sha256}`.
+Elle est servie seulement par `/apercu/<preview_id>/media/<sha>`, pour les empreintes du document et tant que l'aperçu vit.
+
+#### 4.6.6 Schéma fermé
+
+Comme partout en C0, chaque objet a son jeu de clés exact : une clé inconnue est refusée. Le format ne contient ni prix, ni clé publique, ni
+référence, ni slug, ni fournisseur : il n'y a pas de liste d'interdits à part. La Factory construit le document à partir des seuls champs
+ci-dessus, jamais en retirant des champs d'un objet plus riche.
+
+#### 4.6.7 Étapes et codes (ceux de §4.5, aucun code nouveau)
+
+Ordre : `parse`, `canonical`, `version`, `shape`, `semantic`, `integrity`, `signature`, `expiry`.
+
+| Cas | Étape | Code | `detail.rules` |
+|---|---|---|---|
+| Plus de 1 Mio, à la route | avant l'évaluateur | réponse 413 `BODY_TOO_LARGE` (transport) | |
+| Plus de 1 Mio (évaluateur seul, jeux communs), JSON illisible | parse | `PAYLOAD_MALFORMED` | |
+| Octets non canoniques | canonical | `INTEGRITY_MISMATCH` | |
+| Version inconnue, SITE antérieur | version | `SCHEMA_UNSUPPORTED` | |
+| Clé en trop ou manquante, valeur hors borne, `items` vide | shape | `CONTENT_INVALID` | `envelope.keys`, `family.keys`, `family.<clé>`, `item.keys`, `item.<clé>`, `media.<clé>` |
+| Axes non concordants, combinaison en double | shape | `CONTENT_INVALID` | `family.axes`, `item.axes_match_family`, `family.combination_unique` |
+| Image citée hors `media`, entrée non citée, doublon | shape | `CONTENT_INVALID` | `media.unlisted`, `media.unused`, `media.duplicate` |
+| Image de `media` que le SITE n'a pas (même empreinte **et** même taille) | semantic | `REFERENCE_MISSING` | |
+| Empreinte fausse | integrity | `INTEGRITY_MISMATCH` | |
+| Signature ou clé fausse | signature | `SIGNATURE_INVALID` | |
+| Expiré, ou expiration à plus de 30 min de l'horloge du SITE | expiry | `PREVIEW_EXPIRED` | |
+
+L'évaluateur (jumeaux Python et TypeScript) reçoit en entrée la liste des images détenues `{sha256, size}` : les jeux communs la portent.
+Le type servi est celui du document (celui gardé avec l'image n'est qu'indicatif).
+
+Accepté : `PREVIEW_VALID` ; réponse comme en §4.5 (`{accepted:true, outcome:"PREVIEW_STORED", path:"/apercu/<preview_id>", expires_at_utc}`).
+Au-delà de 1 Mio, la Factory le voit avant d'envoyer et le dit à l'opérateur ; elle ne tronque jamais la liste des articles.
+
+#### 4.6.8 Transport, vie, affichage
+
+La durée de 30 minutes au plus est celle, existante, de `site_content_preview.v2` (§4.5), reprise telle quelle : aucune règle nouvelle. Les types
+d'image et les 20 Mio viennent d'une cause technique (le SITE n'affiche pas un TIFF ; incident d'un fichier de 26 Mo le 18/12).
+
+Même route que l'aperçu de page, `POST /api/site/content/preview` ; le SITE choisit selon `contract_version`. Aucun retrait actif : 404 après
+expiration. Page `noindex`, `no-store` (route d'image comprise), bandeau « Aperçu : produit non publié », jamais au plan du site. Aucun prix,
+aucun « dès », aucun palier, aucun panier ni devis, aucun PDF, aucun JSON-LD, aucun lien vers une fiche.
+
+#### 4.6.9 Jeux communs
+
+Acceptés : minimal (produit simple, sans image ni texte), complet (variantes, images, pack, état commercial). Refusés : clé inconnue, `items` vide, `name` vide,
+image non listée, image non citée, image absente du SITE, version inconnue, plus de 1 Mio, empreinte fausse, signature fausse, expiré,
+expiration trop longue, axes non concordants, combinaison en double, doublon dans `media`, type d'image interdit, taille différente de
+celle détenue, texte fait seulement d'espaces. Acceptés aussi : axe libre `type` à d'autres valeurs, famille à accessoires (`type`, `accessoire`, `rv-none`) et famille à conditionnement.
+
+#### 4.6.10 Limites et pose
+
+- Les images envoyées restent dans la base du SITE (aucune purge en v1) : dette à inscrire au registre.
+- Aucune migration côté SITE d'après l'étude (même table d'aperçu) : à confirmer au code du SITE.
+- L'ordre des valeurs suit l'ordre des articles envoyés. Le catalogue publié trie les articles par clé publique : cet ordre **ne sera pas
+  reproduit** après publication.
+- `pack` est accepté et n'est pas affiché sur la fiche (comme en ligne).
+- Pose : SITE d'abord, puis Factory.
+
 ## 5. Jeux d'essai
 
 142 cas, 100 documents, 8 médias ; tout est fictif et étiqueté `STAGING_FIXTURE` ; le catalogue est celui des attendus du cercle 3

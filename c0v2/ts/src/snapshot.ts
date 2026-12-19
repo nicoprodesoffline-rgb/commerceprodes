@@ -39,12 +39,12 @@ const FAMILY_KEYS = [
 // always sends it. Every other key stays exact.
 const FAMILY_OPTIONAL_KEYS = ["own_range"];
 const FAMILY_KEYS_WITHOUT_OPTIONAL = FAMILY_KEYS.filter((key) => !FAMILY_OPTIONAL_KEYS.includes(key));
-const AXIS_KEYS = ["axis_key", "label"];
+export const AXIS_KEYS = ["axis_key", "label"];
 const ITEM_KEYS = ["public_item_key", "status", "variant_axes", "public_media_refs", "public_sell_price_windows", "pack", "characteristics", "commercial_state"];
 // Lot p18 (Owner 18/12) : l'état commercial d'un article, liste fermée ; non nul, aucune fenêtre de prix. La clé est facultative :
 // absente = null (une Factory qui n'est pas réglée pour l'envoyer).
 const ITEM_KEYS_WITHOUT_OPTIONAL = ITEM_KEYS.filter((key) => key !== "commercial_state");
-const COMMERCIAL_STATES = ["on_request", "unavailable"];
+export const COMMERCIAL_STATES = ["on_request", "unavailable"];
 const WINDOW_KEYS = [
   "rate_id", "valid_from_utc", "valid_until_utc", "quantity_min", "quantity_max",
   "unit_amount", "currency", "tax_basis_or_status", "offer_price_version_public", "price_nature", "reference_unit_amount",
@@ -52,9 +52,9 @@ const WINDOW_KEYS = [
 const MEDIA_KEYS = ["sha256", "mime", "size", "derivatives", "alt", "public_name"];
 const DERIVATIVE_KEYS = ["sha256", "width", "height", "mime", "size"];
 const POSITION_KEYS = ["category_key", "position"];
-const CHARACTERISTIC_KEYS = ["label", "value"];
+export const CHARACTERISTIC_KEYS = ["label", "value"];
 const DOCUMENT_KEYS = ["label", "kind", "sha256", "mime", "size"];
-const PACK_KEYS = ["paid_units", "free_units"];
+export const PACK_KEYS = ["paid_units", "free_units"];
 const MANIFEST_KEYS = ["families", "items", "media"];
 const REGISTRY_KEYS = ["public_item_key", "status", "superseded_by"];
 
@@ -67,11 +67,11 @@ export const MAX_MEDIA_SIZE = v1.MAX_MEDIA_SIZE;
 const MAX_QUANTITY = v1.MAX_QUANTITY;
 const MAX_POSITION = 1000000;
 /** The supplier's lead time as typed in the Factory (120 at most), as MAX_DELIVERY_DELAY in the Python reference. */
-const MAX_DELIVERY_DELAY = 120;
+export const MAX_DELIVERY_DELAY = 120;
 const MAX_DIMENSION = 20000;
 const MAX_DERIVATIVES = 8;
-const MAX_CHARACTERISTICS = 200;
-const MAX_DOCUMENTS = 50;
+export const MAX_CHARACTERISTICS = 200;
+export const MAX_DOCUMENTS = 50;
 const MIME_FORMAT = /^(?:[a-z]+\/[a-z0-9.+-]{1,64})$/;
 
 // Loose view of a document already shape-checked (every key present, every type right).
