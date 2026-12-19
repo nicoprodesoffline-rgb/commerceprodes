@@ -2,7 +2,7 @@
 
 Project repo: `/Users/nico/Desktop/commerce`
 
-These rules apply to Codex, Claude Code, and any local coding agent working in this repo. A Claude Code session never calls or delegates to Codex (owner rule); Codex works here only in its own sessions started by the owner. Keep this file short; deeper context lives in `docs/agent-ops/`.
+These rules apply to Codex, Claude Code, and any local coding agent working in this repo. A Claude Code session never calls or delegates to Codex (owner rule); Codex credits are reserved exclusively for ChatGPT; Codex is not used by the coding team, directly or indirectly, for any task. Keep this file short; deeper context lives in `docs/agent-ops/`.
 
 ## Operating Rules
 
