@@ -45,6 +45,7 @@ const HTTP_BY_CODE: Record<string, number> = {
   ITEM_SUPERSEDED: 409,
   ITEM_RETIRED: 410,
   ITEM_NOT_PUBLISHED: 404,
+  QUOTE_ONLY: 409,
 };
 
 export function httpStatusFor(accepted: boolean, codes: string[]): number {
@@ -98,8 +99,14 @@ export function validateQuote(input: Input): BusinessResponse {
 
 /** `POST /api/site/order` : verdict C0 `validateOrderSubmit`, sans persistance. */
 export function validateOrder(input: Input): BusinessResponse {
-  const v = validateOrderSubmit(input.bytes, c0View(input.generation), input.register ?? EMPTY_REGISTER, input.nowUtc);
-  return respond("order", input, v as unknown as JsonObject);
+  const v = validateOrderSubmit(input.bytes, c0View(input.generation), input.register ?? EMPTY_REGISTER, input.nowUtc) as unknown as JsonObject;
+  // « Prix sur devis » (fenêtre `rq-`, montant de convention 0.01, que le C0 accepte) : jamais commandable en ligne, comme sur les deux chemins persistants
+  // (revue QA de 145cae38). Refus 409 QUOTE_ONLY sur les lignes retenues par le C0 ; seule la demande de devis reste.
+  const lines = (v["receipt"] as JsonObject | null)?.["lines"];
+  if (v["accepted"] === true && Array.isArray(lines) && lines.some((l) => isObject(l) && isQuoteOnlyRate(l["rate_id"]))) {
+    return respond("order", input, { ...v, accepted: false, outcome: "REJECTED", error_codes: [QUOTE_ONLY_CODE], receipt: null, superseded_by: {} });
+  }
+  return respond("order", input, v);
 }
 
 // ── Aperçu de panier ─────────────────────────────────────────────────────────
