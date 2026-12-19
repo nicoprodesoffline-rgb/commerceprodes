@@ -212,3 +212,24 @@ test("message SIRET relié au champ par aria-describedby (revue QA, lot SIRET)",
   assert.ok(message, "l'élément décrit existe");
   assert.match(text(message), /SIRET : obligatoire pour une collectivité/);
 });
+
+test("Q18-039 : le mandat administratif n'est pas proposé à un particulier ; choisi avant de passer en particulier, il n'est pas envoyé", async () => {
+  const o = order();
+  o.render();
+  const offered = (t) => nodes(t, (n) => n.type === "input" && n.props.name === "payment_method");
+  offered(o.render()).find((n) => n.props.value === "mandat_administratif").props.onChange();
+  assert.equal(offered(o.render()).find((n) => n.props.value === "mandat_administratif").props.checked, true);
+  profileButton(o.render(), "Particulier").props.onClick();
+  let t = o.render();
+  assert.deepEqual(offered(t).map((n) => n.props.value), ["cheque", "virement"]);
+  assert.equal(offered(t).some((n) => n.props.checked), false);
+  assert.doesNotMatch(text(t), /Marche à suivre/);
+  o.seen.contactProps.onChange({ ...o.seen.contactProps.value, organisation_name: "Personne inventée", contact_name: "Personne inventée", email: "c@example.invalid", phone: "04 00 00 00 00" });
+  o.seen.address.onChange({ name: "Personne inventée", line1: "1 rue Inventée", line2: "", postal_code: "00000", city: "Ville-Inventée" });
+  t = o.render();
+  nodes(t, (n) => n.type === "input" && n.props.id === "f-terms")[0].props.onChange({ target: { checked: true } });
+  await nodes(o.render(), (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(o.seen.sent.length, 0, "aucun règlement choisi : rien d'envoyé");
+  profileButton(o.render(), "Entreprise").props.onClick();
+  assert.equal(offered(o.render()).length, 3);
+});

@@ -95,3 +95,13 @@ test("/devis : la règle ne s'y applique pas (pas de profil, champ refusé comme
   const typed = await send("quote_request", quoteRequest("quote:siret:0002"), { commerce_sequence: 1, privacy_notice: "m1", customer_type: "collectivite" });
   assert.equal(typed.status, 422, "clé inconnue des extras d'un devis");
 });
+
+test("Q18-039 : particulier + mandat administratif forgé → 422 payment_method, rien d'écrit ; virement accepté ; collectivité garde le mandat", async () => {
+  const before = { orders: await n("SELECT count(*)::int AS n FROM site_order"), cmd: await counter() };
+  const refused = await send("order", orderRequest("order:reglement:0001"), extras({ customer_type: "particulier", payment_method: "mandat_administratif" }));
+  assert.equal(refused.status, 422, JSON.stringify(refused.body).slice(0, 300));
+  assert.deepEqual(refused.body.detail.rules, ["payment_method"]);
+  assert.deepEqual({ orders: await n("SELECT count(*)::int AS n FROM site_order"), cmd: await counter() }, before);
+  const ok = await send("order", orderRequest("order:reglement:0002"), extras({ customer_type: "particulier", payment_method: "virement" }));
+  assert.equal(ok.status, 200, JSON.stringify(ok.body).slice(0, 300));
+});
