@@ -1,8 +1,8 @@
 /** Expéditeur d'essai exclusivement local : MIME écrit sur disque, aucun transport réseau. */
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, open, rename, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { privateAckDirectory } from "./config";
+import { ackMailMode, privateAckDirectory } from "./config";
 
 export type AckFileInput = {
   directory: string; number: string; createdAt: Date; to: string;
@@ -68,4 +68,17 @@ export async function writeAcknowledgementFile(input: AckFileInput): Promise<str
   } finally {
     await unlink(temporary).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
   }
+}
+
+/**
+ * Mode fichier : un arrêt brutal entre l'écriture et le renommage laisse un `.tmp` qui porte une adresse. Au démarrage, rien n'est en cours
+ * dans ce serveur : ceux des messages (accusés et comptes) sont supprimés. Rend leur nombre.
+ */
+export async function removeInterruptedMail(env: Record<string, string | undefined> = process.env): Promise<number> {
+  if (ackMailMode(env) !== "fichier") return 0;
+  const directory = privateAckDirectory(env["SITE_ACK_MAIL_DIR"]);
+  const names = await readdir(directory).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return [] as string[]; throw error; });
+  const left = names.filter((name) => /\.eml(\.[0-9a-f-]+)?\.tmp$/.test(name));
+  for (const name of left) await unlink(join(directory, name)).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
+  return left.length;
 }

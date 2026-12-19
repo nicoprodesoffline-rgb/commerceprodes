@@ -7,6 +7,11 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { enforceAckMailStartup } = await import("@/lib/site-ack-mail/config");
   if (!enforceAckMailStartup()) return;
+  const { removeInterruptedMail } = await import("@/lib/site-ack-mail/file");
+  await removeInterruptedMail().then(
+    (n) => { if (n > 0) console.warn(`[site-mail] ${n} fichier(s) d'essai inachevé(s) supprimé(s) au démarrage`); },
+    (error: unknown) => console.warn(`[site-mail] AVERTISSEMENT : nettoyage des fichiers inachevés impossible (${(error as NodeJS.ErrnoException).code ?? "erreur"})`),
+  );
   const { originWarning } = await import("@/lib/seo/seo");
   const origin = originWarning(process.env.SITE_PUBLIC_ORIGIN);
   if (origin !== null) console.warn(`[site-seo] AVERTISSEMENT : ${origin}`);

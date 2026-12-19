@@ -14,7 +14,7 @@ export async function checkTurnstile(env: Env, token: string, action: TurnstileA
     return true;
   }
   if (!env.SITE_TURNSTILE_SECRET_KEY || !env.SITE_TURNSTILE_SITE_KEY) {
-    if (!(globalThis as Holder)[partialLogged]) { log("Turnstile : une seule des deux clés est posée ; création de compte et accès perdu refusés jusqu'à ce que les deux soient posées"); (globalThis as Holder)[partialLogged] = true; }
+    if (!(globalThis as Holder)[partialLogged]) { log("Turnstile : une seule des deux clés est posée ; création de compte, accès perdu, devis et contact refusés jusqu'à ce que les deux soient posées"); (globalThis as Holder)[partialLogged] = true; }
     return false;
   }
   if (!token || token.length > 2048) return false;
