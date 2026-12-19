@@ -24,7 +24,7 @@ const BLANK = /^[\t\n\x0b\x0c\r ]*$/;
 const CONTROL = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/;
 const len = (s: string) => [...s].length;
 
-export function validateContact(c: Contact, message: string | null, labels: { organisation?: string } = {}): FieldErrors {
+export function validateContact(c: Contact, message: string | null, labels: { organisation?: string | null } = {}): FieldErrors {
   const e: FieldErrors = {};
   const text = (v: string, max: number, label: string, multiline = false): string | undefined => {
     if (BLANK.test(v)) return `${label} : champ obligatoire.`;
@@ -32,7 +32,7 @@ export function validateContact(c: Contact, message: string | null, labels: { or
     if (CONTROL.test(v) || (!multiline && /[\t\n\r]/.test(v))) return `${label} : caractères non admis.`;
     return undefined;
   };
-  e.organisation_name = text(c.organisation_name, 200, labels.organisation ?? "Organisation");
+  if (labels.organisation !== null) e.organisation_name = text(c.organisation_name, 200, labels.organisation ?? "Organisation");
   // Borne du serveur (lib/site-requests/fields.ts checkContact : 1 à 120), plus stricte que le C0 (200) ; en commande, sur « Prénom Nom » composé.
   e.contact_name = c.first_name !== undefined && BLANK.test(shownLastName(c)) ? "Nom : champ obligatoire."
     : c.first_name !== undefined && len(c.contact_name) > 120 ? `Prénom et nom : 120 caractères au maximum ensemble (actuellement ${len(c.contact_name)}).`
@@ -74,15 +74,12 @@ const FIELDS: [keyof Contact, string, string, number, string, string][] = [
   ["phone", "Téléphone", "tel", 20, "tel", ""],
 ];
 
-/**
- * `organisation` : libellé et aide du champ organisation_name selon le profil de commande (décision de l'Owner du 13/12 : « Nom ou organisation » pour un particulier,
- * visible et obligatoire, jamais rempli à sa place). Par défaut « Organisation ».
- */
-export function ContactFields({ value, onChange, errors, showErrors, splitName = false, hideLegend = false, organisation }: { value: Contact; onChange: (c: Contact) => void; errors: FieldErrors; showErrors: boolean; splitName?: boolean; hideLegend?: boolean; organisation?: { label: string; hint: string } }) {
+/** `organisation` : libellé et aide du champ organisation_name ; `null` : champ retiré (particulier, Q18-038). Par défaut « Organisation ». */
+export function ContactFields({ value, onChange, errors, showErrors, splitName = false, hideLegend = false, organisation }: { value: Contact; onChange: (c: Contact) => void; errors: FieldErrors; showErrors: boolean; splitName?: boolean; hideLegend?: boolean; organisation?: { label: string; hint: string } | null }) {
   return (
     <fieldset className="grid gap-4 sm:grid-cols-2">
       <legend className={hideLegend ? "sr-only" : "mb-2 text-lg font-semibold"}>Vos coordonnées</legend>
-      {FIELDS.map(([f, baseLabel, type, max, auto, baseHint]) => {
+      {FIELDS.filter(([f]) => f !== "organisation_name" || organisation !== null).map(([f, baseLabel, type, max, auto, baseHint]) => {
         const label = f === "organisation_name" && organisation ? organisation.label : baseLabel;
         const hint = f === "organisation_name" && organisation ? organisation.hint : baseHint;
         const err = showErrors ? errors[f] : undefined;

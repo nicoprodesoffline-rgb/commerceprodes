@@ -121,6 +121,8 @@ function readExtras(kind: "quote_request" | "order", extras: JsonObject, contact
   const problems: Checked = { rules: [] };
   const contact = checkContact({ organisation: contactC0["organisation_name"], name: contactC0["contact_name"], email: contactC0["email"], phone: contactC0["phone"] });
   failIf(contact, problems);
+  // Q18-038 : le contrat admet `organisation_name` null ; le site ne l'accepte que pour la commande d'un particulier.
+  if (contactC0["organisation_name"] === null && !(kind === "order" && extras["customer_type"] === "particulier")) problems.rules.push("organisation_required");
   failIf(checkPrivacyNotice(extras["privacy_notice"], doc.privacy_notice.version), problems);
   const option = extras["delivery_option"] === undefined ? DELIVERY_INCLUDED : extras["delivery_option"];
   if (option !== DELIVERY_INCLUDED && option !== DELIVERY_APPOINTMENT) problems.rules.push("delivery_option");

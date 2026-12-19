@@ -52,7 +52,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   // Décision Owner (#130) : le profil part au serveur (extras.customer_type, contrôlé, non enregistré) ; « SIRET obligatoire » pour une collectivité.
   const customerType = profile === "Particulier" ? "particulier" : profile === "Collectivité" ? "collectivite" : "entreprise";
   const collectivite = customerType === "collectivite";
-  const organisation = { label: particulier ? "Nom ou organisation" : "Organisation", hint: "" };   // Q18-038 : sans exemple
+  const organisation = particulier ? null : { label: "Organisation", hint: "" };   // Q18-038 : aucun champ pour un particulier, sans exemple
   const [chosen, setMethod] = useState<PaymentMethod | "">("");
   const methods = paymentMethodsFor(customerType);
   const method: PaymentMethod | "" = chosen !== "" && methods.includes(chosen) ? chosen : "";   // un choix que le type n'autorise pas ne part pas
@@ -61,7 +61,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   const [trap, setTrap] = useState("");   // champ piège : invisible, une personne ne le remplit jamais
   const submitter = useRef(new Submitter()).current;
   const ready = commerce.state.kind === "ready" ? commerce.state.commerce : null;
-  const errors: Partial<Record<string, string>> = { ...validateContact(contact, null, { organisation: organisation.label }) };
+  const errors: Partial<Record<string, string>> = { ...validateContact(contact, null, { organisation: organisation === null ? null : organisation.label }) };
   {
     if (!checkAddress({ ...delivery }).ok) errors["delivery-name"] = "Adresse de livraison : nom, adresse, code postal et ville sont obligatoires.";
     if (billingOther && !checkAddress({ ...billing }).ok) errors["billing-name"] = "Adresse de facturation : nom, adresse, code postal et ville sont obligatoires.";
@@ -140,7 +140,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
     sendLock.current = true;
     setSending(true);
     try {
-      const common = { contract_version: "site_business.v1" as const, catalogue_sequence: ackSequence ?? preview.catalogue_sequence, contact: contactBody(contact) };
+      const common = { contract_version: "site_business.v1" as const, catalogue_sequence: ackSequence ?? preview.catalogue_sequence, contact: particulier ? { ...contactBody(contact), organisation_name: null } : contactBody(contact) };   // champ retiré : rien de masqué ne part
       const shared = { commerce_sequence: shop.sequence, privacy_notice: shop.privacy.version, website: trap };
       const result = await submitter.send(
               "/api/site/order",

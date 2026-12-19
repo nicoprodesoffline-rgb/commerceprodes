@@ -5,7 +5,7 @@
 
 export type Rule =
   | "contact_required" | "contact_email" | "message_length" | "message_required" | "privacy_notice_required"
-  | "address_required" | "siret_format" | "siret_required" | "customer_type" | "payment_method" | "terms_required" | "field_length" | "contact_phone" | "delivery_option";
+  | "address_required" | "siret_format" | "siret_required" | "customer_type" | "payment_method" | "terms_required" | "field_length" | "contact_phone" | "organisation_required" | "delivery_option";
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; rules: Rule[] };
 
