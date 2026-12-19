@@ -135,7 +135,7 @@ function readExtras(kind: "quote_request" | "order", extras: JsonObject, contact
     failIf(customerType, problems);
     const refs = checkCustomerRefs(extras["customer_refs"] as JsonObject | undefined, customerType.ok ? customerType.value : null);
     failIf(refs, problems);
-    const method = checkPaymentMethod(extras["payment_method"]);
+    const method = checkPaymentMethod(extras["payment_method"], customerType.ok ? customerType.value : null);
     failIf(method, problems);
     const terms = checkTerms(extras["terms"], doc.cgv_version);
     failIf(terms, problems);

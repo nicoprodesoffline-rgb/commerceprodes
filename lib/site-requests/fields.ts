@@ -83,8 +83,13 @@ export function checkCustomerRefs(raw: Record<string, unknown> | null | undefine
   return rules.length > 0 ? { ok: false, rules } : { ok: true, value: { siret: siret || null, order_number: order || null, service_code: service || null } };
 }
 
-export function checkPaymentMethod(raw: unknown): Checked<PaymentMethod> {
-  return typeof raw === "string" && (PAYMENT_METHODS as readonly string[]).includes(raw) ? { ok: true, value: raw as PaymentMethod } : { ok: false, rules: ["payment_method"] };
+/** « Un particulier ne peut pas payer en mandat administratif » (décision Owner, #130) ; seul cas réglé, les autres types gardent tout. */
+export function paymentMethodsFor(customerType: CustomerType | null): readonly PaymentMethod[] {
+  return customerType === "particulier" ? PAYMENT_METHODS.filter((m) => m !== "mandat_administratif") : PAYMENT_METHODS;
+}
+
+export function checkPaymentMethod(raw: unknown, customerType: CustomerType | null = null): Checked<PaymentMethod> {
+  return typeof raw === "string" && (paymentMethodsFor(customerType) as readonly string[]).includes(raw) ? { ok: true, value: raw as PaymentMethod } : { ok: false, rules: ["payment_method"] };
 }
 
 /** La case des conditions de vente : cochée (`true`) et la version vue par le client connue du site. */

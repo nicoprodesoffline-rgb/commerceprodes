@@ -20,7 +20,7 @@ import { AddressFields, EMPTY_ADDRESS, type AddressDraft } from "@/components/ch
 import { ContactFields, EMPTY_CONTACT, ErrorSummary, contactBody, validateContact, type Contact } from "@/components/checkout/contact-fields";
 import { useCommerce } from "@/components/checkout/use-commerce";
 import { money } from "@/components/site/format";
-import { checkAddress, checkCustomerRefs, checkPaymentMethod, PAYMENT_METHODS, type PaymentMethod } from "@/lib/site-requests/fields";
+import { checkAddress, checkCustomerRefs, checkPaymentMethod, paymentMethodsFor, type PaymentMethod } from "@/lib/site-requests/fields";
 import { DELIVERY_APPOINTMENT, DELIVERY_INCLUDED, type DeliveryOption } from "@/lib/site-requests/amounts";
 import { ResultPanel } from "@/components/checkout/result-panel";
 import { RECONFIRM, Submitter, type Outcome } from "@/components/checkout/submit";
@@ -53,7 +53,9 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   const customerType = profile === "Particulier" ? "particulier" : profile === "Collectivité" ? "collectivite" : "entreprise";
   const collectivite = customerType === "collectivite";
   const organisation = { label: particulier ? "Nom ou organisation" : "Organisation", hint: "" };   // Q18-038 : sans exemple
-  const [method, setMethod] = useState<PaymentMethod | "">("");
+  const [chosen, setMethod] = useState<PaymentMethod | "">("");
+  const methods = paymentMethodsFor(customerType);
+  const method: PaymentMethod | "" = chosen !== "" && methods.includes(chosen) ? chosen : "";   // un choix que le type n'autorise pas ne part pas
   const [terms, setTerms] = useState(false);
   const book = useAccountBook(bookEnabled, "order", { contact, delivery, billing, billingOther }, { setContact, setDelivery, setBilling, setBillingOther });
   const [trap, setTrap] = useState("");   // champ piège : invisible, une personne ne le remplit jamais
@@ -249,7 +251,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
           <fieldset className="space-y-2" data-testid="payment-methods">
             <legend className="mb-1 text-lg font-semibold">Mode de règlement</legend>
             <p className="text-sm text-ink-2">Votre commande est enregistrée sur le site ; vous la réglez ensuite comme indiqué ci-dessous.</p>
-            {PAYMENT_METHODS.map((m) => (
+            {methods.map((m) => (
               <label key={m} className="flex min-h-[44px] cursor-pointer items-center gap-3">
                 <input id={`f-payment-${m === "cheque" ? "cheque" : m}`} type="radio" name="payment_method" value={m} checked={method === m} onChange={() => setMethod(m)} className="h-5 w-5 accent-[#1a1a18]" />
                 <span>{shop.payment[m].label}</span>

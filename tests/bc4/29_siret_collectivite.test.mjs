@@ -76,7 +76,7 @@ test("collectivité avec SIRET valide → reçue ; le type n'est ni enregistré 
 
 test("entreprise, particulier, association ou type absent, SIRET vide → reçues comme avant", async () => {
   for (const [i, type] of [["5", "entreprise"], ["6", "particulier"], ["7", "association"], ["8", undefined]]) {
-    const ex = type === undefined ? extras() : extras({ customer_type: type });
+    const ex = type === undefined ? extras() : extras({ customer_type: type, ...(type === "particulier" ? { payment_method: "virement" } : {}) });   // Q18-039
     const r = await send("order", orderRequest(`order:siret:000${i}`), ex);
     assert.equal(r.status, 200, `${type} : ${JSON.stringify(r.body).slice(0, 200)}`);
   }
