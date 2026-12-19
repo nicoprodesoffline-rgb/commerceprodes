@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Coordonnées C0 §10.2 (organisation, contact, e-mail, téléphone facultatif) + message (devis). Contrôles côté
+ * Coordonnées C0 §10.2 (organisation, contact, e-mail, téléphone, obligatoire à l'écran et au serveur du site) + message (devis). Contrôles côté
  * client = aide à la saisie SEULEMENT, avec les expressions du C0 vendu (`EMAIL`, `PHONE`, longueurs) : le serveur
  * revalide tout et reste l'autorité (refus `INVALID_DATA`). Erreurs : résumé + message sous le champ (DA §10).
  */
@@ -38,7 +38,8 @@ export function validateContact(c: Contact, message: string | null, labels: { or
     : c.first_name !== undefined && len(c.contact_name) > 120 ? `Prénom et nom : 120 caractères au maximum ensemble (actuellement ${len(c.contact_name)}).`
     : text(c.contact_name, 120, "Nom du contact");
   if (!EMAIL.test(c.email) || c.email.length > 254) e.email = "E-mail : saisissez une adresse valide avec un nom, le signe @ et un domaine.";
-  if (c.phone.trim() !== "" && !PHONE.test(c.phone)) e.phone = "Téléphone : saisissez 6 à 20 chiffres, avec éventuellement des espaces, points ou tirets.";
+  if (BLANK.test(c.phone)) e.phone = "Téléphone : champ obligatoire.";
+  else if (!PHONE.test(c.phone)) e.phone = "Téléphone : saisissez 6 à 20 chiffres, avec éventuellement des espaces, points ou tirets.";
   if (message !== null && message.trim() !== "") e.message = len(message) > 2000 ? `Message : 2 000 caractères au maximum (actuellement ${len(message)}).` : CONTROL.test(message) ? "Message : caractères non admis." : undefined;
   for (const k of Object.keys(e) as (keyof FieldErrors)[]) if (e[k] === undefined) delete e[k];
   return e;
@@ -111,7 +112,7 @@ export function ContactFields({ value, onChange, errors, showErrors, splitName =
           <div key={f}>
             <label htmlFor={`f-${f}`} className="block text-sm font-medium">
               {label}
-              {f !== "phone" && <span aria-hidden="true"> *</span>}
+              <span aria-hidden="true"> *</span>
             </label>
             {hint && <p id={`f-${f}-hint`} className="text-xs text-ink-3">{hint}</p>}
             <input
@@ -120,7 +121,7 @@ export function ContactFields({ value, onChange, errors, showErrors, splitName =
               type={type}
               autoComplete={auto}
               maxLength={f === "contact_name" ? undefined : max}
-              required={f !== "phone"}
+              required
               value={value[f]}
               aria-invalid={err ? true : undefined}
               aria-describedby={[hint ? `f-${f}-hint` : "", err ? `f-${f}-err` : ""].filter(Boolean).join(" ") || undefined}

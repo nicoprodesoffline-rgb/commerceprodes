@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ROOT, activate, businessCase, enc, newPool, resetDb, siteDb } from "./helpers.mjs";
+import { ROOT, activate, businessCase, enc, newPool, resetDb, siteDb, siteRequest } from "./helpers.mjs";
 
 const requireBuild = createRequire(import.meta.url);
 const build = (rel) => requireBuild(join(ROOT, ".bc4-build", rel));
@@ -25,8 +25,8 @@ const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 let pool, dir, doc;
 
 const json = (r) => JSON.parse(Buffer.from(r.body).toString("utf8"));
-const orderRequest = (key) => ({ ...JSON.parse(Buffer.from(businessCase("F_QUOTE_ORDER.order_valid").bytes).toString("utf8")), idempotency_key: key });
-const quoteRequest = (key) => ({ ...JSON.parse(Buffer.from(businessCase("F_QUOTE_ORDER.quote_priced").bytes).toString("utf8")), idempotency_key: key });
+const orderRequest = (key) => ({ ...siteRequest("F_QUOTE_ORDER.order_valid"), idempotency_key: key });
+const quoteRequest = (key) => ({ ...siteRequest("F_QUOTE_ORDER.quote_priced"), idempotency_key: key });
 const address = { name: "Mairie de Val-Fictif", line1: "7 allée Fictive", line2: "", postal_code: "00000", city: "Val-Fictif" };
 const orderExtras = { commerce_sequence: 1, privacy_notice: "m1", total_ttc: "150.90", addresses: { delivery: address, billing: null }, customer_refs: { siret: "", order_number: "ENG-0001", service_code: "SVC-A" }, payment_method: "mandat_administratif", terms: { accepted: true, cgv_version: "c1" } };
 

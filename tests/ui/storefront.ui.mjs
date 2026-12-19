@@ -393,6 +393,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
+    await page.locator("#f-phone").fill("04 00 00 00 00");
     await fillOrder(page);
     // Nouvelle génération activée par BC2 PENDANT que la page affiche les prix de la génération 1.
     await activateOverHttp(BASE, "F_IDENTITY.activate_gen_b_same_keys");
@@ -541,6 +542,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
+    await page.locator("#f-phone").fill("04 00 00 00 00");
     await fillOrder(page);
     await assertNoHScroll(page, "commande 1024");
     await shot(page, "U9-commande-laptop");
@@ -653,6 +655,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie de Test");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
+    await page.locator("#f-phone").fill("04 00 00 00 00");
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").waitFor();
     const quoteRef = await page.getByTestId("receipt-ref").textContent();
@@ -671,6 +674,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie de Test");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
+    await page.locator("#f-phone").fill("04 00 00 00 00");
     await fillOrder(page);
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").getByRole("heading", { name: "Commande reçue", exact: true }).waitFor();
@@ -716,6 +720,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie de Test");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
+    await page.locator("#f-phone").fill("04 00 00 00 00");
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").waitFor();
     const ref = await page.getByTestId("receipt-ref").textContent();

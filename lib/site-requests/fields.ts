@@ -41,9 +41,9 @@ export function checkContact(raw: Record<string, unknown> | null | undefined): C
   const rules: Rule[] = [];
   if (!bounded(name, 1, 120)) rules.push("contact_required");
   if (organisation !== "" && !bounded(organisation, 1, 200)) rules.push("field_length");
-  if (phone !== "" && !(bounded(phone, 1, 40) && PHONE.test(phone))) rules.push("contact_phone");
+  if (!(bounded(phone, 1, 40) && PHONE.test(phone))) rules.push("contact_phone");   // obligatoire (Q18-032/038/048)
   if (!(bounded(email, 3, 254) && EMAIL.test(email))) rules.push("contact_email");
-  return rules.length > 0 ? { ok: false, rules } : { ok: true, value: { organisation: organisation || null, name, email, phone: phone || null } };
+  return rules.length > 0 ? { ok: false, rules } : { ok: true, value: { organisation: organisation || null, name, email, phone } };
 }
 
 /** Le message : obligatoire pour une demande libre, facultatif pour un devis ; `max` est la borne du type de demande. */

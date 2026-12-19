@@ -61,7 +61,7 @@ const H='a'.repeat(64);
 let seq=0;
 async function request(kind,email,{pdf=false,acked=true}={}){
  seq++; const ref=`${kind==='order'?'O':'Q'}-effacement-${seq}`; const number=`${kind==='order'?'CMD':'DEV'}-2026-${String(seq).padStart(6,'0')}`;
- const contact={organisation:'Mairie fictive',name:`Personne ${seq}`,email,phone:null};
+ const contact={organisation:'Mairie fictive',name:`Personne ${seq}`,email,phone:'0100000000'};
  const client=await pool.connect();
  try{
   await client.query('BEGIN');

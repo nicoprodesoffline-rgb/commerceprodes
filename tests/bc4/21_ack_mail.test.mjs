@@ -8,7 +8,7 @@ import net from "node:net";
 import tls from "node:tls";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { ROOT, activate, businessCase, enc, newPool, resetDb } from "./helpers.mjs";
+import { ROOT, activate, businessCase, enc, newPool, resetDb, siteRequest } from "./helpers.mjs";
 
 const requireBuild = createRequire(import.meta.url);
 const build = (rel) => requireBuild(join(ROOT, ".bc4-build", rel));
@@ -49,7 +49,7 @@ async function send(kind, body) {
   assert.equal(r.status, 200, JSON.stringify(parsed).slice(0, 300));
   return parsed;
 }
-const fromCase = (name, key) => ({ ...JSON.parse(Buffer.from(businessCase(name).bytes).toString("utf8")), idempotency_key: key });
+const fromCase = (name, key) => ({ ...siteRequest(name), idempotency_key: key });
 const newQuote = (n) => send("quote_request", { request: fromCase("F_QUOTE_ORDER.quote_priced", `quote:c5a:${n}`), extras: { commerce_sequence: 1, privacy_notice: "m1" } });
 const newOrder = (n) => send("order", { request: fromCase("F_QUOTE_ORDER.order_valid", `order:c5a:${n}`), extras: { commerce_sequence: 1, privacy_notice: "m1", total_ttc: "150.90", addresses: { delivery: address, billing: null }, customer_refs: { siret: "", order_number: "ENG-0001", service_code: "SVC-A" }, payment_method: "mandat_administratif", terms: { accepted: true, cgv_version: "c1" } } });
 /** File en mode smtp (non livré) : rangée sur une référence à part, avec la vraie charge de l'événement de la demande. */
@@ -106,7 +106,7 @@ test("un envoi par demande : un second rangement de la même demande ne fabrique
   const q = await newQuote("0002");
   const { rows: [e] } = await pool.query("SELECT payload FROM site_outbox_event WHERE object_ref = $1", [q.receipt_ref]);
   assert.equal(await ack.enqueueAcknowledgement(pool, { eventType: "quote.requested", objectRef: q.receipt_ref, payload: e.payload, accessToken: q.access_token }), null);
-  const msg = await send("message", { extras: { idempotency_key: "message:c5a:0001", commerce_sequence: 1, privacy_notice: "m1", contact: { organisation: "", name: "Camille Exemple", email: "camille@val-fictif.example", phone: "" }, message: "Une question d'essai.", product: null } });
+  const msg = await send("message", { extras: { idempotency_key: "message:c5a:0001", commerce_sequence: 1, privacy_notice: "m1", contact: { organisation: "", name: "Camille Exemple", email: "camille@val-fictif.example", phone: "04 00 00 00 00" }, message: "Une question d'essai.", product: null } });
   assert.equal((await mail(msg.receipt_ref)).state, "garde");
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM site_ack_mail WHERE object_ref = $1", [q.receipt_ref])).rows[0].n, 1);
 });

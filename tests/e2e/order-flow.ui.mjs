@@ -29,7 +29,7 @@ const { fullFlow, loadCase, newPool, resetDb } = await import("../bc2/helpers.mj
 const BASE = `http://127.0.0.1:${PORT}`;
 const NOTICE = "Commande enregistrée ; nous vous recontactons pour la confirmer.";
 const NO_TEST_WORDING = /fictiv|de test|aucun paiement/i;
-const CONTACT = { organisation_name: "STAGING_FIXTURE Organisation test", contact_name: "STAGING_FIXTURE Contact test", email: "test@example.invalid" };
+const CONTACT = { organisation_name: "STAGING_FIXTURE Organisation test", contact_name: "STAGING_FIXTURE Contact test", email: "test@example.invalid", phone: "04 00 00 00 00" };
 let browser, server, pool, exited = false, fixture;
 const contexts = new Set();
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

@@ -178,7 +178,7 @@ async function activateOverHttp(caseId) {
   return c;
 }
 
-const CONTACT = { organisation_name: "STAGING_FIXTURE Mairie Exemple", contact_name: "STAGING_FIXTURE Contact", email: "achats@example.invalid", phone: null };
+const CONTACT = { organisation_name: "STAGING_FIXTURE Mairie Exemple", contact_name: "STAGING_FIXTURE Contact", email: "achats@example.invalid", phone: "04 00 00 00 00" };
 const key = (p) => `${p}-bc3-${Math.random().toString(36).slice(2, 14)}`;
 
 function orderFrom(pv, overrides = {}) {

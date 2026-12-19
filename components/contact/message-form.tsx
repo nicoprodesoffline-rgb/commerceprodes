@@ -39,6 +39,7 @@ export function MessageForm({ product }: { product: AboutProduct | null }) {
   const errors: Record<string, string> = {};
   const contact = checkContact({ organisation: f.organisation, name: f.name, email: f.email, phone: f.phone });
   if (!contact.ok) for (const r of contact.rules) { const [k, m] = RULE_FIELD[r] ?? ["name", "Champ invalide."]; errors[k] = m; }
+  if (errors["phone"] && f.phone.trim() === "") errors["phone"] = "Téléphone : champ obligatoire.";
   const message = checkMessage(f.message, true, 5000);
   if (!message.ok) { const [k, m] = RULE_FIELD[message.rules[0]!] ?? ["message", "Message invalide."]; errors[k] = m; }
 
@@ -110,7 +111,7 @@ export function MessageForm({ product }: { product: AboutProduct | null }) {
           {field("organisation", "Organisme", "text", 200, "organization", false)}
           {field("name", "Nom", "text", 120, "name", true)}
           {field("email", "Adresse e-mail", "email", 254, "email", true)}
-          {field("phone", "Téléphone", "tel", 20, "tel", false)}
+          {field("phone", "Téléphone", "tel", 20, "tel", true)}
         </div>
       </section>
       <p className="mt-4 text-xs text-ink-3" data-testid="privacy-notice">{shop.privacy.text} <Link href="/confidentialite" className="inline-flex min-h-6 items-center underline" target="_blank">Politique de confidentialité</Link></p>

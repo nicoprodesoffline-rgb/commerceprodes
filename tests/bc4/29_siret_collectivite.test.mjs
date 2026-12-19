@@ -5,7 +5,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { ROOT, activate, businessCase, enc, newPool, resetDb } from "./helpers.mjs";
+import { ROOT, activate, businessCase, enc, newPool, resetDb, siteRequest } from "./helpers.mjs";
 
 const requireBuild = createRequire(import.meta.url);
 const build = (rel) => requireBuild(join(ROOT, ".bc4-build", rel));
@@ -15,8 +15,8 @@ const { canonicalBytes } = build("c0/ts/src/jsonc.js");
 
 const NOW = "2026-10-20T09:00:00Z";
 let pool;
-const orderRequest = (key) => ({ ...JSON.parse(Buffer.from(businessCase("F_QUOTE_ORDER.order_valid").bytes).toString("utf8")), idempotency_key: key });
-const quoteRequest = (key) => ({ ...JSON.parse(Buffer.from(businessCase("F_QUOTE_ORDER.quote_priced").bytes).toString("utf8")), idempotency_key: key });
+const orderRequest = (key) => ({ ...siteRequest("F_QUOTE_ORDER.order_valid"), idempotency_key: key });
+const quoteRequest = (key) => ({ ...siteRequest("F_QUOTE_ORDER.quote_priced"), idempotency_key: key });
 const address = { name: "Mairie de Val-Fictif", line1: "7 allée Fictive", line2: "", postal_code: "00000", city: "Val-Fictif" };
 const extras = (over = {}) => ({ commerce_sequence: 1, privacy_notice: "m1", addresses: { delivery: address, billing: null }, customer_refs: { siret: "", order_number: "", service_code: "" }, payment_method: "mandat_administratif", terms: { accepted: true, cgv_version: "c1" }, ...over });
 async function send(kind, request, ex) {

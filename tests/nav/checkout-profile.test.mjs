@@ -112,7 +112,7 @@ test("Particulier sans « Nom ou organisation » : refus près du champ ; avec :
   profileButton(o.render(), "Particulier").props.onClick();
   let t = o.render();
   const set = (patch) => { o.seen.contactProps.onChange({ ...o.seen.contactProps.value, ...patch }); t = o.render(); };
-  set({ contact_name: "Marie Durand", email: "m@example.invalid" });
+  set({ contact_name: "Marie Durand", email: "m@example.invalid", phone: "04 00 00 00 00" });
   o.seen.address.onChange({ name: "Marie Durand", line1: "1 rue Inventée", line2: "", postal_code: "00000", city: "Ville-Inventée" });
   t = o.render();
   nodes(t, (n) => n.type === "input" && n.props.name === "payment_method" && n.props.value === "cheque")[0].props.onChange();
@@ -156,7 +156,7 @@ function filled(profile) {
   o.render();
   profileButton(o.render(), profile).props.onClick();
   let t = o.render();
-  o.seen.contactProps.onChange({ ...o.seen.contactProps.value, organisation_name: "Mairie inventée", contact_name: "Contact inventé", email: "c@example.invalid" });
+  o.seen.contactProps.onChange({ ...o.seen.contactProps.value, organisation_name: "Mairie inventée", contact_name: "Contact inventé", email: "c@example.invalid", phone: "04 00 00 00 00" });
   o.seen.address.onChange({ name: "Services techniques", line1: "1 rue Inventée", line2: "", postal_code: "00000", city: "Ville-Inventée" });
   t = o.render();
   nodes(t, (n) => n.type === "input" && n.props.name === "payment_method" && n.props.value === "virement")[0].props.onChange();
