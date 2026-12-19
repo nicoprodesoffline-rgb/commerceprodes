@@ -142,7 +142,7 @@ export function utcSeconds(instant: string): number {
 }
 
 /** Why the publication is held (STAGE_HOLD), or null. nowUtc is the SITE server clock. */
-export function holdReason(previous: snap.Snapshot | null, doc: snap.Snapshot, policy: Policy, nowUtc: string): string | null {
+export function holdReason(previous: snap.Snapshot | null, doc: snap.Snapshot, _policy: Policy, nowUtc: string): string | null {
   const c = doc.coverage;
   if (utcSeconds(doc.as_of_utc) > utcSeconds(nowUtc) + AS_OF_FUTURE_TOLERANCE_SECONDS) return "AS_OF_IN_FUTURE";
   const withdrawn = new Set(c.expected_withdrawals.map((withdrawal) => withdrawal.public_item_key));
@@ -153,10 +153,7 @@ export function holdReason(previous: snap.Snapshot | null, doc: snap.Snapshot, p
     if (c.previous_payload_sha256 !== previous.payload_sha256) return "BASE_MISMATCH";
     if (!setEquals(difference(publishedKeys(previous), publishedKeys(doc)), withdrawn)) return "UNEXPLAINED_WITHDRAWALS";
   }
-  const limit = policy.max_withdrawals_without_release;
-  if (limit !== null && withdrawn.size > limit) {
-    if (policy.released_expected_withdrawals_digest !== c.expected_withdrawals_digest) return "RELEASE_REQUIRED";
-  }
+  // No numeric cap on declared withdrawals (Owner, 19/12): `policy` is still accepted and shape-checked, it decides nothing.
   return null;
 }
 

@@ -420,19 +420,17 @@
       "outcome": "REJECTED"
     },
     "F_FULL_CORRUPT.massive_listed_over_policy": {
-      "accepted": false,
-      "error_codes": [
-        "STAGE_HOLD"
-      ],
+      "accepted": true,
+      "error_codes": [],
       "expect": {},
-      "notes": "18 classified withdrawals above the fixture policy (5) without operator release: held, no business threshold invented",
-      "outcome": "STAGE_HOLD"
+      "notes": "18 classified withdrawals above an old policy value (5): activated, the contract has no numeric cap (Owner, 19/12)",
+      "outcome": "ACTIVATED"
     },
     "F_FULL_CORRUPT.massive_listed_released": {
       "accepted": true,
       "error_codes": [],
       "expect": {},
-      "notes": "Same publication after a documented release bound to its withdrawals digest",
+      "notes": "Same publication with a release digest in the policy: same verdict, the policy decides nothing",
       "outcome": "ACTIVATED"
     },
     "F_FULL_CORRUPT.massive_withdrawal_unexplained": {
