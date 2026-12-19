@@ -38,6 +38,7 @@ function resolver(shop) {
     "@/lib/site-shop/source": { getShopSettings: async () => parseShop({ shop }) },
     "./model": { pdfLayoutFromContent: () => ({ blocks: [], extra_photos: 0 }), pdfVariant: () => null, selectPhotos: () => [] },
     "./photo": { printablePhoto: () => null },
+    "./variants": { pdfSections: () => ({ characteristics: [], variants: [] }) },
   }).resolveFamilyPdf;
 }
 

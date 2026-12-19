@@ -17,6 +17,8 @@ registerHooks({
 });
 
 const article = (type, accessoire, taille, extra = {}) => ({ variant_axes: { type, accessoire, taille }, media_refs: [], characteristics: [], ...extra });
+const NOW = '2027-01-03T10:00:00Z';
+const win = (quantity_min, quantity_max, unit_amount, valid_from_utc = '2026-01-01T00:00:00Z', valid_until_utc = null) => ({ quantity_min, quantity_max, unit_amount, valid_from_utc, valid_until_utc });
 const CONTACT = '04 00 00 00 00 · contact@exemple.invalid';
 const doc = {
   family: {
@@ -39,7 +41,7 @@ const text = (bytes) => { const r = spawnSync('pdftotext', ['-layout', '-', '-']
 async function sheet(override = {}) {
   const { familyPreviewPdfInput } = await import('../../lib/site-preview/family-pdf.ts');
   const { buildFamilyPdf } = await import('../../lib/site-pdf/render.ts');
-  const input = familyPreviewPdfInput({ ...doc, ...override }, { legal: 'Mention légale inventée', site: 'exemple.invalid', readMedia: async () => null });
+  const input = familyPreviewPdfInput({ ...doc, ...override }, { legal: 'Mention légale inventée', site: 'exemple.invalid', readMedia: async () => null, nowUtc: NOW });
   return text((await buildFamilyPdf(input)).bytes);
 }
 
@@ -51,11 +53,20 @@ test('Q18-012 : le PDF d\'un produit non créé porte le contenu saisi, avec la 
 
 test('Q18-012 : ni prix, ni référence, ni identifiant dans le PDF d\'un produit non créé', async () => {
   const out = await sheet();
-  for (const hidden of ['€', 'PRIX PUBLIC', 'Prix de vente', 'Prix sur demande', 'Référence', 'références', 'apercu', 'Prix publics au']) assert.equal(out.includes(hidden), false, hidden);
+  for (const hidden of ['€', 'PRIX PUBLIC', 'Prix sur demande', 'Référence', 'références', 'apercu', 'Prix publics au']) assert.equal(out.includes(hidden), false, hidden);
 });
 
 test('Q18-012 : les blocs masqués par la mise en page en cours ne sortent pas', async () => {
   const out = await sheet({ pdf_layout: { ...layout, blocks: ['description'], contact: CONTACT } });
   assert.ok(out.includes('Texte long inventé'));
   for (const hidden of ['Accessoires compatibles', 'Acier inventé', CONTACT]) assert.equal(out.includes(hidden), false, hidden);
+});
+
+test('Q18-012 : seules les fenêtres valables à l\'instant du dessin sortent, dans l\'ordre reçu, hors taxes ; ni « À partir de » ni référence', async () => {
+  const [first, ...rest] = doc.family.items;
+  const price_windows = [win(1, 9, '12.34'), win(10, null, '11.11'), win(1, null, '99.99', '2028-01-01T00:00:00Z'), win(1, null, '88.88', '2026-01-01T00:00:00Z', NOW)];
+  const out = await sheet({ family: { ...doc.family, items: [{ ...first, price_windows }, ...rest] } });
+  for (const shown of ['12,34', '11,11', 'HT', 'Prix de vente', 'Prix publics au 3 janvier 2027']) assert.ok(out.includes(shown), shown);
+  assert.ok(out.indexOf('12,34') < out.indexOf('11,11'));
+  for (const hidden of ['99,99', '88,88', 'À partir de', 'PRIX PUBLIC ', 'Référence', 'apercu']) assert.equal(out.includes(hidden), false, hidden);
 });

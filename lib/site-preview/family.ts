@@ -23,7 +23,8 @@ export function previewMedia(doc: Doc | null): FamilyPreviewMedia[] {
   return doc !== null && doc["contract_version"] === FAMILY_PREVIEW_VERSION && Array.isArray(doc["media"]) ? doc["media"] : [];
 }
 
-export function familyPreview(doc: Doc) {
+/** La famille du document dans la forme du catalogue : clés d'article locales, aucune référence publiée. */
+export function previewFamily(doc: Doc): { source: Doc; family: Family; items: Item[] } {
   const source = doc["family"] as Doc;
   const characteristics = (list: unknown) => (Array.isArray(list) ? list.map((c: Doc) => ({ label: c["label"], value: c["value"] })) : []);
   const items = (source["items"] as Doc[]).map((i, n) => ({
@@ -32,6 +33,7 @@ export function familyPreview(doc: Doc) {
     public_media_refs: [...i["media_refs"]],
     characteristics: characteristics(i["characteristics"]),
     ...(i["commercial_state"] ? { commercial_state: i["commercial_state"] } : {}),
+    ...(i["pack"] ? { pack: { paid_units: i["pack"]["paid_units"], free_units: i["pack"]["free_units"] } } : {}),
   })) as unknown as Item[];
   const family = {
     name: source["name"],
@@ -41,6 +43,11 @@ export function familyPreview(doc: Doc) {
     delivery_delay: source["delivery_delay"],
     items,
   } as unknown as Family;
+  return { source, family, items };
+}
+
+export function familyPreview(doc: Doc) {
+  const { source, family, items } = previewFamily(doc);
 
   const schema = selectorAxes(family);
   const shown = items.map((i) => ({

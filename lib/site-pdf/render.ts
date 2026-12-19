@@ -34,7 +34,7 @@ function logo(): Buffer | null {
 
 type Doc = InstanceType<typeof PDFDocument>;
 
-function drawHeader(doc: Doc, site: string | null) {
+function drawHeader(doc: Doc, site: string | null, preview = false) {
   doc.save();
   doc.rect(0, 0, PAGE_W, HEADER_H).fill(RED);
   doc.rect(M, 12, 50, 50).fill(WHITE);
@@ -42,6 +42,8 @@ function drawHeader(doc: Doc, site: string | null) {
   if (mark) { try { doc.image(mark, M + 2, 14, { fit: [46, 46], align: "center", valign: "center" }); } catch { /* logo illisible : réserve vide */ } }
   doc.fillColor(WHITE).font(BOLD).fontSize(20).text("PRODES", M + 64, 18, { lineBreak: false });
   doc.font(BOLD).fontSize(9).text("FICHE PRODUIT", M + 64, 44, { lineBreak: false, characterSpacing: 1.2 });
+  // Q18-012 : la mention du contrat (§4.6) et de la page d'aperçu, sur chaque page.
+  if (preview) doc.font(BOLD).fontSize(11).text(T("Aperçu : produit non publié"), M + 200, 22, { width: CW - 200, align: "right", lineBreak: false });
   if (site) doc.font(FONT).fontSize(9).text(T(site), M + 200, 44, { width: CW - 200, align: "right", lineBreak: false });
   doc.restore();
   doc.fillColor(INK).font(FONT);
@@ -95,7 +97,7 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
   const has = (block: PdfBlock) => input.layout.blocks.includes(block);
   const site = input.site ?? null;
   // Chaque page (y compris celles qu'ouvre un long texte) reçoit l'en-tête ; le pied et la pagination sont posés à la fin.
-  doc.on("pageAdded", () => { drawHeader(doc, site); doc.x = M; doc.y = TOP; });
+  doc.on("pageAdded", () => { drawHeader(doc, site, input.preview); doc.x = M; doc.y = TOP; });
   const room = (h: number) => { if (doc.y + h > LIMIT) doc.addPage(); };
   const contact = has("coordonnees") && input.layout.contact ? input.layout.contact.replace(/\r\n?/g, "\n").trim() || null : null;
   const footerText = contact === null ? null : footerContact(doc, contact);
@@ -120,7 +122,7 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
   };
 
   try {
-    drawHeader(doc, site);
+    drawHeader(doc, site, input.preview);
     doc.font(FONT);
     let y = TOP;
     if (input.crumbs && input.crumbs.length > 0) {
@@ -131,7 +133,7 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
     y = doc.y + 2;
     const variants = input.variants ?? [];
     // Le renvoi au tableau n'est écrit que si le tableau est imprimé (bloc prix affiché).
-    const sub = variants.length === 1 ? `Référence ${variants[0]!.reference}` : variants.length > 1 ? `${variants.length} variantes${has("prix") ? " · références dans le tableau des prix" : ""}` : "";
+    const sub = variants.length === 1 && !input.preview ? `Référence ${variants[0]!.reference}` : variants.length > 1 ? `${variants.length} variantes${has("prix") && !input.preview ? " · références dans le tableau des prix" : ""}` : "";
     if (sub) { doc.fillColor(INK_2).font(FONT).fontSize(10).text(T(sub), M, y, { width: CW }); y = doc.y; }
     y += 14;
 
@@ -237,12 +239,12 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
       } else if (block === "prix") {
         if (variants.length > 0) {
           sectionTitle("Variantes et prix de vente", 46);
-          priceTable(doc, variants);
+          priceTable(doc, variants, "Variante", input.preview);
         }
         const accessories = input.accessories ?? [];
         if (accessories.length > 0) {
           sectionTitle("Accessoires compatibles", 46);
-          priceTable(doc, accessories, "Accessoire");
+          priceTable(doc, accessories, "Accessoire", input.preview);
         }
         const priced = input.price !== null || [...variants, ...accessories].some((v) => v.rows.some((r) => r.amount !== null));
         const lines = [
@@ -299,13 +301,14 @@ function characteristicsGrid(doc: Doc, list: PdfInput["characteristics"], room: 
 }
 
 /** Table des variantes : en-tête gris répété à chaque page, une ligne de palier n'est jamais coupée, la référence est redite en haut de page. */
-function priceTable(doc: Doc, variants: PdfVariant[], column = "Variante") {
-  const cols = [{ x: M, w: 74 }, { x: M + 78, w: 214 }, { x: M + 296, w: 82 }, { x: M + 382, w: CW - 382 }];
+function priceTable(doc: Doc, variants: PdfVariant[], column = "Variante", preview = false) {
+  // Aperçu d'un produit non créé : pas de colonne « Référence », sa largeur revient au nom.
+  const cols = [{ x: M, w: preview ? 0 : 74 }, { x: preview ? M : M + 78, w: preview ? 292 : 214 }, { x: M + 296, w: 82 }, { x: M + 382, w: CW - 382 }];
   const head = () => {
     const y = doc.y;
     doc.rect(M, y, CW, 20).fill(PAPER);
     doc.fillColor(INK_2).font(BOLD).fontSize(8);
-    ["Référence", column, "Quantité", "Prix de vente"].forEach((t, i) => doc.text(t, cols[i]!.x + 4, y + 6, { width: cols[i]!.w - 8, align: i === 3 ? "right" : "left", lineBreak: false }));
+    ["Référence", column, "Quantité", "Prix de vente"].forEach((t, i) => cols[i]!.w > 0 && doc.text(t, cols[i]!.x + 4, y + 6, { width: cols[i]!.w - 8, align: i === 3 ? "right" : "left", lineBreak: false }));
     doc.x = M; doc.y = y + 20;
   };
   head();
@@ -324,7 +327,7 @@ function priceTable(doc: Doc, variants: PdfVariant[], column = "Variante") {
       if (doc.y + h > LIMIT) { doc.addPage(); head(); first = true; h = height(true); }
       const y = doc.y;
       doc.fillColor(INK).font(first ? BOLD : FONT).fontSize(9);
-      if (first) doc.text(T(v.reference), cols[0]!.x + 4, y + 5, { width: cols[0]!.w - 8 });
+      if (first && !preview) doc.text(T(v.reference), cols[0]!.x + 4, y + 5, { width: cols[0]!.w - 8 });
       doc.font(FONT);
       if (first) doc.text(T(label), cols[1]!.x + 4, y + 5, { width: cols[1]!.w - 8 });
       doc.text(T(r.quantity), cols[2]!.x + 4, y + 5, { width: cols[2]!.w - 8 });
@@ -337,9 +340,11 @@ function priceTable(doc: Doc, variants: PdfVariant[], column = "Variante") {
     if (v.rows.length === 0) {
       if (doc.y + 20 > LIMIT) { doc.addPage(); head(); }
       const y = doc.y;
-      doc.fillColor(INK).font(BOLD).fontSize(9).text(T(v.reference), cols[0]!.x + 4, y + 5, { width: cols[0]!.w - 8 });
+      doc.fillColor(INK).font(BOLD).fontSize(9);
+      if (!preview) doc.text(T(v.reference), cols[0]!.x + 4, y + 5, { width: cols[0]!.w - 8 });
       doc.font(FONT).text(T(label), cols[1]!.x + 4, y + 5, { width: cols[1]!.w - 8 });
-      doc.fillColor(INK_2).text("Prix sur demande", cols[3]!.x + 4, y + 5, { width: cols[3]!.w - 8, align: "right" });
+      const absent = v.state ?? (preview ? "" : "Prix sur demande");
+      doc.fillColor(INK_2).text(T(absent), cols[3]!.x + 4, y + 5, { width: cols[3]!.w - 8, align: "right" });
       doc.x = M; doc.y = Math.max(doc.y, y + 20);
     }
   }

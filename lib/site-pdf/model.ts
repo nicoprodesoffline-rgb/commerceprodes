@@ -23,10 +23,12 @@ export interface PdfPhoto {
 export interface PdfPriceRow { quantity: string; amount: string | null; reference: string | null; status: string | null }
 /** Une variante publiée : référence courte, axes montrés, conditionnement et lot X+Y tels que publiés, ses paliers. */
 /** `characteristics` : ce qui distingue la variante (les caractéristiques communes à toutes sont celles de la fiche) ; absent quand rien ne la distingue. */
-export interface PdfVariant { reference: string; label: string; pack: boolean; offer: string | null; rows: PdfPriceRow[]; characteristics?: { label: string; value: string }[] }
+export interface PdfVariant { reference: string; label: string; pack: boolean; offer: string | null; rows: PdfPriceRow[]; state?: string; characteristics?: { label: string; value: string }[] }
 export interface PdfInput {
   familyKey: string;
   name: string;
+  /** Q18-012 : produit non créé — mention « non publié », aucune référence, et rien à la place d'un prix absent. */
+  preview?: boolean;
   /** Texte long, imprimé dans la section « Description » (sans ce que le résumé répète). */
   description: string;
   characteristics: { label: string; value: string }[];
