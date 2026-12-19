@@ -634,8 +634,8 @@
       "file_sha256": "e4f283860ab2f6aa61aeaa993b745622c46d816fb1daf2df96c4b462fe2bf3c6"
     },
     "documents/V2_TREE/snapshot_emitted_tree.json": {
-      "canonical_sha256": "5f709861250aa407b536bcb4f07fd020b758fd2a164767bf84a17847154ca54b",
-      "file_sha256": "5f709861250aa407b536bcb4f07fd020b758fd2a164767bf84a17847154ca54b"
+      "canonical_sha256": "a655439e0dc14f355b15ff816a0e80829a77745e906f63fd04c4ad73434a7bcf",
+      "file_sha256": "a655439e0dc14f355b15ff816a0e80829a77745e906f63fd04c4ad73434a7bcf"
     }
   },
   "generator": "c0v2/tools/generate_fixtures.py",
@@ -649,6 +649,7 @@
     "media/f4_fiche.pdf": "d477ca760f16a2d4ab5a8d9a94b11e9738945d70d5a59453170e81c1c4956c48",
     "media/f5_family.png": "1d04532fd276cd1cc55d1b7b5949b3f85ee57f84482e5b0550b3ebaa22d53aa6",
     "media/tree_423b1e9f8205.bin": "423b1e9f8205f339c44b636d333e56b88f2e42c6fa9bd5cf2e328209ce1faef7",
+    "media/tree_643844b0b9b7.bin": "643844b0b9b76ff0a3787af80d86d92fab29eb27519b61b12ea9e595b35084c1",
     "media/tree_e88d25fd74db.bin": "e88d25fd74db5fa880dd731c4915aad2c3aa71397c777578a88037999a3a9c66"
   },
   "payloads": {
@@ -1254,7 +1255,7 @@
     },
     "documents/V2_TREE/snapshot_emitted_tree.json": {
       "contract_version": "site_snapshot.v2",
-      "payload_sha256": "2b71ff9dd91d616770093ba08915e2174573272d4b5246e929c489d019ddbd2d"
+      "payload_sha256": "7274f38a332c60b2a38e01d945cd58a20763be6f1413b7a6fa94decad263018d"
     }
   },
   "results": {
@@ -1458,6 +1459,6 @@
     "V2_RUBRIC.rubric_nothing_placed_nothing_dated": "f826dd786b3f14e0cc48cdedf7789ac8efd11ca4527f9a1c964b86699c497005",
     "V2_RUBRIC.rubric_own_range_absent_reads_false": "81d4c0b0aa4d9df67de34bbbe64d279c5de62a66deccd1a014e3a5ace6c38906",
     "V2_RUBRIC.rubric_ties_go_to_the_public_key": "9d1e2caa8a650a9d9e8bf1ac939dcfde83159ec16325e0f247617bf9856f05d7",
-    "V2_TREE.three_levels_middle_hidden": "219963f0e0f6a288b4c00f00c645abc890c77f008d127436b05497af3822c33c"
+    "V2_TREE.three_levels_middle_hidden": "ac6095801aba61ccc1bb14fee090e09fad413188719123cf272551de66164031"
   }
 }

@@ -17,12 +17,18 @@
       },
       {
         "file": {
+          "$media": "media/tree_643844b0b9b7.bin"
+        },
+        "sha256": "643844b0b9b76ff0a3787af80d86d92fab29eb27519b61b12ea9e595b35084c1"
+      },
+      {
+        "file": {
           "$media": "media/tree_e88d25fd74db.bin"
         },
         "sha256": "e88d25fd74db5fa880dd731c4915aad2c3aa71397c777578a88037999a3a9c66"
       }
     ],
-    "now_utc": "2026-12-19T14:17:59Z",
+    "now_utc": "2026-12-19T14:26:55Z",
     "policy": {
       "max_withdrawals_without_release": null,
       "released_expected_withdrawals_digest": null
@@ -32,7 +38,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "a9243e5624f67ff96473f21ec44aa2ac3ebb90e425da89dc8acb80e0554c0a17"
+      "signature": "81f0ef5d401726bbf181d9af224036bdc50c8fed97f4428bdd4ae8b073904ac7"
     }
   },
   "notes": "A3: what the Factory's publisher sends for three levels of rubrics with the middle one hidden, plus a shown branch.",
