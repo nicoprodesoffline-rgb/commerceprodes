@@ -31,6 +31,7 @@ Never read, print, write, commit, or summarize secrets. `.env*`, keys, credentia
 - Treat deploy, SQL migration, auth, checkout, import, and email flows as high-risk.
 - Use browser verification for visible UI changes when possible.
 - Use `node scripts/agent_ops/quality-gate.mjs` before merge.
+- Update the owner's tracking board at every status transition of a task (dispatch, review, test, blocker, resolution, delivery), on the same card, with SHA and proof — never only at end of day or at deployment.
 
 ## CI — Factory Lab
 
