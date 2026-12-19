@@ -74,9 +74,19 @@ test("arbre Factory à trois niveaux, rubrique intermédiaire masquée : le site
   const nav = buildNavigation(emis.categories, emis.families);
   const arbre = (nodes) => nodes.map((n) => [n.key, arbre(n.children)]);
   assert.deepEqual(arbre(nav.menu), [["mobilier", [["tables", []]]]]);
-  assert.deepEqual(arbre([nav.node("mobilier")]), [["mobilier", [["assises", [["bancs", []]]], ["tables", []]]]], "l'arbre entier, rubrique masquée comprise");
+  // node() garde l'ordre du document (rien ne l'affiche) : l'arbre entier se compare sans ordre.
+  assert.deepEqual(cles(nav.node("mobilier").children).sort(), ["assises", "bureaux", "tables"], "l'arbre entier, rubriques masquée et vide comprises");
+  assert.deepEqual(cles(nav.node("assises").children), ["bancs"]);
   assert.deepEqual(cles(nav.chain("bancs")), ["mobilier", "assises", "bancs"]);
   assert.deepEqual(cles(nav.visibleChildren("mobilier")), ["tables"]);
   assert.deepEqual(nav.familySlugs("bancs"), ["banc-d-essai"], "la famille sous la rubrique masquée reste accessible");
   assert.deepEqual([...nav.familySlugs("mobilier")].sort(), ["banc-d-essai", "table-d-essai"]);
+});
+
+// Le jeu émis laisse « bureaux » vide, donc hors menu : une famille inventée ici la rend visible ; arbre et positions restent ceux de la Factory.
+test("arbre Factory : deux sœurs visibles suivent les positions émises (« tables » avant « bureaux »), contre l'ordre alphabétique du document", () => {
+  assert.deepEqual(emis.categories.map((c) => c.category_key).filter((k) => k === "tables" || k === "bureaux"), ["bureaux", "tables"], "le document les range par clé");
+  const nav = buildNavigation(emis.categories, [...emis.families, fam("bureau-invente", "bureaux")]);
+  assert.deepEqual(cles(nav.menu[0].children), ["tables", "bureaux"]);
+  assert.deepEqual(cles(nav.visibleChildren("mobilier")), ["tables", "bureaux"]);
 });
