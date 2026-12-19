@@ -84,3 +84,21 @@ test('Q18-012 : un état commercial sans aucun palier garde sa place, sans colon
   assert.ok(out.includes('Temporairement indisponible') && out.includes('Prix de vente'));
   assert.equal(out.includes('Quantité'), false);
 });
+
+test('Q18-012 : chaque document accepté des jeux communs se dessine (forme du contrat = forme lue par le moteur)', async () => {
+  const { familyPreviewPdfInput } = await import('../../lib/site-preview/family-pdf.ts');
+  const { buildFamilyPdf } = await import('../../lib/site-pdf/render.ts');
+  const { parseBytes } = await import('../../c0/ts/src/jsonc.ts');
+  const root = new URL('../../c0v2/fixtures/', import.meta.url);
+  const { cases } = JSON.parse(readFileSync(new URL('VERDICTS.json', root), 'utf8'));
+  const accepted = Object.entries(cases).filter(([name, c]) => name.startsWith('V2_FAMILY_PDF.') && c.accepted).map(([name]) => name.split('.')[1]);
+  assert.ok(accepted.length >= 3, `${accepted.length} documents`);
+  for (const name of accepted) {
+    const { input } = JSON.parse(readFileSync(new URL(`cases/V2_FAMILY_PDF/${name}.json`, root), 'utf8'));
+    const document = parseBytes(new Uint8Array(readFileSync(new URL(input.preview.$bytes, root))), 1 << 20);
+    const sheetInput = familyPreviewPdfInput(document, { legal: null, site: null, readMedia: async () => null, nowUtc: input.now_utc });
+    const out = text((await buildFamilyPdf(sheetInput)).bytes);
+    assert.ok(out.includes('Aperçu : produit non publié'), name);
+    assert.equal(/apercu-\d|Référence/.test(out), false, name);
+  }
+});

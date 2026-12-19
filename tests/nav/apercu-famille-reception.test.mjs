@@ -21,10 +21,10 @@ function pool(media) {
   };
 }
 
-async function run(name, bytesOverride) {
-  const { input } = readJson(`cases/V2_FAMILY_PREVIEW/${name}.json`);
+async function run(name, scenario = "V2_FAMILY_PREVIEW") {
+  const { input } = readJson(`cases/${scenario}/${name}.json`);
   const db = pool(input.stored_media);
-  const body = bytesOverride ?? new Uint8Array(fs.readFileSync(path.join(V2, input.preview.$bytes)));
+  const body = new Uint8Array(fs.readFileSync(path.join(V2, input.preview.$bytes)));
   const headers = { get: (h) => (h === "x-c0-key-id" ? input.transport.key_id : h === "x-c0-signature" ? input.transport.signature : null) };
   const answer = await storePreview({ pool: db, config: { keyring: readJson(input.keyring.$doc) }, now: () => input.now_utc }, body, headers);
   return { status: answer.status, json: JSON.parse(new TextDecoder().decode(answer.body)), saved: db.saved };
@@ -50,4 +50,19 @@ test("Q18-062 : au-delà de 1 Mio, 413 BODY_TOO_LARGE et rien n'est gardé", asy
   assert.equal(got.status, 413);
   assert.deepEqual(got.json.error_codes, ["BODY_TOO_LARGE"]);
   assert.equal(got.saved.length, 0);
+});
+
+test("Q18-012 : chaque jeu commun V2_FAMILY_PDF rend par la route le verdict attendu ; accepté, l'adresse est celle du PDF", async () => {
+  const expected = readJson("VERDICTS.json");
+  const names = fs.readdirSync(path.join(V2, "cases/V2_FAMILY_PDF")).map((f) => f.replace(/\.json$/, ""));
+  assert.ok(names.length >= 15, `${names.length} jeux`);
+  for (const name of names) {
+    const want = expected.cases[`V2_FAMILY_PDF.${name}`];
+    assert.ok(want, `verdict attendu introuvable : ${name}`);
+    const got = await run(name, "V2_FAMILY_PDF");
+    assert.equal(got.json.accepted, want.accepted, name);
+    assert.deepEqual(got.json.error_codes ?? [], want.error_codes ?? [], name);
+    assert.equal(got.saved.length, want.accepted ? 1 : 0, name);
+    if (want.accepted) assert.match(got.json.path, /^\/apercu\/[0-9a-f]{32}\/pdf$/, name);
+  }
 });
