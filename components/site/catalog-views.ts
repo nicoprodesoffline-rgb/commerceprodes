@@ -54,8 +54,10 @@ export function searchFamilies(catalog: Catalog, raw: string): Family[] {
   if (ref !== null) {
     const r = catalog.resolveItem(ref);
     if (r.kind === "PUBLISHED") return [r.family];
-    // Q18-001 : une ancienne référence peut avoir la même forme ; sans article publié, elle se cherche au mot exact dans les caractéristiques.
-    return catalog.families.filter((f) => fold(characteristicsText(f)).split(/[\s,;:()/]+/).includes(q));
+    // Q18-001 : une ancienne référence peut avoir la même forme ; sans article publié, elle se cherche entière dans les caractéristiques, avec ou sans tiret ou espace.
+    const compact = (s: string) => s.replace(/[\s-]/g, "");
+    const asked = compact(q);
+    return catalog.families.filter((f) => (fold(characteristicsText(f)).match(/(?<![a-z0-9])pi[\s-]*\d+(?![a-z0-9-]|[.,]\d)/g) ?? []).some((m) => compact(m) === asked));
   }
   const words = q.split(" ");
   return catalog.families.filter((f) => {
