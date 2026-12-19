@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "no
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { DB_URL, KEYRING, ROOT, activate, businessCase, events, freshness, jsonc, newPool, pollContext, rawSign, resetDb } from "../bc4/helpers.mjs";
+import { DB_URL, KEYRING, ROOT, activate, events, freshness, jsonc, newPool, pollContext, rawSign, resetDb, siteRequest } from "../bc4/helpers.mjs";
 
 const requireBuild = createRequire(import.meta.url);
 const commerce = requireBuild(path.join(ROOT, ".bc4-build", "lib/site-commerce/document.js"));
@@ -125,8 +125,8 @@ test("D-6 — accueil, rubrique, fiche, recherche et calcul du panier répondent
 });
 
 test("D-6 — une demande de devis est reçue, elle attend (PENDING), survit à un redémarrage du site et sera lue à la reprise de la Factory", async () => {
-  const c = businessCase("F_QUOTE_ORDER.quote_priced");
-  const request = JSON.parse(Buffer.from(c.bytes).toString("utf8"));
+  // 4e3a6fe8 (Q18-032/038/048 : téléphone obligatoire) → la demande part avec `siteRequest` (cas C0 + téléphone inventé).
+  const request = siteRequest("F_QUOTE_ORDER.quote_priced");
   const sent = await post("/api/site/quote", JSON.stringify({ request, extras: { commerce_sequence: 1, privacy_notice: "m1" } }));
   assert.equal(sent.status, 200, await sent.clone().text());
   first = await sent.json();
