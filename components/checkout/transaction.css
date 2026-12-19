@@ -1,0 +1,163 @@
+/*
+ * Transaction V5 (UX-C14 à C21) : devis express, contact, panier, commande. Valeurs transcrites des règles GAGNANTES de la maquette figée
+ * (interactive-v5 : v1/design-v4.css puis v1/design-v5.css, dans l'ordre de la cascade de index.html ; `#ecran` y devient `.tx`).
+ * Couleurs posées sur les jetons existants (globals.css, lot SOCLE) : seules leurs valeurs changent, jamais leurs noms.
+ * Importée par les pages du lot, comme catalog.css par le catalogue et product-sheet.css par la fiche.
+ * Écart volontaire : la photo de démonstration de l'encadré du conseiller (v5 `.quote-v4-aside:before`, urban-street.webp) n'est pas reprise (visuel non autorisé, 03 UX-C20).
+ */
+.tx { min-width: 0; color: var(--color-ink); }
+.tx button, .tx input, .tx textarea, .tx select { font: inherit; }
+.tx a:focus-visible, .tx button:focus-visible, .tx input:focus-visible, .tx textarea:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+/* Lien dans une phrase (écart (d), assertion du dépôt « aucune cible < 24 px ») : la ligne du lien porte 24 px sans changer le texte. */
+.tx .inline-target { display: inline-block; min-height: 24px; line-height: 24px; }
+
+.tx .overline { display: block; color: var(--color-ink-3); font-size: 10px; font-weight: 750; letter-spacing: .13em; line-height: 1.45; text-transform: uppercase; }
+
+/* Boutons et liens (v4) */
+.tx .v4-primary, .tx .outline-v4 { display: inline-flex; align-items: center; justify-content: center; gap: 18px; padding: 12px 20px; min-height: 46px; background: var(--color-brand); color: #fff; font-size: 13px; font-weight: 630; line-height: 1.25; border: 1px solid var(--color-brand); border-radius: 2px; cursor: pointer; }
+.tx .v4-primary:hover { background: var(--color-brand-dark); }
+.tx .v4-primary:disabled { cursor: not-allowed; opacity: .5; }
+.tx .outline-v4 { border-color: var(--color-line-strong); color: var(--color-ink); background: #fff; }
+.tx .outline-v4:hover { border-color: var(--color-brand); color: var(--color-brand); }
+.tx .v4-text-link { display: inline-flex; align-items: center; gap: 8px; color: var(--color-brand); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; min-height: 44px; }
+
+/* Devis B (v5 .v5-quote-b) : intro à gauche, conseiller dessous, formulaire à droite sur deux rangées */
+.tx .quote-intro-v4 { padding: clamp(20px, 4vw, 54px) 0 28px; border-bottom: 1px solid var(--color-line); margin-bottom: 24px; }
+.tx .quote-intro-v4 h1 { font-size: clamp(35px, 4.4vw, 70px); line-height: 1.06; letter-spacing: -.055em; font-weight: 550; max-width: 18ch; margin: 9px 0 13px; }
+.tx .quote-intro-v4 p { font-size: clamp(14px, 1.3vw, 19px); color: var(--color-ink-2); max-width: 68ch; line-height: 1.6; }
+.tx .quote-v4-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, .75fr); gap: clamp(25px, 4vw, 65px); align-items: start; min-width: 0; }
+.tx.v5-quote-b { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; gap: 16px 40px; }
+.tx.v5-quote-b .quote-intro-v4 { grid-row: 1; grid-column: 1; padding: 0; border: 0; margin: 0; }
+.tx.v5-quote-b .quote-v4-layout { display: contents; }
+.tx.v5-quote-b .v4-form { grid-row: 1 / 3; grid-column: 2; }
+.tx.v5-quote-b .quote-v4-aside { grid-row: 2; grid-column: 1; align-self: start; padding: 25px; }
+.tx.v5-quote-b .quote-intro-v4 h1 { font-size: 44px; font-weight: 650; }
+.tx.v5-quote-b .quote-intro-v4 p { font-size: 14px; }
+
+/* Formulaire en sections numérotées */
+.tx .v4-form { display: grid; gap: 0; min-width: 0; }
+.tx .v4-form > section { padding: 20px 0 23px; position: relative; border-bottom: 1px solid var(--color-line); }
+.tx .v4-form > section:first-of-type { padding-top: 0; }
+.tx .v4-form h2 { font-size: clamp(19px, 2vw, 29px); letter-spacing: -.045em; font-weight: 580; margin: 0 0 13px; }
+.tx .v4-form h2 small { font-size: 12px; letter-spacing: 0; color: var(--color-ink-3); font-weight: 400; }
+.tx .form-step { display: block; color: var(--color-brand); font-size: 11px; font-weight: 650; letter-spacing: .08em; margin-bottom: 6px; }
+.tx .v4-field { display: flex; flex-direction: column; gap: 7px; font-size: 12px; font-weight: 560; min-width: 0; color: var(--color-ink-2); }
+.tx .v4-field input, .tx .v4-field textarea, .tx .quote-search input { border: 1px solid var(--color-line-strong); border-radius: 2px; background: #fff; min-height: 46px; padding: 12px 13px; font-weight: 400; width: 100%; min-width: 0; color: var(--color-ink); }
+.tx .v4-field textarea { resize: vertical; min-height: 125px; font-size: 14px; line-height: 1.5; }
+.tx .v4-field textarea[aria-invalid="true"], .tx .v4-field input[aria-invalid="true"] { border-color: var(--color-brand); }
+.tx .v4-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
+.tx .form-error { color: var(--color-signal); font-size: 12px; line-height: 1.4; }
+.tx .form-bottom { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-top: 20px; }
+.tx .form-bottom small { font-size: 11px; color: var(--color-ink-3); max-width: 35ch; }
+
+/* Références : lignes exactes et exemples indicatifs */
+.tx .quote-lines { margin-bottom: 10px; }
+.tx .quote-line, .tx .contact-product { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-line); min-width: 0; }
+.tx .quote-line > div:first-child, .tx .contact-product > div:first-child { min-width: 0; flex: 1; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.tx .quote-line strong, .tx .contact-product strong { font-size: 14px; font-weight: 600; }
+.tx .quote-line small, .tx .contact-product small { font-size: 11px; color: var(--color-ink-3); }
+.tx .quote-line span { font-size: 12px; }
+.tx .quote-line > button { width: 44px; height: 44px; border: 1px solid var(--color-line); flex: none; font-size: 18px; background: #fff; cursor: pointer; }
+.tx .contact-product { margin-bottom: 13px; }
+.tx .contact-product > button { width: 44px; height: 44px; border: 1px solid var(--color-line); flex: none; font-size: 18px; background: #fff; cursor: pointer; }
+.tx .quote-search { position: relative; display: grid; gap: 6px; margin-top: 14px; }
+.tx .quote-search > label { font-size: 12px; font-weight: 550; }
+.tx .quote-search-results { position: relative; border: 1px solid var(--color-line); background: #fff; }
+.tx .quote-search-results > button { display: flex; align-items: center; gap: 10px; padding: 6px 10px; width: 100%; text-align: left; border-bottom: 1px solid var(--color-line); min-height: 51px; background: #fff; cursor: pointer; }
+.tx .quote-search-results > button:last-child { border-bottom: 0; }
+.tx .quote-search-results > button:hover { background: var(--color-surface); }
+.tx .quote-search-results > button > span { flex: 1; }
+.tx .quote-search-results > p { padding: 10px; font-size: 12px; }
+
+/* Encadré du conseiller */
+.tx .quote-v4-aside { background: var(--color-surface); padding: clamp(20px, 2.8vw, 38px); min-width: 0; }
+.tx .quote-v4-aside h2 { font-size: 28px; font-weight: 550; letter-spacing: -.05em; line-height: 1.13; margin: 10px 0 18px; }
+.tx .quote-v4-aside ol { display: grid; gap: 17px; }
+.tx .quote-v4-aside li { display: flex; gap: 15px; align-items: baseline; border-bottom: 1px solid var(--color-line); padding-bottom: 16px; }
+.tx .quote-v4-aside li > b { color: var(--color-brand); font-size: 12px; }
+.tx .quote-v4-aside li strong { font-size: 14px; font-weight: 650; }
+.tx .quote-v4-aside li p { font-size: 12px; color: var(--color-ink-2); margin-top: 4px; }
+.tx .quote-help { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+.tx .quote-help strong { font-size: 22px; }
+.tx .quote-help > span { font-size: 12px; color: var(--color-ink-2); }
+
+@media (max-width: 1023px) {
+  .tx .quote-v4-layout { grid-template-columns: minmax(0, 1.4fr) minmax(220px, .7fr); gap: 22px; }
+  .tx .quote-v4-aside { padding: 20px; }
+}
+@media (max-width: 760px) {
+  .tx.v5-quote-b { display: flex; flex-direction: column; gap: 16px; }
+  .tx.v5-quote-b .quote-intro-v4 h1 { font-size: 34px; }
+  .tx.v5-quote-b .quote-v4-aside { order: 2; width: 100%; }
+  .tx.v5-quote-b .v4-form { width: 100%; }
+}
+@media (max-width: 700px) {
+  .tx .quote-v4-layout { display: flex; flex-direction: column; gap: 22px; }
+  .tx .quote-v4-layout > * { width: 100%; }
+  .tx .v4-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tx .form-bottom { flex-direction: column; align-items: stretch; }
+  .tx .form-bottom small { max-width: none; }
+}
+
+/* Panier B (UX-C15) : lignes à gauche, récapitulatif 370 px à droite (v2 → v5, gagnantes) */
+.tx .quiet-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; font-size: 13px; color: var(--color-brand); text-decoration: none; }
+.tx .quiet-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.tx .cart-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 370px); gap: 24px; align-items: start; min-width: 0; }
+.tx .cart-lines { min-width: 0; display: grid; gap: 12px; }
+.tx .cart-summary { position: sticky; top: 137px; display: grid; gap: 12px; min-width: 0; background: var(--color-surface); border: 1px solid var(--color-line); padding: 22px; }
+.tx .cart-summary h2 { font-size: 23px; font-weight: 580; letter-spacing: -.035em; line-height: 1.2; margin: 0; }
+.tx .cart-summary .overline { font-size: 10px; font-weight: 560; letter-spacing: .08em; }
+/* Récapitulatifs à plat (A11, v5 #ecran .cart-summary dl) : totaux sans encadré ni fond dans le bloc gris, lignes à filets, dernière ligne en 18 px. */
+.tx :is(.cart-summary, .checkout-summary) [data-testid^="tax-totals"] { border: 0; background: transparent; padding: 0; }
+.tx :is(.cart-summary, .checkout-summary) dl > div { padding: 9px 0; border-bottom: 1px solid var(--color-line); align-items: center; }
+.tx :is(.cart-summary, .checkout-summary) dl > div:last-of-type { font-size: 18px; }
+.tx .cart-summary [data-testid="cart-next-step"]:empty { display: none; }
+.tx .cart-actions { display: grid; gap: 8px; }
+.tx .cart-actions a { width: 100%; min-height: 46px; justify-content: center; }
+.tx .cx-cart-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 135px) minmax(0, 130px); gap: 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--color-line); }
+.tx .cx-cart-product { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.tx .cx-cart-product > div:last-child { min-width: 0; }
+.tx .cx-cart-name { font-weight: 650; font-size: 15px; overflow-wrap: anywhere; }
+.tx .cx-cart-product small, .tx .cx-cart-money small { display: block; margin-top: 4px; color: var(--color-ink-2); font-size: 12px; }
+.tx .cx-cart-qty { display: grid; gap: 5px; align-items: center; }
+.tx .cx-cart-money { text-align: right; }
+.tx .cx-cart-money strong { font-size: 18px; overflow-wrap: anywhere; }
+/* P2-2 PARCOURS : en tactile, globals.css donne `min-height: 44px` aux champs (spécificité 0,3,1, hors couche) ; le champ de quantité reste à 34 px dans son cadre de 36 (0,4,1). */
+.tx .cx-cart-qty [role="group"] input.cx-qty-input { min-height: 34px; }
+.tx .cx-cart-qty .cx-remove { min-height: 28px; padding: 0; border: 0; font-size: 12px; font-weight: 400; text-decoration: underline; background: transparent; justify-self: start; cursor: pointer; }
+@media (max-width: 1050px) {
+  .tx .cart-layout { grid-template-columns: 1fr; }
+  .tx .cart-summary { position: static; }
+}
+@media (max-width: 760px) {
+  .tx .cx-cart-line { grid-template-columns: minmax(0, 1fr) minmax(0, 120px); gap: 10px; }
+  .tx .cx-cart-product { grid-column: 1 / -1; }
+}
+
+/* Commande (UX-C18) : formulaire 1,35 fr à gauche, récapitulatif 1 fr à droite (v2 → v5, gagnantes) */
+.tx .checkout-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px; align-items: start; min-width: 0; }
+.tx .checkout-summary { grid-column: 2; grid-row: 1; min-width: 0; background: var(--color-surface); border: 1px solid var(--color-line); padding: 22px; }
+.tx .checkout-summary h2 { font-size: 23px; font-weight: 580; letter-spacing: -.035em; line-height: 1.2; margin: 0; }
+.tx .checkout-summary .overline { display: block; font-size: 10px; font-weight: 560; letter-spacing: .08em; }
+/* Formulaire sans encadré (v5 #ecran[data-route=commande] form { border: 0; padding: 0 }) ; libellés des champs en gras 12 px (les choix à cocher, sans `for`, gardent leur texte). */
+.tx .checkout-main { grid-column: 1; grid-row: 1; min-width: 0; border: 0; padding: 0; }
+.tx .checkout-main label[for] { font-size: 12px; font-weight: 650; color: var(--color-ink); }
+/* Le total des lignes, dans le récapitulatif de la commande, n'est plus un bloc gris dans le bloc gris. */
+.tx .checkout-summary .cx-lines-total { background: transparent; padding-inline: 0; }
+.tx .checkout-summary .cx-cart-line { grid-template-columns: minmax(0, 1fr) 40px minmax(0, 100px); gap: 10px; padding: 10px 0; }
+.tx .checkout-summary .cx-cart-name { font-size: 12px; }
+.tx .checkout-summary .cx-cart-money strong { font-size: 14px; }
+@media (max-width: 1050px) {
+  .tx .checkout-layout { grid-template-columns: minmax(0, 1fr); }
+  .tx .checkout-summary, .tx .checkout-main { grid-column: auto; grid-row: auto; }
+}
+@media (max-width: 760px) {
+  .tx .checkout-summary .cx-cart-line { grid-template-columns: minmax(0, 1fr) minmax(0, 100px); }
+}
+
+/* Vignette de ligne (V5) : image de la famille, fond neutre si absente */
+.tx .cx-cart-thumb { width: 112px; height: 84px; display: grid; place-items: center; background: var(--color-surface); flex: none; overflow: hidden; }
+.tx .cx-cart-thumb img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+.tx .checkout-summary .cx-cart-thumb { width: 55px; height: 55px; }
+@media (max-width: 760px) { .tx .cx-cart-thumb { width: 74px; height: 65px; } }

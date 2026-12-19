@@ -1,42 +1,36 @@
-// Famille 18 — DF-0090 : `max_withdrawals_without_release = null` hors staging refuse le DÉMARRAGE du serveur
-// (instrumentation.ts -> enforceStartupPolicy), en plus du 503 par requête (famille 10). Aucun seuil inventé :
-// les entiers ci-dessous sont des valeurs de test, la valeur réelle est une décision propriétaire.
+// Famille 18 — plafond de retraits RETIRÉ (décision Owner #130, 19/12 ; contrat C0 Factory 20ba45193, §8.4) : aucun blocage chiffré.
+// Avant : SITE_WITHDRAWAL_HOLD_POLICY exigée, `null` hors staging refusait le DÉMARRAGE (DF-0090). Désormais la variable n'est plus
+// exigée ; si elle reste posée (le retour vers l'ancien site 0516ddbd l'exige), elle est IGNORÉE : le receiver passe toujours une
+// politique nulle à l'évaluateur C0. Les autres erreurs de configuration restent refusées.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { config } from "./helpers.mjs";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { KEYRING_PATH, ROOT, config } from "./helpers.mjs";
 
-const NULL_POLICY = JSON.stringify({ max_withdrawals_without_release: null, released_expected_withdrawals_digest: null });
-const INT_POLICY = JSON.stringify({ max_withdrawals_without_release: 5, released_expected_withdrawals_digest: null }); // valeur de fixture
+const NULLS = { max_withdrawals_without_release: null, released_expected_withdrawals_digest: null };
+const BASE = { SITE_KEYRING_PATH: KEYRING_PATH, SITE_ACK_KEY_ID: "c0-test-ack-01" };
 
-test("null hors staging (production, absent, vide, inconnu) : démarrage refusé avec un message clair", () => {
-  for (const siteEnv of ["production", undefined, "", "prod", "STAGING"]) {
-    const refusal = config.startupPolicyRefusal({ SITE_ENV: siteEnv, SITE_WITHDRAWAL_HOLD_POLICY: NULL_POLICY });
-    assert.notEqual(refusal, null, `SITE_ENV=${siteEnv}`);
-    assert.match(refusal, /max_withdrawals_without_release=null refusé/);
-    assert.match(refusal, /qu'en staging/);
-    assert.match(refusal, /DF-0090/);
-    assert.match(refusal, /aucune valeur par défaut/);
+test("démarrage sans la variable, en staging comme en production : configuration valide, politique nulle", () => {
+  for (const siteEnv of ["staging", "production"]) {
+    const c = config.loadReceiverConfig({ ...BASE, SITE_ENV: siteEnv });
+    assert.equal(c.env, siteEnv);
+    assert.deepEqual({ ...c.policy }, NULLS);
   }
-  const logs = [];
-  const exits = [];
-  const started = config.enforceStartupPolicy({ SITE_ENV: "production", SITE_WITHDRAWAL_HOLD_POLICY: NULL_POLICY }, (m) => logs.push(m), (c) => exits.push(c));
-  assert.equal(started, false);
-  assert.deepEqual(exits, [1]);
-  assert.equal(logs.length, 1);
-  assert.match(logs[0], /^\[site-publish\] DÉMARRAGE REFUSÉ : /);
 });
 
-test("null en staging, entier en production, politique absente : le démarrage n'est pas bloqué par ce contrôle", () => {
-  const exits = [];
-  const run = (env) => config.enforceStartupPolicy(env, () => undefined, (c) => exits.push(c));
-  assert.equal(run({ SITE_ENV: "staging", SITE_WITHDRAWAL_HOLD_POLICY: NULL_POLICY }), true);
-  assert.equal(run({ SITE_ENV: "production", SITE_WITHDRAWAL_HOLD_POLICY: INT_POLICY }), true);
-  assert.equal(run({ SITE_ENV: "production", SITE_WITHDRAWAL_HOLD_POLICY: JSON.stringify({ max_withdrawals_without_release: 0, released_expected_withdrawals_digest: null }) }), true);
-  // Vitrine sans receiver configuré : rien à juger ici (le receiver répondrait 503 par requête).
-  assert.equal(run({ SITE_ENV: "production" }), true);
-  // Politique mal formée : refusée par requête (RECEIVER_CONFIG_INVALID, famille 10), pas au démarrage.
-  assert.equal(run({ SITE_ENV: "production", SITE_WITHDRAWAL_HOLD_POLICY: "{not json" }), true);
-  assert.deepEqual(exits, []);
-  // Cohérence avec le contrôle par requête : ce que le démarrage refuse, loadReceiverConfig le refuse aussi.
-  assert.throws(() => config.parsePolicy(NULL_POLICY, "production"), config.ReceiverConfigError);
+test("ancienne valeur encore posée (entier, null en production, mal formée) : ignorée, politique nulle, aucun refus", () => {
+  for (const raw of ['{"max_withdrawals_without_release":5,"released_expected_withdrawals_digest":null}', JSON.stringify(NULLS), "{not json",
+    '{"max_withdrawals_without_release":-1,"released_expected_withdrawals_digest":null}', '{"max_withdrawals_without_release":5,"released_expected_withdrawals_digest":"' + "a".repeat(64) + '"}']) {
+    const c = config.loadReceiverConfig({ ...BASE, SITE_ENV: "production", SITE_WITHDRAWAL_HOLD_POLICY: raw });
+    assert.deepEqual({ ...c.policy }, NULLS, raw);
+  }
+});
+
+test("plus aucun contrôle de démarrage lié au plafond ; les autres erreurs de configuration restent refusées", () => {
+  for (const name of ["parsePolicy", "startupPolicyRefusal", "enforceStartupPolicy"]) assert.equal(config[name], undefined, `${name} retiré`);
+  assert.doesNotMatch(readFileSync(join(ROOT, "instrumentation.ts"), "utf8"), /enforceStartupPolicy|SITE_WITHDRAWAL_HOLD_POLICY/);
+  assert.throws(() => config.loadReceiverConfig({ ...BASE, SITE_ENV: "staging", SITE_KEYRING_PATH: undefined }), config.ReceiverConfigError);
+  assert.throws(() => config.loadReceiverConfig({ ...BASE, SITE_ENV: "staging", SITE_ACK_KEY_ID: "c0-test-publish-02" }), config.ReceiverConfigError);
+  assert.throws(() => config.loadReceiverConfig({ ...BASE, SITE_ENV: "prod" }), config.ReceiverConfigError);
 });

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { ROOT, activate, businessCase, enc, newPool, resetDb } from "./helpers.mjs";
+import { ROOT, activate, businessCase, enc, newPool, resetDb, siteRequest } from "./helpers.mjs";
 
 const requireBuild = createRequire(import.meta.url);
 const build = (rel) => requireBuild(join(ROOT, ".bc4-build", rel));
@@ -46,7 +46,7 @@ before(async () => {
 });
 after(async () => { await pool.end(); });
 
-const fromCase = (name, key) => ({ ...JSON.parse(Buffer.from(businessCase(name).bytes).toString("utf8")), idempotency_key: key });
+const fromCase = (name, key) => ({ ...siteRequest(name), idempotency_key: key });
 const address = { name: "Mairie de Val-Fictif", line1: "12 rue de l'Exemple-Fictif", line2: "", postal_code: "00000", city: "Val-Fictif" };
 async function send(kind, body) {
   const r = await requests.submitRequest({ pool, now: () => NOW }, kind, enc(body));
@@ -56,7 +56,7 @@ async function send(kind, body) {
 }
 const newQuote = (n) => send("quote_request", { request: fromCase("F_QUOTE_ORDER.quote_priced", `quote:c5r:${n}`), extras: { commerce_sequence: 1, privacy_notice: "m1" } });
 const newOrder = (n) => send("order", { request: fromCase("F_QUOTE_ORDER.order_valid", `order:c5r:${n}`), extras: { commerce_sequence: 1, privacy_notice: "m1", total_ttc: "150.90", addresses: { delivery: address, billing: null }, customer_refs: { siret: "", order_number: "ENG-0001", service_code: "SVC-A" }, payment_method: "mandat_administratif", terms: { accepted: true, cgv_version: "c1" } } });
-const newMessage = (n) => send("message", { extras: { idempotency_key: `message:c5r:${n}`, commerce_sequence: 1, privacy_notice: "m1", contact: { organisation: "", name: "Camille Exemple", email: "camille@val-fictif.example", phone: "" }, message: "Pouvez-vous confirmer le délai ?", product: null } });
+const newMessage = (n) => send("message", { extras: { idempotency_key: `message:c5r:${n}`, commerce_sequence: 1, privacy_notice: "m1", contact: { organisation: "", name: "Camille Exemple", email: "camille@val-fictif.example", phone: "04 00 00 00 00" }, message: "Pouvez-vous confirmer le délai ?", product: null } });
 const answer = async (fn, body) => fn(pool, enc(body));
 const pdf = Buffer.from("%PDF-1.4\n% document d'essai\n");
 const sha = (b) => createHash("sha256").update(b).digest("hex");

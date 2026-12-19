@@ -53,6 +53,13 @@ export function businessCase(caseId) {
   };
 }
 
+/** Corps d'une demande du site à partir d'un cas C0 : le site exige un téléphone (Q18-032/038), le C0 le laisse facultatif. */
+export const PHONE = "04 00 00 00 00";
+export function siteRequest(caseId) {
+  const request = JSON.parse(Buffer.from(businessCase(caseId).bytes).toString("utf8"));
+  return { ...request, contact: { ...request.contact, phone: PHONE } };
+}
+
 export function docBytes(rel) {
   return new Uint8Array(readFileSync(join(FIXTURES, "documents", rel)));
 }

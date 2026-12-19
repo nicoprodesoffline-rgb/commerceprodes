@@ -36,7 +36,7 @@ test('Turnstile clé partielle : refus et journal explicite une seule fois', asy
   for(const env of [{SITE_TURNSTILE_SECRET_KEY:'fictive'}, {SITE_TURNSTILE_SITE_KEY:'publique-fictive'}]) {
     for(const action of ['signup','reset']) assert.equal(await checkTurnstile(env, 'token-fictif', action, async()=>{throw Error('réseau interdit');}, x=>log.push(x)), false);
   }
-  assert.deepEqual(log, ["Turnstile : une seule des deux clés est posée ; création de compte et accès perdu refusés jusqu'à ce que les deux soient posées"]);
+  assert.deepEqual(log, ["Turnstile : une seule des deux clés est posée ; création de compte, accès perdu, devis et contact refusés jusqu'à ce que les deux soient posées"]);
 });
 test('Turnstile valide succès, hôte, action ; panne ou refus : fermé', async () => {
   const env = { SITE_TURNSTILE_SECRET_KEY: 'fictive', SITE_TURNSTILE_SITE_KEY: 'publique-fictive', SITE_PUBLIC_ORIGIN: 'https://shop.example.invalid' };

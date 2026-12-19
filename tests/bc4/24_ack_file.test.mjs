@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import net from "node:net";
 import tls from "node:tls";
-import { ROOT, activate, businessCase, enc, newPool, resetDb } from "./helpers.mjs";
+import { ROOT, activate, businessCase, enc, newPool, resetDb, siteRequest } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const build = (s) => require(join(ROOT, ".bc4-build", s));
@@ -38,9 +38,9 @@ after(async () => {
 });
 const row = async (ref) => (await pool.query("SELECT * FROM site_ack_mail WHERE object_ref=$1", [ref])).rows[0];
 async function quote(n) {
-  const request = JSON.parse(Buffer.from(businessCase("F_QUOTE_ORDER.quote_priced").bytes));
+  const request = siteRequest("F_QUOTE_ORDER.quote_priced");
   request.idempotency_key = `quote:b3:${n}`;
-  request.contact = { contact_name: "Client Exemple", email: "client@exemple.invalid", organisation_name: "Banc Exemple", phone: null };
+  request.contact = { contact_name: "Client Exemple", email: "client@exemple.invalid", organisation_name: "Banc Exemple", phone: "04 00 00 00 00" };
   const result = await requests.submitRequest({ pool, now: () => "2026-10-20T09:00:00Z" }, "quote_request", enc({ request, extras: { commerce_sequence: 1, privacy_notice: "attente-1" } }));
   assert.equal(result.status, 200, Buffer.from(result.body).toString());
   return JSON.parse(Buffer.from(result.body));

@@ -1,7 +1,7 @@
 {
   "factory_repo": "nicoprodesoffline-rgb/prodes-data-factory-poc",
-  "branch": "main",
-  "archived_from_sha": "e873d151a2516e9b4e35490aa5b4fbcc2577eb48",
+  "branch": "Factory, branche CONTRATS (NON FUSIONNÉ en main ; PASS de branche QA-BACKEND-2 selon EC) — provisoire, recopie finale au SHA de dimanche 10 h",
+  "archived_from_sha": "a7d271d5567096c918f2dc7e2342f66031d29b09",
   "archive_paths": [
     "c0v2/README.md",
     "c0v2/fixtures",
@@ -12,5 +12,5 @@
     "c0v2/ts/tsconfig.json",
     "docs/contracts/c0_site_v2.md"
   ],
-  "note": "Copie sans modification (contrat v2), prise sur main de la Factory après la fusion de la PR 246 (retention_days de 0 à 365, 0 = aucune fiche gardée). La v1 (c0/) est intacte."
+  "note": "Copie sans modification (contrat v2) prise sur a7d271d55, non fusionné : contient le main 5cd124d2f, 3c3daef67 (Q18-012, Q18-062, A3) et 76139ac25 (rubrique « bureaux » position 3 après « tables » position 2), plus une famille d'essai sous « bureaux » et son image (media/tree_643844b0b9b7.bin), pour que le site montre la rubrique et sa place ; cas V2_TREE.three_levels_middle_hidden modifié, aucun cas ajouté (201). 389 fichiers des chemins archivés comparés octet par octet par git show, sans fetch ni checkout. La v1 (c0/) reste au main 5cd124d2f (zéro écart avec a7d271d55). Recopies précédentes : 76139ac25, 3c3daef67 (Q18-012), 1d8c4cf46 (Q18-062 + A3), 5cd124d2f (main), a909e8bb8 (candidat #781), ab4fcf759 (snapshot.ts seul), ee4a7f8e1 (commercial_state)."
 }

@@ -61,11 +61,11 @@ Le harnais `tests/nav/nav-server.mjs` utilise une source fixture sans persistanc
 - `app/commande/page.tsx` : titre et fil d’Ariane « Commande de test ».
 - `tests/e2e/order-flow.ui.mjs` (nouveau), `package.json` (un script seulement), présent audit.
 
-## Exécution par Nico
+## Exécution par l'Owner
 
 Prérequis : Node ≥ 22, dépendances déjà installées, PostgreSQL local déjà démarré, base **jetable dédiée** `prodes_site_order_flow_test` déjà créée, rôle autorisé à recréer son schéma public. Le harnais refuse un autre nom ou un hôte distant. Il remet le schéma à zéro avant chaque cas et applique les migrations existantes. Aucune écriture sur une base de production.
 
-Créer d’abord un build Next à jour avec les modifications ci-dessus (commande à lancer par Nico ; non exécutée ici) :
+Créer d’abord un build Next à jour avec les modifications ci-dessus (commande à lancer par l'Owner ; non exécutée ici) :
 
 ```sh
 npm run c0:build && npm run build

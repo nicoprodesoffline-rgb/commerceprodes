@@ -17,7 +17,7 @@ test('0 jour : fonction allumée, bouton présent, deux réponses 200 PDF sans c
   const layout = pdfLayoutFromContent({ pdf_layout: d.layout });
   assert.equal(layout, d.layout);
   const markup = renderToStaticMarkup(PdfDownload({ familyKey: d.familyKey, layout }));
-  assert.match(markup, /Fiche PDF/);
+  assert.match(markup, /Fiche produit/);
   assert.match(markup, /href="\/api\/site\/families\/PF-EXEMPLE\/pdf"/);
   const pool = {
     connect: () => { assert.fail('connexion interdite à 0 jour'); },
@@ -50,7 +50,7 @@ test('contenu v2 à 0 jour : contrat compilé et lecteur actif du SITE acceptent
   assert.equal(content.shapeProblem(doc), null);
   // Le lecteur actif du site (lib/site-publish/content.ts) valide avec ce même contrat compilé ; ici : le contrat accepte 0 et la lecture du réglage le garde.
   assert.equal(pdfLayoutFromContent(doc).retention_days, 0);
-  assert.equal(renderToStaticMarkup(PdfDownload({ familyKey: 'PF-EXEMPLE', layout: pdfLayoutFromContent(doc) })).includes('Fiche PDF'), true);
+  assert.equal(renderToStaticMarkup(PdfDownload({ familyKey: 'PF-EXEMPLE', layout: pdfLayoutFromContent(doc) })).includes('Fiche produit'), true);
   doc.pdf_layout.retention_days = 366; assert.notEqual(content.shapeProblem(doc), null);
 });
 
@@ -60,7 +60,7 @@ test('absent/null : 404 et aucun bouton ; présent : lien de téléchargement', 
     assert.equal(renderToStaticMarkup(PdfDownload({ familyKey: 'PF-EXEMPLE', layout })), '');
     const get = createPdfHandler(deps({ resolve: async () => null })); assert.equal((await get(request(), 'PF-EXEMPLE')).status, 404);
   }
-  assert.match(renderToStaticMarkup(PdfDownload({ familyKey: 'PF-EXEMPLE', layout: input().layout })), /Fiche PDF/);
+  assert.match(renderToStaticMarkup(PdfDownload({ familyKey: 'PF-EXEMPLE', layout: input().layout })), /Fiche produit/);
 });
 test('famille inconnue : 404, aucune fabrication', async () => {
   let made = 0; const get = createPdfHandler(deps({ resolve: async () => null, document: async () => { made++; } }));

@@ -1,7 +1,7 @@
 # BC1-D — Rapport du candidat D (coque Next.js stable propre + transplantation ciblée)
 
 Builder : BC1-D (agent Claude Code, modèle Opus 5.5). Date : 2026-10-22. Mandat : `BC1_MANDATE.md` §0–3, §5–7.
-Aucun verdict B/D n'est prononcé ici ; aucun PASS de gate. Chiffres = mesures d'un seul run sur le Mac de Nico.
+Aucun verdict B/D n'est prononcé ici ; aucun PASS de gate. Chiffres = mesures d'un seul run sur le Mac de l'Owner.
 
 ## 1. Git
 

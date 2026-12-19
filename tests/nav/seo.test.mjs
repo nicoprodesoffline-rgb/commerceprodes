@@ -27,7 +27,7 @@ test("S10 : fermé par défaut, ouvert seulement par le réglage exact, sans cha
 
 test("S09 : l'accueil, les rubriques non vides et non masquées, les familles et les pages ; ni R-C vide, ni le panier", () => {
   const urls = sitemapUrls(ORIGIN, categories, families, [{ slug: "/" }, { slug: "/faq" }]);
-  assert.deepEqual(urls, [`${ORIGIN}/`, `${ORIGIN}/categorie/bancs`, `${ORIGIN}/famille/banc-essai-un`, `${ORIGIN}/famille/table-essai-quatre`, `${ORIGIN}/p/faq`]);
+  assert.deepEqual(urls, [`${ORIGIN}/`, `${ORIGIN}/catalogue`, `${ORIGIN}/categorie/bancs`, `${ORIGIN}/famille/banc-essai-un`, `${ORIGIN}/famille/table-essai-quatre`, `${ORIGIN}/p/faq`]);
   assert.ok(!urls.some((url) => url.includes("corbeilles")), "R-C vide");
   assert.ok(!urls.some((url) => url.includes("/categorie/tables")), "B04 : rubrique masquée absente du plan ; ses familles restent servies");
   assert.deepEqual(sitemapUrls(null, categories, families, []), [], "sans origine publique, aucune adresse inventée");

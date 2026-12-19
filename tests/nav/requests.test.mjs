@@ -68,10 +68,10 @@ test("numéros : par type et par année, six chiffres", () => {
   for (const bad of ["QR-2026-000001", "DEV-26-000001", "DEV-2026-1", "dev-2026-000001"]) assert.doesNotMatch(bad, NUMBER_FORMAT);
 });
 
-test("contact : nom et e-mail obligatoires, organisation et téléphone facultatifs", () => {
-  assert.deepEqual(checkContact({ organisation: " Mairie de Val-Fictif ", name: "Alex Test", email: "achats@val-fictif.example", phone: "" }), { ok: true, value: { organisation: "Mairie de Val-Fictif", name: "Alex Test", email: "achats@val-fictif.example", phone: null } });
-  assert.deepEqual(checkContact({ name: "", email: "a@b.example" }), { ok: false, rules: ["contact_required"] });
-  for (const email of ["sans-arobase", "a@b", "a@@b.example", "a b@c.example", ""]) assert.deepEqual(checkContact({ name: "Alex", email }), { ok: false, rules: ["contact_email"] }, email);
+test("contact : nom, e-mail et téléphone obligatoires, organisation facultative (Q18-032/048)", () => {
+  assert.deepEqual(checkContact({ organisation: " Mairie de Val-Fictif ", name: "Alex Test", email: "achats@val-fictif.example", phone: " 04 00 00 00 00 " }), { ok: true, value: { organisation: "Mairie de Val-Fictif", name: "Alex Test", email: "achats@val-fictif.example", phone: "04 00 00 00 00" } });
+  assert.deepEqual(checkContact({ name: "", email: "a@b.example", phone: "0400000000" }), { ok: false, rules: ["contact_required"] });
+  for (const email of ["sans-arobase", "a@b", "a@@b.example", "a b@c.example", ""]) assert.deepEqual(checkContact({ name: "Alex", email, phone: "0400000000" }), { ok: false, rules: ["contact_email"] }, email);
   assert.equal(checkContact({ name: "Alex", email: "a@b.example", phone: "0".repeat(41) }).ok, false);
 });
 

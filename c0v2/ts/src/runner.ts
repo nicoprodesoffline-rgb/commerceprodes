@@ -99,6 +99,10 @@ export function runFunction(name: string, data: Data): JsonObject {
       return business.selectPrice(json(data["generation"]), json(data["public_item_key"]), json(data["variant_axes"]), json(data["quantity"]), json(data["instant_utc"])) as unknown as JsonObject;
     case "evaluate_preview":
       return content.evaluatePreview(bytes(data["preview"]), json(data["transport"]), json(data["catalogue"]), data["now_utc"] as string, json(data["keyring"])) as unknown as JsonObject;
+    case "evaluate_family_pdf_preview":
+      return content.evaluateFamilyPdfPreview(bytes(data["preview"]), json(data["transport"]), json(data["stored_media"]), data["now_utc"] as string, json(data["keyring"])) as unknown as JsonObject;
+    case "evaluate_family_preview":
+      return content.evaluateFamilyPreview(bytes(data["preview"]), json(data["transport"]), json(data["stored_media"]), data["now_utc"] as string, json(data["keyring"])) as unknown as JsonObject;
     case "select_block":
       return content.selectBlock(json(data["section"]) as Doc, data["now_utc"] as string) as unknown as JsonObject;
     case "parse_rich_text":
