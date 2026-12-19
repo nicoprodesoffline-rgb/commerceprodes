@@ -1,4 +1,4 @@
-// Q18-045 (demande client « Collectivité : uniquement mandat administratif », retenue par Nico le 18/12 ; page de pilotage q18-types-clients) :
+// Q18-045 (demande client « Collectivité : uniquement mandat administratif », retenue par le propriétaire le 18/12 ; page de pilotage q18-types-clients) :
 // une collectivité ne se voit proposer que le mandat administratif, et le serveur refuse tout autre moyen envoyé pour elle.
 // Partie READY seulement : l'envoi du devis à signer et la validation manuelle par Prodes restent sous condition (rien ici).
 import { test } from "node:test";
