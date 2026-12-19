@@ -1056,6 +1056,187 @@
       "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
       "outcome": "REJECTED"
     },
+    "V2_FAMILY_PDF.pdf_accepted": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "valid"
+      },
+      "notes": "The sheet of a product being typed, with the layout the operator is looking at.",
+      "outcome": "PREVIEW_VALID"
+    },
+    "V2_FAMILY_PDF.pdf_expired": {
+      "accepted": false,
+      "error_codes": [
+        "PREVIEW_EXPIRED"
+      ],
+      "expect": {
+        "stage": "expiry"
+      },
+      "notes": "Already expired.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PDF.pdf_image_absent": {
+      "accepted": false,
+      "error_codes": [
+        "REFERENCE_MISSING"
+      ],
+      "expect": {
+        "stage": "semantic"
+      },
+      "notes": "The SITE does not hold the image.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PDF.pdf_no_block": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "valid"
+      },
+      "notes": "No block shown: the title alone, as in a content.",
+      "outcome": "PREVIEW_VALID"
+    },
+    "V2_FAMILY_PDF.pdf_no_layout": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "pdf_layout.keys"
+        ],
+        "stage": "shape"
+      },
+      "notes": "The sheet asked for has a layout.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PDF.pdf_no_window": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "valid"
+      },
+      "notes": "An article without a current price.",
+      "outcome": "PREVIEW_VALID"
+    },
+    "V2_FAMILY_PDF.pdf_price_dates": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.price_windows"
+        ],
+        "stage": "shape"
+      },
+      "notes": "A window ends after it starts.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PDF.pdf_price_in_family": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "family.keys"
+        ],
+        "stage": "shape"
+      },
+      "notes": "No price travels.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PDF.pdf_price_on_request": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.commercial_state_windows"
+        ],
+        "stage": "shape"
+      },
+      "notes": "An article on request carries no price, as in the catalogue.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PDF.pdf_price_quantities": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.price_windows"
+        ],
+        "stage": "shape"
+      },
+      "notes": "The range ends at or after its start.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PDF.pdf_price_unknown_key": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.price_windows"
+        ],
+        "stage": "shape"
+      },
+      "notes": "No identifier travels with a price.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PDF.pdf_price_zero": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.price_windows"
+        ],
+        "stage": "shape"
+      },
+      "notes": "A price is positive.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PDF.pdf_unknown_block": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "pdf_layout.blocks"
+        ],
+        "stage": "shape"
+      },
+      "notes": "The layout follows the rules of a content.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PDF.pdf_unknown_version": {
+      "accepted": false,
+      "error_codes": [
+        "SCHEMA_UNSUPPORTED"
+      ],
+      "expect": {
+        "stage": "version"
+      },
+      "notes": "A version the SITE does not know.",
+      "outcome": "REJECTED"
+    },
+    "V2_FAMILY_PDF.pdf_with_prices": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "valid"
+      },
+      "notes": "The sell windows the Calculator already gave, as the sheet prints them.",
+      "outcome": "PREVIEW_VALID"
+    },
     "V2_FAMILY_PREVIEW.fp_accessories": {
       "accepted": true,
       "error_codes": [],
@@ -1259,6 +1440,20 @@
       },
       "notes": "A product sold in several packagings.",
       "outcome": "PREVIEW_VALID"
+    },
+    "V2_FAMILY_PREVIEW.fp_price_windows": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.keys"
+        ],
+        "stage": "shape"
+      },
+      "notes": "Prices travel in the sheet document only (§4.7).",
+      "outcome": "REJECTED"
     },
     "V2_FAMILY_PREVIEW.fp_too_big": {
       "accepted": false,

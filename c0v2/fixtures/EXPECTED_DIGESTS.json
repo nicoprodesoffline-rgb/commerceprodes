@@ -261,6 +261,66 @@
       "canonical_sha256": "87d27a5578a0f8cb6f06dce269571c586cb615eb676f39b8af70401a1b384d74",
       "file_sha256": "87d27a5578a0f8cb6f06dce269571c586cb615eb676f39b8af70401a1b384d74"
     },
+    "documents/V2_FAMILY_PDF/content_pdf_accepted.json": {
+      "canonical_sha256": "6260b15027f0f3569367fac9dfc869a6c56fc8988ca5069ee35c4d2c86d0566d",
+      "file_sha256": "6260b15027f0f3569367fac9dfc869a6c56fc8988ca5069ee35c4d2c86d0566d"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_expired.json": {
+      "canonical_sha256": "2ac0d585c342365b4801e9f9437517b13e184395330a564951f5f5d0a8b3a5f8",
+      "file_sha256": "2ac0d585c342365b4801e9f9437517b13e184395330a564951f5f5d0a8b3a5f8"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_image_absent.json": {
+      "canonical_sha256": "6260b15027f0f3569367fac9dfc869a6c56fc8988ca5069ee35c4d2c86d0566d",
+      "file_sha256": "6260b15027f0f3569367fac9dfc869a6c56fc8988ca5069ee35c4d2c86d0566d"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_no_block.json": {
+      "canonical_sha256": "3566cb385104fa6e94fd58273aa4533d430503e9bda2b7677dc6c24d473c67f0",
+      "file_sha256": "3566cb385104fa6e94fd58273aa4533d430503e9bda2b7677dc6c24d473c67f0"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_no_layout.json": {
+      "canonical_sha256": "20a0000454c63b4e4fb14de2431891fb036c36ee5b3c6da6f195f6fd1b5776cb",
+      "file_sha256": "20a0000454c63b4e4fb14de2431891fb036c36ee5b3c6da6f195f6fd1b5776cb"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_no_window.json": {
+      "canonical_sha256": "638d615dda7db644404f1008cde9f6948ab4b15479a87e6865e118ca756c08e1",
+      "file_sha256": "638d615dda7db644404f1008cde9f6948ab4b15479a87e6865e118ca756c08e1"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_dates.json": {
+      "canonical_sha256": "72813bf64c4cdcf60372cf6115dcc188da2b387abe19eeb18b110db8a6f397af",
+      "file_sha256": "72813bf64c4cdcf60372cf6115dcc188da2b387abe19eeb18b110db8a6f397af"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_in_family.json": {
+      "canonical_sha256": "de44759263780506f0d42730ffe2b46339b2be7ff2aa667e9f51a30bed3c665b",
+      "file_sha256": "de44759263780506f0d42730ffe2b46339b2be7ff2aa667e9f51a30bed3c665b"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_on_request.json": {
+      "canonical_sha256": "183f377214efeb349ec2a30eab9fc8722cc2c9d265033b16fc1f862f20357908",
+      "file_sha256": "183f377214efeb349ec2a30eab9fc8722cc2c9d265033b16fc1f862f20357908"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_quantities.json": {
+      "canonical_sha256": "8bf78a9ab091fd89e976ba17ddef84d8d3377fbd781e2fa9bea59142df251cdd",
+      "file_sha256": "8bf78a9ab091fd89e976ba17ddef84d8d3377fbd781e2fa9bea59142df251cdd"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_unknown_key.json": {
+      "canonical_sha256": "7be3cd6422f4fd0d1c748ff0d372718c2ba68ad4a08bc8d2887dc0323501fc72",
+      "file_sha256": "7be3cd6422f4fd0d1c748ff0d372718c2ba68ad4a08bc8d2887dc0323501fc72"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_zero.json": {
+      "canonical_sha256": "165a6b9d358750fa5a66c7553cba45f83b6ff3257cfbac975de6394befa60b26",
+      "file_sha256": "165a6b9d358750fa5a66c7553cba45f83b6ff3257cfbac975de6394befa60b26"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_unknown_block.json": {
+      "canonical_sha256": "06357e3361eb0da86b071709b3e638ca69c5d7c411bd9b818faa8dfd63b02e1c",
+      "file_sha256": "06357e3361eb0da86b071709b3e638ca69c5d7c411bd9b818faa8dfd63b02e1c"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_unknown_version.json": {
+      "canonical_sha256": "f0e7a79656c65df97bd4e8aaa8b963fcc949fbc885572d61f50a1df326d658b4",
+      "file_sha256": "f0e7a79656c65df97bd4e8aaa8b963fcc949fbc885572d61f50a1df326d658b4"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_with_prices.json": {
+      "canonical_sha256": "647e60bbbc5994d9615eed0df8ae584da32ecb55ce74a20b9733df2471424bb3",
+      "file_sha256": "647e60bbbc5994d9615eed0df8ae584da32ecb55ce74a20b9733df2471424bb3"
+    },
     "documents/V2_FAMILY_PREVIEW/content_fp_accessories.json": {
       "canonical_sha256": "f5eb9ef0bc654c91e5d2564a3e81202d491e69f41cd58e0a32acc51d05d845ec",
       "file_sha256": "f5eb9ef0bc654c91e5d2564a3e81202d491e69f41cd58e0a32acc51d05d845ec"
@@ -328,6 +388,10 @@
     "documents/V2_FAMILY_PREVIEW/content_fp_packaging.json": {
       "canonical_sha256": "7faa5b0c9303a8f49ed13b56087c3196eee583a33ba373c042f148104878ad28",
       "file_sha256": "7faa5b0c9303a8f49ed13b56087c3196eee583a33ba373c042f148104878ad28"
+    },
+    "documents/V2_FAMILY_PREVIEW/content_fp_price_windows.json": {
+      "canonical_sha256": "ea7ce16dd2628291f784e0a904184e0723bb31b54ccace81aa594896ec63a060",
+      "file_sha256": "ea7ce16dd2628291f784e0a904184e0723bb31b54ccace81aa594896ec63a060"
     },
     "documents/V2_FAMILY_PREVIEW/content_fp_too_big.json": {
       "canonical_sha256": "4db0c8d234283c3ca6724a6cad1204acda0b5c057fc8a3a939e3d294af338daa",
@@ -828,6 +892,62 @@
       "contract_version": "site_content.v2",
       "payload_sha256": "10b3e1854baf29ef75b0a58d79713b73ba131f0edeb00351d172d82eb271cb6d"
     },
+    "documents/V2_FAMILY_PDF/content_pdf_accepted.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "ba5780a74e5fc3b046fe855fc8cfb7209539ee848d988e3b65b37a7fb58da4dd"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_expired.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "e78f6967275bace2aca5591bcdbf6968055f47b4d060aa0ce714ad6385a441f7"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_image_absent.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "ba5780a74e5fc3b046fe855fc8cfb7209539ee848d988e3b65b37a7fb58da4dd"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_no_block.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "5cea598ecead2bb9f3576dfa4ec2131daadb1f88bc4cb09dad3ab3187675f694"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_no_layout.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "e2510a8323f8db4dd9b17b6b271f52b8e3bcff6a3bd278fad985d5320bcf1649"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_no_window.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "ef94e0cd73dc16d0db7c0a8d483765599396886a2ede378f357e7f10daa489f1"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_dates.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "5b592a24282b1abc83122b2cb5f370eb475274f5a33c0e6dc08f843649b8d2bb"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_in_family.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "750fe45f700d20ada12e766d39ac5d5c53dee0236672715324f8fe95be93f1e8"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_on_request.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "3719816fcb697f77890fb77f25c4b564eb110b839d0fab91a631ecaafb3a9443"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_quantities.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "1cf5e6ef36ae133378be8f39032849153efd81973f0087e56a811b4394255676"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_unknown_key.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "65f3b4d056794031b32ce921994a2298cb8b71f0b8492d4b82f7f1f2fa553902"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_price_zero.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "978aa7be142de52ba0f7d05e03e70df0a90949660809f7b0e489afd62e0f08f9"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_unknown_block.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "5d6e605876bb42e6abc2f8e0be13246f35658a9952cec80b781a93252630c3d2"
+    },
+    "documents/V2_FAMILY_PDF/content_pdf_with_prices.json": {
+      "contract_version": "site_content_preview_family_pdf.v1",
+      "payload_sha256": "b88025e7c0d34674502d17d452b90e6b838f718fc6c6830a89dc52a209aec936"
+    },
     "documents/V2_FAMILY_PREVIEW/content_fp_accessories.json": {
       "contract_version": "site_content_preview_family.v1",
       "payload_sha256": "c58a1e5bc76abe835dbcb63b8b9d28fb437efbc5aacc8ee42892019e7763bf8d"
@@ -895,6 +1015,10 @@
     "documents/V2_FAMILY_PREVIEW/content_fp_packaging.json": {
       "contract_version": "site_content_preview_family.v1",
       "payload_sha256": "00a517244134c8d9565d6563923d694fb55987d10835d5b3e17daab309f7dabb"
+    },
+    "documents/V2_FAMILY_PREVIEW/content_fp_price_windows.json": {
+      "contract_version": "site_content_preview_family.v1",
+      "payload_sha256": "e48f5d8cfd2f7da60d2910cf6b44ce8d5b6d6b5c13639cf22b8acd19aa5c65d0"
     },
     "documents/V2_FAMILY_PREVIEW/content_fp_too_big.json": {
       "contract_version": "site_content_preview_family.v1",
@@ -1224,6 +1348,21 @@
     "V2_CONTENT.tagline_empty": "a9927093fae6fdbd0099ec560cac47444391b81aa26219577d07ee7c0c5cf856",
     "V2_CONTENT.tagline_null": "a9927093fae6fdbd0099ec560cac47444391b81aa26219577d07ee7c0c5cf856",
     "V2_CONTENT.tagline_with_a_line_break": "a9927093fae6fdbd0099ec560cac47444391b81aa26219577d07ee7c0c5cf856",
+    "V2_FAMILY_PDF.pdf_accepted": "e9ea88de301bb654d980a38b50f18bb626b6742b198c3e497129d470e96fd48c",
+    "V2_FAMILY_PDF.pdf_expired": "1dafc689e143c223f85bd9d1b2ce98df4b72bade2418eb8b522434e79c988585",
+    "V2_FAMILY_PDF.pdf_image_absent": "c2f422a2b6981c055675baf58a27fa0445465c7359c6028e195a33bf7816ffd1",
+    "V2_FAMILY_PDF.pdf_no_block": "467651bdf2c6d3bf4e5794cf2fccdeef0cd550759887574dabd4b2aae0953b65",
+    "V2_FAMILY_PDF.pdf_no_layout": "7bde81e0c03016a576dcad5ccd30ac20cc7edae2e49d8feec525fdabf648cfc4",
+    "V2_FAMILY_PDF.pdf_no_window": "1b18c1b3d7d230333e22bc24cbf68667d819c4585c5659787296cd7693ce3300",
+    "V2_FAMILY_PDF.pdf_price_dates": "2232ed7300b5da55408f52edd37c8b1e49513a4a7f56899093c3807552a8f89b",
+    "V2_FAMILY_PDF.pdf_price_in_family": "9b6bb212d249338379e19f7b64b2df3c8d0f11a645a0744aa2d7748d889b046b",
+    "V2_FAMILY_PDF.pdf_price_on_request": "4ca84f0042bd531e64117533cd16b972a09d8dd1ce3a5b0df8faf49b43813e81",
+    "V2_FAMILY_PDF.pdf_price_quantities": "2232ed7300b5da55408f52edd37c8b1e49513a4a7f56899093c3807552a8f89b",
+    "V2_FAMILY_PDF.pdf_price_unknown_key": "2232ed7300b5da55408f52edd37c8b1e49513a4a7f56899093c3807552a8f89b",
+    "V2_FAMILY_PDF.pdf_price_zero": "2232ed7300b5da55408f52edd37c8b1e49513a4a7f56899093c3807552a8f89b",
+    "V2_FAMILY_PDF.pdf_unknown_block": "6fe5bd918f1b60822ef008d96b43932661f48c35139a8e024394d7157e6724c8",
+    "V2_FAMILY_PDF.pdf_unknown_version": "39c5390c12874eac80141e69e5253f5bfe4dcba739e180d820ee5106d0991e09",
+    "V2_FAMILY_PDF.pdf_with_prices": "e476bc1c2e16d4588b24193fb2e548017bd0e2c0896b2b251effaaffcd7ed133",
     "V2_FAMILY_PREVIEW.fp_accessories": "c124c69b0fccdeaf862e7e286df7e42b7298e4c63e28e26c522890a2c28caf36",
     "V2_FAMILY_PREVIEW.fp_axes_mismatch": "951ae0ce780ac7d7c9e960f02ee8395c3cc629155a92e7c28b4f41c0102b25e9",
     "V2_FAMILY_PREVIEW.fp_blank_text": "5ce7b454aa841fd37a0324548a052d5d13006c7ec9fc71de5a37c511c351eb8e",
@@ -1241,6 +1380,7 @@
     "V2_FAMILY_PREVIEW.fp_minimal": "4608deeb2fb076a400c3cb0b990c3a0f66671eaa50a69771521cde82f547deab",
     "V2_FAMILY_PREVIEW.fp_no_item": "2fc856f4b5b932faa5542bc63ccfaf519514821c5ee34ddcefc3e8e80e28233b",
     "V2_FAMILY_PREVIEW.fp_packaging": "07ba81bfa6005e9e3d0a10412a8488d4b335cfdc88cd688d09083bbda6751a58",
+    "V2_FAMILY_PREVIEW.fp_price_windows": "6a9410d9a0fab0097f93d2a6f55e82f315e3a663b09922fab8629575d2bcf597",
     "V2_FAMILY_PREVIEW.fp_too_big": "2aca996c37a4fa074e59077d561898e6ebef459e4ff6181526ec4e1a7371c134",
     "V2_FAMILY_PREVIEW.fp_too_long": "1dafc689e143c223f85bd9d1b2ce98df4b72bade2418eb8b522434e79c988585",
     "V2_FAMILY_PREVIEW.fp_unknown_item_key": "6a9410d9a0fab0097f93d2a6f55e82f315e3a663b09922fab8629575d2bcf597",

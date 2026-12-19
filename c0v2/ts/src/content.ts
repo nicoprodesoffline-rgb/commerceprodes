@@ -644,6 +644,7 @@ const FP_FAMILY_KEYS = [
 const FP_ITEM_KEYS = ["variant_axes", "media_refs", "characteristics"];
 const FP_ITEM_OPTIONAL_KEYS = ["pack", "commercial_state"];
 const FP_DOCUMENT_KEYS = ["label", "kind"];
+const FP_PRICE_KEYS = ["quantity_min", "quantity_max", "unit_amount", "valid_from_utc", "valid_until_utc"];
 const FP_MEDIA_KEYS = ["sha256", "mime", "size"];
 export const FP_MEDIA_MIME = ["image/png", "image/jpeg", "image/webp"];
 export const FP_MAX_MEDIA_SIZE = 20 * 1024 * 1024;
@@ -656,10 +657,28 @@ function fpCharacteristics(value: Json | undefined, rule: string): void {
   }
 }
 
-function fpItem(value: Json, axisKeys: string[]): JsonObject {
+/** §4.7: the sell windows the Calculator already gave, as the sheet prints them; only the PDF document may carry them. */
+function fpPriceWindows(value: Json): void {
+  need(Array.isArray(value), "item.price_windows");
+  for (const entry of value as Json[]) {
+    need(f.exactKeys(entry, FP_PRICE_KEYS), "item.price_windows");
+    const window = obj(entry);
+    const low = window["quantity_min"];
+    const high = window["quantity_max"];
+    need(f.isCount(low, 1, MAX_QUANTITY), "item.price_windows");
+    need(high === null || (f.isCount(high, 1, MAX_QUANTITY) && high >= (low as number)), "item.price_windows");
+    const cents = f.moneyCents(window["unit_amount"]);
+    need(cents !== null && cents > 0, "item.price_windows");
+    const start = window["valid_from_utc"];
+    const until = window["valid_until_utc"];
+    need(f.isUtc(start) && (until === null || (f.isUtc(until) && until > (start as string))), "item.price_windows");
+  }
+}
+
+function fpItem(value: Json, axisKeys: string[], optional: string[]): JsonObject {
   need(
     isObject(value) && FP_ITEM_KEYS.every((key) => key in value) &&
-      Object.keys(value).every((key) => FP_ITEM_KEYS.includes(key) || FP_ITEM_OPTIONAL_KEYS.includes(key)),
+      Object.keys(value).every((key) => FP_ITEM_KEYS.includes(key) || optional.includes(key)),
     "item.keys",
   );
   const item = obj(value);
@@ -677,10 +696,14 @@ function fpItem(value: Json, axisKeys: string[]): JsonObject {
   }
   const state = item["commercial_state"] ?? null;
   need(state === null || (typeof state === "string" && COMMERCIAL_STATES.includes(state)), "item.commercial_state");
+  if ("price_windows" in item) {
+    fpPriceWindows(item["price_windows"] as Json);
+    need(state === null || (item["price_windows"] as Json[]).length === 0, "item.commercial_state_windows");
+  }
   return item;
 }
 
-function fpFamily(value: Json | undefined): void {
+function fpFamily(value: Json | undefined, itemOptional: string[]): void {
   need(f.exactKeys(value, FP_FAMILY_KEYS), "family.keys");
   const family = obj(value);
   need(f.isText(family["name"], 200), "family.name");
@@ -708,19 +731,19 @@ function fpFamily(value: Json | undefined): void {
   need(Array.isArray(items) && items.length > 0, "family.items");
   const combinations: string[] = [];
   for (const entry of items as Json[]) {
-    const axesOfItem = obj(fpItem(entry, axisKeys)["variant_axes"]);
+    const axesOfItem = obj(fpItem(entry, axisKeys, itemOptional)["variant_axes"]);
     combinations.push(JSON.stringify(Object.keys(axesOfItem).sort().map((key) => [key, axesOfItem[key]])));
   }
   need(isUnique(combinations), "family.combination_unique");
 }
 
-function shapeFamilyPreview(value: Json): void {
-  need(f.exactKeys(value, FAMILY_PREVIEW_KEYS), "envelope.keys");
+function shapeFamilyPreview(value: Json, keys: string[] = FAMILY_PREVIEW_KEYS, itemOptional: string[] = FP_ITEM_OPTIONAL_KEYS): void {
+  need(f.exactKeys(value, keys), "envelope.keys");
   const doc = obj(value);
   need(f.isUtc(doc["generated_at_utc"]), "envelope.generated_at_utc");
   need(f.isUtc(doc["expires_at_utc"]) && doc["expires_at_utc"] > (doc["generated_at_utc"] as string), "envelope.expires_at_utc");
   need(f.isHex64(doc["payload_sha256"]), "envelope.payload_sha256");
-  fpFamily(doc["family"]);
+  fpFamily(doc["family"], itemOptional);
   const family = obj(doc["family"]);
   const media = doc["media"];
   need(Array.isArray(media), "envelope.media");
@@ -759,10 +782,11 @@ export function signFamilyPreview(doc: Doc, keyring: Json, keyId: string): JsonO
   return { key_id: keyId, signature: signing.sign(keyring, keyId, signing.SCOPE_PUBLISH, DOMAIN_SIG_FAMILY_PREVIEW, previewSignatureContext(doc)) };
 }
 
-export type FamilyPreviewResult = Verdict & { stage: string; detail: { rules?: string[] }; expires_at_utc?: string; family?: Json };
+export type FamilyPreviewResult = Verdict & { stage: string; detail: { rules?: string[] }; expires_at_utc?: string; family?: Json; pdf_layout?: Json };
+type FamilyDocumentKind = { version: string; problem: (doc: Json) => string | null; digestOf: (doc: Doc) => string; domainSig: string };
 
-/** Receiver decision for the preview of ONE product that is not created (twin of ``evaluate_family_preview``). */
-export function evaluateFamilyPreview(previewBytes: Uint8Array, transport: Json, storedMedia: Json, nowUtc: string, keyring: Json): FamilyPreviewResult {
+/** The stages shared by the two documents made of one product being typed. */
+function evaluateFamilyDocument(previewBytes: Uint8Array, transport: Json, storedMedia: Json, nowUtc: string, keyring: Json, kind: FamilyDocumentKind): FamilyPreviewResult {
   if (!f.isUtc(nowUtc)) throw new Error("receiver configuration is invalid (fixture error, not a verdict)");
   const stop = (stage: string, codes: string[], detail: { rules?: string[] } = {}): FamilyPreviewResult => ({ ...rejected(codes), stage, detail });
   let parsed: Json;
@@ -774,16 +798,16 @@ export function evaluateFamilyPreview(previewBytes: Uint8Array, transport: Json,
   }
   if (!isCanonical(previewBytes, parsed)) return stop("canonical", ["INTEGRITY_MISMATCH"]);
   if (!isObject(parsed)) return stop("shape", ["CONTENT_INVALID"], { rules: ["envelope.keys"] });
-  if (parsed["contract_version"] !== FAMILY_PREVIEW_CONTRACT_VERSION) return stop("version", ["SCHEMA_UNSUPPORTED"]);
-  const rule = familyPreviewProblem(parsed);
+  if (parsed["contract_version"] !== kind.version) return stop("version", ["SCHEMA_UNSUPPORTED"]);
+  const rule = kind.problem(parsed);
   if (rule !== null) return stop("shape", ["CONTENT_INVALID"], { rules: [rule] });
   const doc = parsed as Doc;
   const held = new Set((storedMedia as JsonObject[]).map((entry) => `${entry["sha256"]}:${entry["size"]}`));
   if ((doc["media"] as JsonObject[]).some((entry) => !held.has(`${entry["sha256"]}:${entry["size"]}`))) return stop("semantic", ["REFERENCE_MISSING"]);
-  if (doc["payload_sha256"] !== familyPreviewPayloadSha256(doc)) return stop("integrity", ["INTEGRITY_MISMATCH"]);
+  if (doc["payload_sha256"] !== kind.digestOf(doc)) return stop("integrity", ["INTEGRITY_MISMATCH"]);
   if (
     !f.exactKeys(transport, TRANSPORT_KEYS) ||
-    !signing.verify(keyring, transport["key_id"], transport["signature"], signing.SCOPE_PUBLISH, DOMAIN_SIG_FAMILY_PREVIEW, previewSignatureContext(doc))
+    !signing.verify(keyring, transport["key_id"], transport["signature"], signing.SCOPE_PUBLISH, kind.domainSig, previewSignatureContext(doc))
   ) {
     const problem = signing.keyProblem(keyring, isObject(transport) ? transport["key_id"] : null);
     return stop("signature", ["SIGNATURE_INVALID"], problem !== null ? { rules: [problem] } : {});
@@ -791,4 +815,47 @@ export function evaluateFamilyPreview(previewBytes: Uint8Array, transport: Json,
   const remaining = utcSeconds(doc["expires_at_utc"]) - utcSeconds(nowUtc);
   if (remaining <= 0 || remaining > PREVIEW_MAX_SECONDS) return stop("expiry", ["PREVIEW_EXPIRED"]);
   return { ...verdict(true, "PREVIEW_VALID"), stage: "valid", detail: {}, expires_at_utc: doc["expires_at_utc"], family: doc["family"] };
+}
+
+/** Receiver decision for the preview of ONE product that is not created (twin of ``evaluate_family_preview``). */
+export function evaluateFamilyPreview(previewBytes: Uint8Array, transport: Json, storedMedia: Json, nowUtc: string, keyring: Json): FamilyPreviewResult {
+  const kind = { version: FAMILY_PREVIEW_CONTRACT_VERSION, problem: familyPreviewProblem, digestOf: familyPreviewPayloadSha256, domainSig: DOMAIN_SIG_FAMILY_PREVIEW };
+  return evaluateFamilyDocument(previewBytes, transport, storedMedia, nowUtc, keyring, kind);
+}
+
+// --- the same product as a PDF sheet (c0_site_v2.md §4.7, Q18-012): twin of the Python rules ---
+
+export const FAMILY_PDF_CONTRACT_VERSION = "site_content_preview_family_pdf.v1";
+export const DOMAIN_FAMILY_PDF = "prodes.c0.site_content_preview_family_pdf.v1";
+export const DOMAIN_SIG_FAMILY_PDF = "prodes.c0.sig.site_content_preview_family_pdf.v1";
+const FAMILY_PDF_KEYS = [...FAMILY_PREVIEW_KEYS, "pdf_layout"];
+
+/** Unlike in a content, pdf_layout is never null: the sheet asked for has a layout. */
+export function familyPdfProblem(doc: Json): string | null {
+  try {
+    shapeFamilyPreview(doc, FAMILY_PDF_KEYS, [...FP_ITEM_OPTIONAL_KEYS, "price_windows"]);
+    need(obj(doc)["pdf_layout"] !== null, "pdf_layout.keys");
+    shapePdfLayout(obj(doc)["pdf_layout"] as Json);
+  } catch (error) {
+    if (error instanceof Bad) return error.rule;
+    throw error;
+  }
+  return null;
+}
+
+export function familyPdfPayloadSha256(doc: Doc): string {
+  const preimage: Record<string, unknown> = {};
+  for (const key of Object.keys(doc)) if (key !== "payload_sha256") preimage[key] = doc[key];
+  return digest(DOMAIN_FAMILY_PDF, preimage);
+}
+
+export function signFamilyPdf(doc: Doc, keyring: Json, keyId: string): JsonObject {
+  return { key_id: keyId, signature: signing.sign(keyring, keyId, signing.SCOPE_PUBLISH, DOMAIN_SIG_FAMILY_PDF, previewSignatureContext(doc)) };
+}
+
+export function evaluateFamilyPdfPreview(previewBytes: Uint8Array, transport: Json, storedMedia: Json, nowUtc: string, keyring: Json): FamilyPreviewResult {
+  const kind = { version: FAMILY_PDF_CONTRACT_VERSION, problem: familyPdfProblem, digestOf: familyPdfPayloadSha256, domainSig: DOMAIN_SIG_FAMILY_PDF };
+  const result = evaluateFamilyDocument(previewBytes, transport, storedMedia, nowUtc, keyring, kind);
+  if (result.accepted) result.pdf_layout = obj(parseBytes(previewBytes, PREVIEW_MAX_BYTES))["pdf_layout"] as Json;
+  return result;
 }

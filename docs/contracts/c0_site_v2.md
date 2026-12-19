@@ -421,7 +421,7 @@ d'image et les 20 Mio viennent d'une cause technique (le SITE n'affiche pas un T
 
 Même route que l'aperçu de page, `POST /api/site/content/preview` ; le SITE choisit selon `contract_version`. Aucun retrait actif : 404 après
 expiration. Page `noindex`, `no-store` (route d'image comprise), bandeau « Aperçu : produit non publié », jamais au plan du site. Aucun prix,
-aucun « dès », aucun palier, aucun panier ni devis, aucun PDF, aucun JSON-LD, aucun lien vers une fiche.
+aucun « dès », aucun palier, aucun panier ni devis, aucun PDF sur cette page (la fiche PDF d'aperçu est un document à part, §4.7), aucun JSON-LD, aucun lien vers une fiche.
 
 #### 4.6.9 Jeux communs
 
@@ -438,6 +438,32 @@ celle détenue, texte fait seulement d'espaces. Acceptés aussi : axe libre `typ
   reproduit** après publication.
 - `pack` est accepté et n'est pas affiché sur la fiche (comme en ligne).
 - Pose : SITE d'abord, puis Factory.
+
+### 4.7 Fiche PDF d'un produit en préparation (`site_content_preview_family_pdf.v1`, Q18-012)
+
+La fiche PDF d'aperçu est dessinée par le SITE, avec le même moteur que sa fiche PDF : la Factory la relaie et ne la dessine plus
+elle-même. Rien n'est publié, rien n'est acquitté, aucun prix ni identifiant n'est inventé. Évaluateurs jumeaux
+`evaluate_family_pdf_preview` et `evaluateFamilyPdfPreview`, jeux `V2_FAMILY_PDF`.
+
+**Document** : les clés du §4.6 (mêmes règles) **plus** `pdf_layout`, objet obligatoire (jamais `null`) aux cinq clés et règles du §4
+(`pdf_layout.keys`, `pdf_layout.<clé>`) : la mise en page que l'opérateur regarde, réglage en cours compris. `retention_days` n'a pas
+d'effet ici : rien n'est gardé au-delà de l'aperçu. Empreinte `prodes.c0.site_content_preview_family_pdf.v1`, signature
+`prodes.c0.sig.site_content_preview_family_pdf.v1`, contexte `{generated_at_utc, payload_sha256}`, clé de publication.
+
+**Prix** (dans ce document seulement ; le §4.6 les refuse) : un article peut porter `price_windows`, liste de
+`{quantity_min, quantity_max, unit_amount, valid_from_utc, valid_until_utc}` : les fenêtres de prix de vente que le Calculateur a déjà
+données, ni saisies ni recalculées. `quantity_min` ≥ 1 ; `quantity_max` `null` ou ≥ `quantity_min` ; `unit_amount` montant C0 > 0, en
+euros hors taxes ; `valid_until_utc` `null` ou postérieur à `valid_from_utc` (règle `item.price_windows`). Un article `on_request` ou
+`unavailable` n'en porte aucune (`item.commercial_state_windows`). Le SITE montre les fenêtres valables à l'instant où il dessine le PDF
+(`valid_from_utc` compris, `valid_until_utc` exclu), dans l'ordre reçu ; clé absente ou aucune fenêtre valable : aucun prix.
+
+**Étapes, codes, transport** : ceux du §4.6 (même route `POST`, 1 Mio, images envoyées avant le document, 30 minutes au plus). Réponse
+`{accepted:true, outcome:"PREVIEW_STORED", path:"/apercu/<preview_id>/pdf", expires_at_utc}` ; `GET path` répond `application/pdf`,
+`no-store`, `noindex`, et 404 après expiration. Aucun fichier PDF n'est gardé. Une fiche qui ne se dessine pas répond une erreur : la
+Factory le dit, sans se rabattre sur un dessin à elle. La Factory lit le PDF côté serveur et le sert sous sa propre route.
+
+**Contenu servi** : le SITE ne lit que `shop.legal_notice` de son contenu ; le contact vient de `pdf_layout.contact`. Aucun catalogue.
+Pose : SITE d'abord.
 
 ## 5. Jeux d'essai
 
