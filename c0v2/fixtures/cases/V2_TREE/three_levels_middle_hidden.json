@@ -22,7 +22,7 @@
         "sha256": "e88d25fd74db5fa880dd731c4915aad2c3aa71397c777578a88037999a3a9c66"
       }
     ],
-    "now_utc": "2026-12-19T13:40:13Z",
+    "now_utc": "2026-12-19T14:17:59Z",
     "policy": {
       "max_withdrawals_without_release": null,
       "released_expected_withdrawals_digest": null
@@ -32,7 +32,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "5092e791f88c26899aa39961a2167296ceb345506565c1b4210f09c1e1b47fdc"
+      "signature": "a9243e5624f67ff96473f21ec44aa2ac3ebb90e425da89dc8acb80e0554c0a17"
     }
   },
   "notes": "A3: what the Factory's publisher sends for three levels of rubrics with the middle one hidden, plus a shown branch.",
