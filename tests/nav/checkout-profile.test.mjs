@@ -154,7 +154,8 @@ function filled(profile) {
   o.seen.contactProps.onChange({ ...o.seen.contactProps.value, organisation_name: "Mairie inventée", contact_name: "Contact inventé", email: "c@example.invalid", phone: "04 00 00 00 00" });
   o.seen.address.onChange({ name: "Services techniques", line1: "1 rue Inventée", line2: "", postal_code: "00000", city: "Ville-Inventée" });
   t = o.render();
-  nodes(t, (n) => n.type === "input" && n.props.name === "payment_method" && n.props.value === "virement")[0].props.onChange();
+  const method = profile === "Collectivité" ? "mandat_administratif" : "virement";   // Q18-045 : une collectivité n'a que le mandat (OK EC)
+  nodes(t, (n) => n.type === "input" && n.props.name === "payment_method" && n.props.value === method)[0].props.onChange();
   t = o.render();
   nodes(t, (n) => n.type === "input" && n.props.id === "f-terms")[0].props.onChange({ target: { checked: true } });
   return o;

@@ -7,9 +7,9 @@ import { load } from "./load-ts.mjs";
 const { paymentMethodsFor, checkPaymentMethod } = load("lib/site-requests/fields.ts");
 const ALL = ["cheque", "virement", "mandat_administratif"];
 
-test("particulier : chèque et virement seulement ; entreprise, association, collectivité et type absent : inchangé", () => {
+test("particulier : chèque et virement seulement ; entreprise, association et type absent : inchangé (collectivité : Q18-045, mandat seul)", () => {
   assert.deepEqual([...paymentMethodsFor("particulier")], ["cheque", "virement"]);
-  for (const type of ["entreprise", "association", "collectivite", null]) assert.deepEqual([...paymentMethodsFor(type)], ALL, String(type));
+  for (const type of ["entreprise", "association", null]) assert.deepEqual([...paymentMethodsFor(type)], ALL, String(type));
   assert.deepEqual(checkPaymentMethod("mandat_administratif", "particulier"), { ok: false, rules: ["payment_method"] });
   assert.equal(checkPaymentMethod("virement", "particulier").ok, true);
   assert.equal(checkPaymentMethod("mandat_administratif", "collectivite").ok, true);
