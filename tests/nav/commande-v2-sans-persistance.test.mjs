@@ -63,3 +63,33 @@ test("devis sans persistance sur une génération v2 : verdict C0, pas d'excepti
   assert.ok(r.status < 500, `statut ${r.status}`);
   assert.ok(r.body.verdict && typeof r.body.verdict.accepted === "boolean");
 });
+
+// Revue QA de 145cae38 (P3) : sans persistance, une COMMANDE d'un article « sur devis » (fenêtre « rq- ») doit être refusée comme sur les deux chemins persistants
+// (409 QUOTE_ONLY, rien d'accepté) ; la demande de devis du même article reste possible. Génération v2 de la fixture, UNE fenêtre passée en « rq- » en mémoire.
+function quoteOnlyV2() {
+  const doc = JSON.parse(JSON.stringify(snapshot));
+  const it = doc.families.flatMap((f) => f.items).find((i) => i.public_item_key === item.public_item_key);
+  for (const w of it.public_sell_price_windows) { w.rate_id = `rq-${w.rate_id}`; w.unit_amount = "0.01"; }
+  return { snapshot: doc, status: "ACTIVE" };
+}
+
+test("commande sans persistance d'un article « sur devis » (rq-) : 409 QUOTE_ONLY, rien d'accepté, comme les chemins persistants ; le devis reste possible", () => {
+  const gen = quoteOnlyV2();
+  const sel = selectPriceIn(new Generation({ snapshot: asV1(gen.snapshot), status: "ACTIVE" }), item.public_item_key, item.variant_axes, 1, NOW);
+  assert.equal(sel.accepted, true, "le C0 accepte la fenêtre rq- à 0.01 : le refus est au site");
+  assert.match(sel.selection.rate_id, /^rq-/);
+  const order = { contract_version: "site_business.v1", kind: "order", idempotency_key: "order:v2:rq:0001", catalogue_sequence: snapshot.catalogue_sequence, currency: "EUR", contact,
+    total_amount: "0.01", lines: [{ public_item_key: item.public_item_key, variant_axes: item.variant_axes, quantity: 1, rate_id: sel.selection.rate_id, unit_amount: "0.01", line_total: "0.01" }] };
+  const r = validateOrder({ bytes: enc(order), generation: gen, catalogueSequence: snapshot.catalogue_sequence, nowUtc: NOW });
+  assert.equal(r.status, 409, JSON.stringify(r.body.verdict).slice(0, 300));
+  assert.equal(r.body.verdict.accepted, false);
+  assert.deepEqual(r.body.verdict.error_codes, ["QUOTE_ONLY"]);
+  assert.equal(r.body.verdict.receipt, null, "aucun reçu de commande");
+  assert.equal(r.body.durable, false);
+
+  const quote = { contract_version: "site_business.v1", kind: "quote_request", idempotency_key: "quote:v2:rq:0001", catalogue_sequence: snapshot.catalogue_sequence, currency: "EUR", contact, message: null,
+    lines: [{ public_item_key: item.public_item_key, variant_axes: item.variant_axes, quantity: 1, displayed: null }] };
+  const q = validateQuote({ bytes: enc(quote), generation: gen, catalogueSequence: snapshot.catalogue_sequence, nowUtc: NOW });
+  assert.equal(q.status, 200, JSON.stringify(q.body.verdict).slice(0, 300));
+  assert.equal(q.body.verdict.accepted, true);
+});
