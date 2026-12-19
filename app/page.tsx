@@ -60,6 +60,7 @@ export default async function HomePage() {
   const nav = navigationOf(catalog);
   const images = imagesAllowed(catalog.meta.data_label);
   const byKey = new Map(catalog.families.map((f) => [f.public_family_key, f]));
+  const chosenImages = new Map((catalog.categories ?? []).map((c) => [c.category_key, c.image_sha256]));
   const bySlug = new Map(catalog.families.map((f) => [f.slug, f]));
   const categoryOf = (f: Family) => { const a = nav.anchor(f.primary_category_key); return a === null ? null : (nav.node(a)?.name ?? null); };
   const home = (f: Family): HomeFamily => ({ slug: f.slug, name: f.name, imageSha: images ? (f.image_main_sha256 || null) : null, category: categoryOf(f) });
@@ -98,8 +99,12 @@ export default async function HomePage() {
   const gridBlock = sections.find((s): s is Extract<Section, { type: "category_grid" }> => s.type === "category_grid");
   if (gridBlock) used.add(gridBlock);
   const universes = (gridBlock ? gridBlock.data.categories.flatMap((k) => { const n = nav.node(k); return n && n.subtreeFamilyCount > 0 ? [n] : []; }) : nav.menu)
-    // Q18-019 : jusqu'à 4 vignettes par univers, les premières photos distinctes de ses familles dans l'ordre publié (rangement à la main d'abord).
-    .map((n) => ({ key: n.key, name: n.name, imageShas: images ? [...new Set(nav.familySlugs(n.key).flatMap((s) => bySlug.get(s)?.image_main_sha256 || []))].slice(0, UNIVERSE_THUMBS) : [] }));
+    // L'image choisie dans la Factory pour la rubrique l'emporte, seule (le choix à la main, comme à l'atlas). Sinon (Q18-019) jusqu'à 4 vignettes,
+    // les premières photos distinctes de ses familles dans l'ordre publié (rangement à la main d'abord).
+    .map((n) => {
+      const chosen = chosenImages.get(n.key);
+      return { key: n.key, name: n.name, chosen: Boolean(chosen), imageShas: images ? (chosen ? [chosen] : [...new Set(nav.familySlugs(n.key).flatMap((s) => bySlug.get(s)?.image_main_sha256 || []))].slice(0, UNIVERSE_THUMBS)) : [] };
+    });
 
   // 6. Sélections datées : les autres blocs « selection », dans l'ordre publié.
   const dated = selections.filter((s) => !used.has(s));

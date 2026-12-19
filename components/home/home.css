@@ -132,6 +132,7 @@
 .mag-home .universe-cell svg { color: #9a3834; justify-self: end; }
 .mag-home .universe-cell:hover b { color: var(--h-red); }
 .mag-home .universe-thumbs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mag-home .universe-thumbs.chosen { grid-template-columns: minmax(0, 1fr); }
 .mag-home .universe-thumbs > span { position: relative; height: 58px; min-width: 0; }
 .mag-home .universe-thumbs > span > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: transparent; }
 
