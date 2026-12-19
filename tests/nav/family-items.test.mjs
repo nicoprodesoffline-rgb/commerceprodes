@@ -126,7 +126,7 @@ function loadRoute(file, stubs) {
     if (name in stubs) return stubs[name];
     if (name.startsWith("@/") || name.startsWith(".")) {
       const base = name.startsWith("@/") ? path.join(root, name.slice(2)) : path.resolve(path.dirname(file), name);
-      const found = [`${base}.ts`, `${base}.tsx`].find((f) => existsSync(f));
+      const found = [`${base}.ts`, `${base}.tsx`, ...(base.endsWith(".ts") ? [base] : [])].find((f) => existsSync(f));
       assert.ok(found, name);
       return loadRoute(found, stubs);
     }

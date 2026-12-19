@@ -6,6 +6,7 @@ import type { Catalog, Family } from "@/lib/site-catalog/catalog";
 import { buildNavigation, type Navigation } from "@/lib/site-catalog/navigation";
 import { characteristicsText } from "@/lib/site-catalog/merchandising";
 import { itemKeyFromInput } from "@/lib/site-catalog/short-ref";
+import { splitAccessories } from "@/lib/site-catalog/variant-choice";
 import type { Crumb } from "@/components/layout/breadcrumbs";
 
 const navigations = new WeakMap<Catalog, Navigation>();
@@ -30,7 +31,9 @@ export function categoryCrumbs(catalog: Catalog, key: string): Crumb[] {
 export type FamilyCardData = { slug: string; name: string; description: string; imageSha: string; variantCount: number };
 
 export function familyCard(f: Family): FamilyCardData {
-  return { slug: f.slug, name: f.name, description: f.description_short, imageSha: f.image_main_sha256, variantCount: f.items.length };
+  // Comme sur la fiche : les accessoires d'une famille mixte ne sont pas des variantes.
+  const { items } = splitAccessories((f.axes ?? []).map((a) => ({ axis: a.axis_key, values: [] as string[] })), f.items);
+  return { slug: f.slug, name: f.name, description: f.description_short, imageSha: f.image_main_sha256, variantCount: items.length };
 }
 
 function fold(s: string): string {

@@ -15,6 +15,7 @@ function load(file, stubs = {}) {
   const code = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } }).outputText;
   new Function("require", "module", "exports", code)((name) => {
     if (name in stubs) return stubs[name];
+    if (name === "./variant-choice.ts") return load("lib/site-catalog/variant-choice.ts", stubs);
     if (name.startsWith("@/")) {
       const found = [".ts", ".tsx"].map((ext) => name.slice(2) + ext).find((candidate) => existsSync(new URL(candidate, root)));
       assert.ok(found, `Module introuvable : ${name}`);

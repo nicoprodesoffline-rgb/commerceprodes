@@ -127,6 +127,7 @@ function load(file, stubs) {
   } }).outputText;
   new Function("require", "module", "exports", code)(specifier => {
     if (specifier in stubs) return stubs[specifier];
+    if (specifier === "./variant-choice.ts") return load("lib/site-catalog/variant-choice.ts", stubs);
     if (specifier.startsWith("@/")) {
       const target = [".ts", ".tsx"].map(ext => specifier.slice(2) + ext).find(candidate => existsSync(new URL(candidate, root)));
       assert.ok(target, specifier);

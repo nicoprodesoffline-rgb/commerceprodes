@@ -28,6 +28,7 @@ function resolver(shop) {
     "@/lib/site-catalog/conditionnement": { lotValue: () => null },
     "@/lib/site-catalog/description": { descriptionRest: () => "" },
     "@/lib/site-catalog/family-lookup": { buyBoxItem: () => ({}) },
+    "@/lib/site-catalog/variant-choice": { splitAccessories: (schema, items) => ({ schema, items, accessories: [] }) },
     "@/lib/site-catalog/merchandising": { deliveryDelayText: () => null },
     "@/lib/site-catalog/pastille": { isReservedLabel: () => false },
     "@/lib/site-catalog/view": { priceRows: () => [] },

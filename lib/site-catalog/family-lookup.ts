@@ -6,6 +6,7 @@
 import type { Family, Item } from "./catalog";
 import type { CommercialState } from "./commercial-state";
 import type { FamilyPrice } from "./listing";
+import { splitAccessories } from "./variant-choice.ts";
 
 /** Centimes entiers d'une chaîne Money C0 (même lecture que `listing.ts`, répétée ici pour que ce module reste importable sans résolution de chemin). */
 const cents = (amount: string): bigint | null => {
@@ -44,18 +45,23 @@ export function lookUp(
   }
   const priced = rows.map((r) => (r.price ? cents(r.price.amount) : null)).filter((c): c is bigint => c !== null);
   const lowest = priced.length >= 2 ? priced.reduce((a, b) => (b < a ? b : a)) : null;
-  const found = rows.map(({ family, price }) => ({
-    slug: family.slug, name: family.name, description: family.description_short, category: categoryOf(family),
-    imageSha: family.image_main_sha256 || null, variantCount: family.items.length,
-    reference: family.items.length === 1 ? family.items[0]!.public_item_key : null,
-    single: family.items.length === 1 ? {
-      public_item_key: family.items[0]!.public_item_key,
-      variant_axes: family.items[0]!.variant_axes,
-      axes: family.axes.map((a) => ({ label: a.label, value: family.items[0]!.variant_axes[a.axis_key] ?? "" })).filter((a) => a.value !== "rv-none"),
-    } : null,
-    axes: family.axes.map((a) => a.label), priceText: priceText(price, family),
-    best: lowest !== null && price !== null && cents(price.amount) === lowest,
-  }));
+  const found = rows.map(({ family, price }) => {
+    // Comme sur la fiche : les accessoires d'une famille mixte ne sont pas des variantes, et leurs axes ne décrivent pas le produit.
+    const split = splitAccessories(family.axes.map((a) => ({ axis: a.axis_key, label: a.label, values: [] as string[] })), family.items);
+    const only = split.items.length === 1 ? split.items[0]! : null;
+    return {
+      slug: family.slug, name: family.name, description: family.description_short, category: categoryOf(family),
+      imageSha: family.image_main_sha256 || null, variantCount: split.items.length,
+      reference: only ? only.public_item_key : null,
+      single: only ? {
+        public_item_key: only.public_item_key,
+        variant_axes: only.variant_axes,
+        axes: split.schema.map((a) => ({ label: a.label, value: only.variant_axes[a.axis] ?? "" })).filter((a) => a.value !== "rv-none"),
+      } : null,
+      axes: split.schema.map((a) => a.label), priceText: priceText(price, family),
+      best: lowest !== null && price !== null && cents(price.amount) === lowest,
+    };
+  });
   return { found, missing };
 }
 

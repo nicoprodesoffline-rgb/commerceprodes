@@ -40,6 +40,8 @@ export interface PdfInput {
   crumbs?: string[];
   site?: string | null;
   variants?: PdfVariant[];
+  /** Accessoires d'une famille mixte (« Accessoires compatibles »), jamais comptés ni mêlés aux variantes ; `label` = le nom de l'accessoire. */
+  accessories?: PdfVariant[];
   unpriced?: UnpricedReason | null;
   delivery?: string | null;
   /** Q18-014 : bloc légal, lu dans sa propre clé de réglage. Absent ou vide : aucune partie « Informations légales ». */
@@ -113,7 +115,8 @@ export function fingerprint(input: PdfInput, photoShas: readonly string[]): stri
     v1: [input.crumbs ?? [], input.site ?? null, has("description") ? input.summary ?? "" : null, input.variants ?? [],
       has("prix") ? [input.unpriced ?? null, input.delivery ?? null] : null,
       // Ajouté seulement quand il existe : sans lui, les fiches déjà gardées restent valables.
-      ...(input.legal ? [printableText(input.legal)] : [])],
+      ...(input.legal ? [printableText(input.legal)] : []),
+      ...(input.accessories?.length ? [input.accessories] : [])],
   };
   return createHash("sha256").update(JSON.stringify(printed)).digest("hex");
 }

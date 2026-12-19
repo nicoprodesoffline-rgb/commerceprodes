@@ -176,3 +176,30 @@ test('Q18-013 : trois lignes saisies qui tiennent jointes restent dans le pied, 
 test('même donnée, même fiche : deux fabrications donnent le même texte', async () => {
   assert.equal(text((await sheet()).bytes), text((await sheet()).bytes));
 });
+
+const mixed = () => family({
+  axes: [{ axis_key: 'type', label: 'Type' }, { axis_key: 'longueur', label: 'Longueur' }, { axis_key: 'accessoire', label: 'Accessoire' }],
+  items: [
+    item(1, { variant_axes: { type: 'Produit', longueur: '120 cm', accessoire: 'rv-none' } }),
+    item(2, { variant_axes: { type: 'Produit', longueur: '180 cm', accessoire: 'rv-none' } }),
+    item(3, { variant_axes: { type: 'Accessoire', longueur: 'rv-none', accessoire: 'Housse Exemple' }, characteristics: [{ label: 'Matière', value: 'Toile Exemple' }] }),
+  ],
+});
+
+test('famille à accessoires : ils ne sont pas des variantes, leur section à part vient après le tableau, leurs caractéristiques ne dérangent pas celles du produit', async () => {
+  const out = flat(text((await sheet({ fam: mixed() })).bytes));
+  assert.match(out, /2 variantes/);
+  const variantsAt = out.indexOf('Variantes et prix de vente'), accessoriesAt = out.indexOf('Accessoires compatibles');
+  assert.ok(variantsAt > 0 && accessoriesAt > variantsAt);
+  assert.ok(out.indexOf('PI-000503') > accessoriesAt && out.indexOf('Housse Exemple') > accessoriesAt, 'l’accessoire n’est que dans sa section');
+  assert.doesNotMatch(out, /Type : |Toile Exemple/);
+  assert.ok(out.indexOf('Valeur Exemple 1') < variantsAt && !out.slice(0, variantsAt).includes('PI-000501 · '), 'la caractéristique de la famille reste commune');
+});
+
+test('famille à accessoires, un seul article du produit : sa référence en tête ; bloc prix masqué, aucun accessoire', async () => {
+  const fam = mixed();
+  fam.items.splice(1, 1);
+  assert.match(flat(text((await sheet({ fam })).bytes)), /Référence PI-000501/);
+  world.content = { pdf_layout: { ...layout, blocks: layout.blocks.filter((x) => x !== 'prix') } };
+  assert.doesNotMatch(text((await buildFamilyPdf(await resolveFamilyPdf('PF-EXEMPLE'))).bytes), /Accessoires|Housse/);
+});

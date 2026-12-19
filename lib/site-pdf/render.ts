@@ -239,7 +239,12 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
           sectionTitle("Variantes et prix de vente", 46);
           priceTable(doc, variants);
         }
-        const priced = input.price !== null || variants.some((v) => v.rows.some((r) => r.amount !== null));
+        const accessories = input.accessories ?? [];
+        if (accessories.length > 0) {
+          sectionTitle("Accessoires compatibles", 46);
+          priceTable(doc, accessories, "Accessoire");
+        }
+        const priced = input.price !== null || [...variants, ...accessories].some((v) => v.rows.some((r) => r.amount !== null));
         const lines = [
           ...(input.delivery ? [input.delivery] : []),
           ...(priced ? [`Prix publics au ${new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${input.priceDay}T12:00:00Z`))} - prix susceptible d'évoluer.`] : []),
@@ -294,13 +299,13 @@ function characteristicsGrid(doc: Doc, list: PdfInput["characteristics"], room: 
 }
 
 /** Table des variantes : en-tête gris répété à chaque page, une ligne de palier n'est jamais coupée, la référence est redite en haut de page. */
-function priceTable(doc: Doc, variants: PdfVariant[]) {
+function priceTable(doc: Doc, variants: PdfVariant[], column = "Variante") {
   const cols = [{ x: M, w: 74 }, { x: M + 78, w: 214 }, { x: M + 296, w: 82 }, { x: M + 382, w: CW - 382 }];
   const head = () => {
     const y = doc.y;
     doc.rect(M, y, CW, 20).fill(PAPER);
     doc.fillColor(INK_2).font(BOLD).fontSize(8);
-    ["Référence", "Variante", "Quantité", "Prix de vente"].forEach((t, i) => doc.text(t, cols[i]!.x + 4, y + 6, { width: cols[i]!.w - 8, align: i === 3 ? "right" : "left", lineBreak: false }));
+    ["Référence", column, "Quantité", "Prix de vente"].forEach((t, i) => doc.text(t, cols[i]!.x + 4, y + 6, { width: cols[i]!.w - 8, align: i === 3 ? "right" : "left", lineBreak: false }));
     doc.x = M; doc.y = y + 20;
   };
   head();
