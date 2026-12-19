@@ -1,6 +1,7 @@
 // Cercle 3 (3.21, 3.22 ; B01 à B04) — l'ordre des familles dans une rubrique, l'ordre des rubriques, le masquage. Fonction pure `buildNavigation`, jeu R-A Bancs (F1, F2, F3), R-B Tables (F4, F5), R-C Corbeilles (vide).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { buildNavigation } from "../../lib/site-catalog/navigation.ts";
 
 const categories = (extra = {}) => [
@@ -64,4 +65,18 @@ test("rubrique intermédiaire masquée : elle et ses sous-rubriques quittent le 
   assert.deepEqual(cles(nav.visibleChildren("mobilier")), ["tables-ext", "abris"]);
   assert.deepEqual(cles(nav.chain("chaises")), ["mobilier", "assises", "chaises"]);
   assert.deepEqual([...nav.familySlugs("mobilier")].sort(), ["f-abris", "f-bancs-bois", "f-chaises", "f-tables-ext", "f-tabourets"]);
+});
+
+// A3 — comparaison site ↔ Factory : document envoyé par le publicateur de la Factory (cas V2_TREE.three_levels_middle_hidden, recopié dans c0v2/).
+const emis = JSON.parse(fs.readFileSync(new URL("../../c0v2/fixtures/documents/V2_TREE/snapshot_emitted_tree.json", import.meta.url), "utf8"));
+
+test("arbre Factory à trois niveaux, rubrique intermédiaire masquée : le site garde l'arbre et ne montre au menu que la branche visible", () => {
+  const nav = buildNavigation(emis.categories, emis.families);
+  const arbre = (nodes) => nodes.map((n) => [n.key, arbre(n.children)]);
+  assert.deepEqual(arbre(nav.menu), [["mobilier", [["tables", []]]]]);
+  assert.deepEqual(arbre([nav.node("mobilier")]), [["mobilier", [["assises", [["bancs", []]]], ["tables", []]]]], "l'arbre entier, rubrique masquée comprise");
+  assert.deepEqual(cles(nav.chain("bancs")), ["mobilier", "assises", "bancs"]);
+  assert.deepEqual(cles(nav.visibleChildren("mobilier")), ["tables"]);
+  assert.deepEqual(nav.familySlugs("bancs"), ["banc-d-essai"], "la famille sous la rubrique masquée reste accessible");
+  assert.deepEqual([...nav.familySlugs("mobilier")].sort(), ["banc-d-essai", "table-d-essai"]);
 });
