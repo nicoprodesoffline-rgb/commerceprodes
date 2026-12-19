@@ -251,7 +251,8 @@ test("Q18-045 : un virement choisi en entreprise n'est pas envoyé après le pas
   nodes(o.render(), (n) => n.type === "input" && n.props.name === "payment_method" && n.props.value === "virement")[0].props.onChange();
   profileButton(o.render(), "Collectivité").props.onClick();
   let t = o.render();
-  assert.equal(nodes(t, (n) => n.type === "input" && n.props.name === "payment_method").some((n) => n.props.checked), false, "aucun moyen coché");
+  // Fin de lot (P3) : le mandat, seul moyen d'une collectivité, est coché d'avance ; le virement choisi avant ne l'est plus.
+  assert.deepEqual(nodes(t, (n) => n.type === "input" && n.props.name === "payment_method").map((n) => [n.props.value, n.props.checked]), [["mandat_administratif", true]]);
   o.seen.contactProps.onChange({ ...o.seen.contactProps.value, organisation_name: "Mairie inventée", contact_name: "Contact inventé", email: "c@example.invalid", phone: "04 00 00 00 00" });
   o.seen.address.onChange({ name: "Services techniques", line1: "1 rue Inventée", line2: "", postal_code: "00000", city: "Ville-Inventée" });
   t = o.render();
@@ -259,7 +260,8 @@ test("Q18-045 : un virement choisi en entreprise n'est pas envoyé après le pas
   t = o.render();
   nodes(t, (n) => n.type === "input" && n.props.id === "f-terms")[0].props.onChange({ target: { checked: true } });
   await nodes(o.render(), (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
-  assert.equal(o.seen.sent.length, 0, "refusé avant l'envoi : aucun moyen de règlement valable");
+  assert.equal(o.seen.sent.length, 1);
+  assert.equal(o.seen.sent[0].e.payment_method, "mandat_administratif", "le virement choisi en entreprise n'est pas envoyé");
 });
 
 // Q18-045, fin de lot (P2 et P3 de QA, décision EC option 1) : pour une collectivité, la confirmation affiche l'état « Devis à signer » (fiche,
