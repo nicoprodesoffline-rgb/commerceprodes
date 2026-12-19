@@ -236,6 +236,14 @@ test("Q18-001 : une ancienne référence de la forme « PI-120 » est trouvée e
   assert.deepEqual(trouve("PI-12"), [], "un début de référence n'est pas la référence");
 });
 
+test("Q18-001 : « PI 120 » et « PI120 » valent « PI-120 », et la ponctuation qui suit la référence ne la cache pas", () => {
+  assert.deepEqual(trouve("PI 120"), ["famille-40"]);
+  assert.deepEqual(trouve("PI120"), ["famille-40"]);
+  const ecrite = (value) => searchFamilies({ ...stock, families: [ancienne(41, value)] }, "PI-120").length;
+  assert.deepEqual(["PI-120.", "PI 120", "(PI120), ancien"].map(ecrite), [1, 1, 1]);
+  assert.deepEqual(["PI-1200", "PI-120-B", "PI-120.5", "API-120"].map(ecrite), [0, 0, 0, 0]);
+});
+
 test("Q18-001 : collision — la référence d'un article publié garde la main sur la même ancienne référence en caractéristique (question ouverte)", () => {
   const publie = fam(50, "a");
   const resolveItem = () => ({ kind: "PUBLISHED", family: publie });
