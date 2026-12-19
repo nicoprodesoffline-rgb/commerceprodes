@@ -22,7 +22,8 @@ const RANGE_ENTRIES = 4;
 /**
  * Gamme PRO-INTENS (V-E14, C11, spec 01 §5.5, B14) : les familles que la Factory publie comme gamme propre (`own_range` = vrai, C0 v2), jamais devinées
  * par le nom d'une catégorie ni par l'historique ; listées avec le tri, la vue et les pages de 24 des autres listes, sans coupe cachée, et sans filtres (Q18-029).
- * Bandeau : le titre seul (Q18-026) et la photo de la première famille de la gamme (média du catalogue), sinon aucune.
+ * Bandeau : le titre seul (Q18-026) et l'image du premier bloc qui en porte une dans la page de contenu « /gamme-pro-intens » (Q18-028) ; sans lui,
+ * la photo de la première famille de la gamme (média du catalogue), sinon aucune.
  * Entrées (Q18-027) : les rubriques du bloc « category_grid » de la page de contenu « /gamme-pro-intens », dans son ordre ; sans ce bloc, jusqu'à
  * 4 rubriques réelles qui portent la gamme. La garantie de 10 ans de l'ancien site n'est pas reprise (C7).
  * Sans famille publiée : état vide dit simplement, sans promettre de date.
@@ -37,7 +38,15 @@ export default async function ProIntensPage({ searchParams }: { searchParams: Pr
   const novelties = new Set(novelFamilies(catalog.families, now, shop.noveltyDays, shop.noveltyCount).map((f) => f.slug));
   const cover = families.find((f) => f.image_main_sha256);
   const content = (await getEditorialSet())?.pages.find((p) => p.slug === "/gamme-pro-intens");
-  const grid = content ? livePage(content, now).sections.find((s) => s.type === "category_grid") : undefined;
+  const sections = content ? livePage(content, now).sections : [];
+  const grid = sections.find((s) => s.type === "category_grid");
+  // Q18-028 : le premier bloc de la page qui porte une image la choisit pour le bandeau ; sinon la photo de la première famille.
+  const chosen = sections.flatMap((s) => {
+    if (s.type === "hero" && s.data.imageSha) return [{ sha: s.data.imageSha, alt: "Gamme PRO-INTENS®" }];
+    if (s.type === "text_image") return [{ sha: s.data.media_sha, alt: s.data.imageAlt ?? "Gamme PRO-INTENS®" }];
+    return [];
+  })[0];
+  const picture = chosen ?? (cover && { sha: cover.image_main_sha256, alt: cover.name });
   const entries: { key: string; name: string; imageSha: string | null }[] = [];
   if (grid?.type === "category_grid") {
     for (const key of grid.data.categories) {
@@ -60,7 +69,7 @@ export default async function ProIntensPage({ searchParams }: { searchParams: Pr
         <div>
           <h1 id="gamme-h">Gamme PRO-INTENS®</h1>
         </div>
-        {cover && <div className="v5-range-media"><MediaImage sha256={cover.image_main_sha256} alt={cover.name} width={640} eager /></div>}
+        {picture && <div className="v5-range-media"><MediaImage sha256={picture.sha} alt={picture.alt} width={640} eager /></div>}
       </section>
       {entries.length > 0 && (
         <nav className="v5-range-cats" aria-label="Rubriques de la gamme" data-testid="range-categories">
