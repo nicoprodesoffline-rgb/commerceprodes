@@ -105,10 +105,10 @@ test("Q18-026, 029, 030 : les pages demandent le bon jeu de filtres ; le bandeau
   assert.match(read("app/nouveautes/page.tsx"), /filterSet="prix-promo"/);
 });
 
-const gammePage = (sections) => load("app/gamme-pro-intens/page.tsx", {
+const gammePage = (sections, live = (all) => all) => load("app/gamme-pro-intens/page.tsx", {
   ...base,
   "@/lib/site-content/source": { getEditorialSet: async () => (sections ? { pages: [{ slug: "/gamme-pro-intens", sections }] } : null) },
-  "@/lib/site-content/blocks": { livePage: (p) => p },
+  "@/lib/site-content/blocks": { livePage: (p) => ({ ...p, sections: live(p.sections) }) },
   "@/lib/site-catalog/page": { catalogForPage: async () => catalog },
   "@/lib/site-shop/source": { getShopSettings: async () => ({ noveltyDays: 60, noveltyCount: 24 }) },
   "@/lib/site-catalog/clock": { serverNowUtc: () => "2026-12-18T12:00:00Z" },
@@ -131,6 +131,29 @@ test("Q18-027 : page créée dans l'éditeur (site_content.v2) : clé « /gamme-
   const page = pageFromV2({ key: "00000000-0000-4000-8000-000000000001", slug: "/gamme-pro-intens", title: "Page inventée", revision: 1, nav: { show_in_bar: false, order: 0 }, sections: [{ type: "category_grid", data: { categories: ["b", "c", "a"] } }] });
   assert.equal(editorialSlug(["gamme-pro-intens"]), page.slug, "adresse /p/… et clé lue par la gamme : la même page");
   assert.deepEqual(entries(await gammePage(page.sections)), ["b", "c", "a"]);
+});
+
+const banner = (html) => /class="v5-range-media">.*?data-sha="([^"]*)"/.exec(html)?.[1] ?? null;
+const hero = (imageSha) => ({ type: "hero", data: { title: "Titre inventé", ...(imageSha ? { imageSha } : {}) } });
+const textImage = (media_sha) => ({ type: "text_image", data: { text: "Texte inventé", media_sha, imageAlt: "Table inventée" } });
+
+test("Q18-028 : la photo du bandeau est celle du premier bloc de la page qui porte une image", async () => {
+  assert.equal(banner(await gammePage([hero(sha(7))])), sha(7));
+  assert.equal(banner(await gammePage([textImage(sha(8)), hero(sha(7))])), sha(8), "l'ordre de la page décide, quel que soit le type");
+  assert.equal(banner(await gammePage([hero(null), textImage(sha(8))])), sha(8), "un bandeau sans image ne compte pas");
+});
+
+test("Q18-028 : sans bloc portant une image, la photo reste celle du premier produit de la gamme", async () => {
+  const first = banner(await gammePage(null));
+  assert.equal(first, sha(1));
+  assert.equal(banner(await gammePage([hero(null), { type: "category_grid", data: { categories: ["a"] } }])), first);
+});
+
+test("Q18-028 : image choisie dans l'éditeur (site_content.v2, image_sha256) reprise par la gamme ; un bloc hors de ses dates ne compte pas", async () => {
+  const { pageFromV2 } = load("lib/site-content/v2.ts");
+  const page = pageFromV2({ key: "00000000-0000-4000-8000-000000000001", slug: "/gamme-pro-intens", title: "Page inventée", revision: 1, nav: { show_in_bar: false, order: 0 }, sections: [{ type: "hero", data: { title: "Titre inventé", image_sha256: sha(9) } }] });
+  assert.equal(banner(await gammePage(page.sections)), sha(9));
+  assert.equal(banner(await gammePage(page.sections, () => [])), sha(1), "bloc écarté par livePage : comportement d'avant");
 });
 
 test("Q18-019 : jusqu'à 4 vignettes par univers, décoratives ; aucune photo : la case reste sans vignettes", () => {
