@@ -45,7 +45,7 @@ async function sheet(override = {}) {
 
 test('Q18-012 : le PDF d\'un produit non créé porte le contenu saisi, avec la mise en page de la fiche, et se dit non publié', async () => {
   const out = await sheet();
-  for (const shown of ['produit non publié', 'Banc Inventé', 'Résumé inventé', 'Texte long inventé', 'Rubrique inventée', 'Petit', 'Grand', 'Acier inventé', 'Deux mètres',
+  for (const shown of ['Aperçu : produit non publié', 'Banc Inventé', 'Résumé inventé', 'Texte long inventé', 'Rubrique inventée', 'Petit', 'Grand', 'Acier inventé', 'Deux mètres',
     'Accessoires compatibles', 'Housse inventée', 'Temporairement indisponible', '3 semaines', CONTACT, 'Mention légale inventée']) assert.ok(out.includes(shown), shown);
 });
 
