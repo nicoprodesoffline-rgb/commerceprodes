@@ -57,7 +57,7 @@ test('Q18-014 : « Informations légales » ne s’imprime que depuis sa propre 
   const d = input(); d.layout.contact = 'Contact Exemple\n\nMention Exemple';
   const without = text((await buildFamilyPdf(d)).bytes);
   assert.doesNotMatch(without, /Informations légales/);
-  assert.ok(without.includes('Contact Exemple · Mention Exemple'), 'le réglage est imprimé comme avant');
+  assert.match(without, /Contact Exemple\s*\n\s*Mention Exemple/, 'les lignes du réglage sont gardées dans le pied, sans autre sens');
   for (const empty of [null, '', '   ']) assert.doesNotMatch(text((await buildFamilyPdf({ ...d, legal: empty })).bytes), /Informations légales/);
   const out = text((await buildFamilyPdf({ ...d, legal: 'Société Exemple au capital inventé\nRCS Exemple 000' })).bytes);
   const legal = out.indexOf('Informations légales');

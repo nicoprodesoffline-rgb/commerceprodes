@@ -22,7 +22,8 @@ export interface PdfPhoto {
 /** Un palier tel que la fiche web le montre (`priceRows`, sans recalcul) : montant et base publiés, ou la raison de l'absence. */
 export interface PdfPriceRow { quantity: string; amount: string | null; reference: string | null; status: string | null }
 /** Une variante publiée : référence courte, axes montrés, conditionnement et lot X+Y tels que publiés, ses paliers. */
-export interface PdfVariant { reference: string; label: string; pack: boolean; offer: string | null; rows: PdfPriceRow[] }
+/** `characteristics` : ce qui distingue la variante (les caractéristiques communes à toutes sont celles de la fiche) ; absent quand rien ne la distingue. */
+export interface PdfVariant { reference: string; label: string; pack: boolean; offer: string | null; rows: PdfPriceRow[]; characteristics?: { label: string; value: string }[] }
 export interface PdfInput {
   familyKey: string;
   name: string;

@@ -7,7 +7,7 @@ import { cachedMedia } from "@/lib/site-catalog/media-cache";
 import { getCatalogSource } from "@/lib/site-catalog/source";
 import { lotValue } from "@/lib/site-catalog/conditionnement";
 import { descriptionRest } from "@/lib/site-catalog/description";
-import { buyBoxItem } from "@/lib/site-catalog/family-lookup";
+import { buyBoxItem, publicCharacteristics } from "@/lib/site-catalog/family-lookup";
 import { deliveryDelayText } from "@/lib/site-catalog/merchandising";
 import { isReservedLabel } from "@/lib/site-catalog/pastille";
 import { priceRows } from "@/lib/site-catalog/view";
@@ -34,14 +34,24 @@ export async function resolveFamilyPdf(key: string): Promise<PdfInput | null> {
   // Maquette 09 : mêmes projections que la fiche web (paliers `priceRows`, prix d'appel `familyPrice`, fil d'Ariane, référence courte) ; aucun montant calculé ici.
   const rowsOf = (item: (typeof family.items)[number]) => priceRows(catalog.c0Generation, item, instant);
   const site = publicOrigin(process.env.SITE_PUBLIC_ORIGIN);
+  // Comme la fiche web : par variante, les caractéristiques de la famille, la variante l'emportant à libellé égal (`publicCharacteristics`). Communes à toutes les
+  // variantes : dites une fois ; les autres sous leur variante.
+  const perItem = family.items.map(item => publicCharacteristics(family, item, isReservedLabel));
+  const common = perItem.length > 0
+    ? perItem[0]!.filter(c => perItem.every(list => list.some(o => o.label === c.label && o.value === c.value)))
+    : (family.characteristics ?? []).filter(c => !isReservedLabel(c.label) && c.value.trim() !== "").map(c => ({ label: c.label, value: c.value }));
   return {
     familyKey: key, name: family.name,
     summary: family.description_short ?? "",
     description: descriptionRest(family.description_short ?? "", family.description_long ?? ""),
-    characteristics: (family.characteristics ?? []).filter(c => !isReservedLabel(c.label) && c.value.trim() !== "").map(c => ({ label: c.label, value: c.value })),
+    characteristics: common,
     price: from ? `À partir de ${price(from.amount, from.basis)}${from.pack ? ` · ${from.pack}` : ""}` : null,
     unpriced: from ? null : familyUnpriced(catalog, family, instant),
-    variants: family.items.map(item => pdfVariant(buyBoxItem(family, item, { rowsOf, drawnOf: () => ({}) }), lotValue(item.variant_axes), item.pack)),
+    variants: family.items.map((item, n) => {
+      const variant = pdfVariant(buyBoxItem(family, item, { rowsOf, drawnOf: () => ({}) }), lotValue(item.variant_axes), item.pack);
+      const own = perItem[n]!.filter(c => !common.some(o => o.label === c.label));
+      return own.length > 0 ? { ...variant, characteristics: own } : variant;
+    }),
     crumbs: categoryCrumbs(catalog, family.primary_category_key).map(c => c.label),
     site: site ? site.replace(/^https?:\/\//, "") : null,
     delivery: deliveryDelayText(family),

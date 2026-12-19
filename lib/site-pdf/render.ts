@@ -47,10 +47,14 @@ function drawHeader(doc: Doc, site: string | null) {
   doc.fillColor(INK).font(FONT);
 }
 
-/** Le contact du réglage tient-il dans le pied (deux lignes au plus) ? Sinon il est imprimé en section, jamais tronqué. */
-function footerContact(doc: Doc, contact: string): boolean {
+/**
+ * Le texte du contact dans le pied (deux lignes au plus) : les lignes saisies si elles tiennent, sinon jointes par « · ». `null` : il ne tient pas, il est
+ * imprimé en section, jamais tronqué.
+ */
+function footerContact(doc: Doc, contact: string): string | null {
   doc.font(FONT).fontSize(7.5);
-  return doc.heightOfString(T(contact.replace(/\s*\n+\s*/g, " · ")), { width: CW - 90 }) <= 20;
+  const kept = T(contact.replace(/\s*\n+\s*/g, "\n"));
+  return [kept, kept.replace(/\n/g, " · ")].find((text) => doc.heightOfString(text, { width: CW - 90 }) <= 20) ?? null;
 }
 
 function drawFooters(doc: Doc, contact: string | null) {
@@ -62,7 +66,7 @@ function drawFooters(doc: Doc, contact: string | null) {
     doc.save();
     doc.rect(0, PAGE_H - FOOTER_H, PAGE_W, FOOTER_H).fill(RED);
     doc.fillColor(WHITE).font(FONT).fontSize(7.5);
-    if (contact) doc.text(T(contact.replace(/\s*\n+\s*/g, " · ")), M, PAGE_H - FOOTER_H + 10, { width: CW - 90, height: 22 });
+    if (contact) doc.text(contact, M, PAGE_H - FOOTER_H + 10, { width: CW - 90, height: 22 });
     doc.font(BOLD).fontSize(8).text(`Page ${i - range.start + 1} / ${range.count}`, PAGE_W - M - 80, PAGE_H - FOOTER_H + 16, { width: 80, align: "right", lineBreak: false });
     doc.restore();
     doc.page.margins.bottom = bottom;
@@ -93,8 +97,8 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
   // Chaque page (y compris celles qu'ouvre un long texte) reçoit l'en-tête ; le pied et la pagination sont posés à la fin.
   doc.on("pageAdded", () => { drawHeader(doc, site); doc.x = M; doc.y = TOP; });
   const room = (h: number) => { if (doc.y + h > LIMIT) doc.addPage(); };
-  const contact = has("coordonnees") && input.layout.contact ? input.layout.contact : null;
-  const contactInFooter = contact !== null && footerContact(doc, contact);
+  const contact = has("coordonnees") && input.layout.contact ? input.layout.contact.replace(/\r\n?/g, "\n").trim() || null : null;
+  const footerText = contact === null ? null : footerContact(doc, contact);
 
   const sectionTitle = (text: string, next: number) => {
     room(34 + next);
@@ -220,9 +224,16 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
         sectionTitle("Description", 30);
         doc.fillColor(INK).font(FONT).fontSize(10).text(T(input.description), M, doc.y, { width: CW, lineGap: 1.5, paragraphGap: 6 });
         doc.x = M; doc.y += 6;
-      } else if (block === "caracteristiques" && input.characteristics.length > 0) {
+      } else if (block === "caracteristiques" && (input.characteristics.length > 0 || variants.some((v) => v.characteristics))) {
         sectionTitle("Caractéristiques techniques", 30);
         characteristicsGrid(doc, input.characteristics, room);
+        for (const v of variants) {
+          if (!v.characteristics) continue;
+          room(48); // le nom de la variante ne reste jamais seul en bas de page
+          doc.fillColor(INK).font(BOLD).fontSize(9).text(T([v.reference, v.label].filter(Boolean).join(" · ")), M, doc.y + 4, { width: CW });
+          doc.x = M; doc.y += 4;
+          characteristicsGrid(doc, v.characteristics, room);
+        }
       } else if (block === "prix") {
         if (variants.length > 0) {
           sectionTitle("Variantes et prix de vente", 46);
@@ -238,7 +249,7 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
           for (const line of lines) { room(16); doc.fillColor(INK).font(FONT).fontSize(10).text(T(line), M, doc.y, { width: CW }); doc.y += 4; }
           doc.x = M;
         }
-      } else if (block === "coordonnees" && contact && !contactInFooter) {
+      } else if (block === "coordonnees" && contact && footerText === null) {
         sectionTitle("Coordonnées", 30);
         doc.fillColor(INK).font(FONT).fontSize(10).text(T(contact), M, doc.y, { width: CW });
         doc.x = M;
@@ -250,7 +261,7 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
       doc.fillColor(INK_2).font(FONT).fontSize(8).text(T(legal), M, doc.y, { width: CW, lineGap: 1, paragraphGap: 4 });
       doc.x = M;
     }
-    drawFooters(doc, contactInFooter ? contact : null);
+    drawFooters(doc, footerText);
     doc.end();
     return { bytes: await finished, photoShas };
   } catch (error) {

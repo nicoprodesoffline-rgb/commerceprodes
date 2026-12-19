@@ -1,6 +1,6 @@
 // Q18-012, 013, 015 : qualification de la fiche PDF du site, de la famille publiée au fichier, sur cinq produits types.
 // La chaîne réelle est jouée (`resolveFamilyPdf` puis `buildFamilyPdf`) ; seules les lectures (catalogue, contenus, réglages, octets des images, paliers) sont
-// remplacées. Données inventées, aucune base. Les écarts constatés sont en `todo` : ils se voient à chaque passage sans faire échouer la suite.
+// remplacées. Données inventées, aucune base.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -107,9 +107,23 @@ test('variantes : références, axes et prix de chacune', async () => {
   for (const s of ['2 variantes', 'PI-000501', 'PI-000502', 'Longueur : 120 cm', 'Longueur : 180 cm', '123,45 € HT']) assert.ok(out.includes(s), s);
 });
 
-test('variantes : la caractéristique propre à chaque variante est imprimée', { todo: 'écart : la fiche PDF ne lit que les caractéristiques de la famille (lib/site-pdf/source.ts)' }, async () => {
+test('variantes : la caractéristique propre à chaque variante est imprimée sous elle, la commune une seule fois', async () => {
   const out = flat(text((await sheet({ fam: variants() })).bytes));
-  assert.ok(out.includes('Poids Exemple A') && out.includes('Poids Exemple B'));
+  const a = out.indexOf('Poids Exemple A'), b = out.indexOf('Poids Exemple B');
+  assert.ok(a > 0 && b > a);
+  assert.ok(out.lastIndexOf('PI-000501', a) > 0 && out.slice(a, b).includes('PI-000502 · Longueur : 180 cm'), 'chaque valeur sous sa variante');
+});
+
+test('variantes : une variante qui remplace une valeur de la famille ne laisse pas l’ancienne en commun ; bloc masqué, rien', async () => {
+  const fam = variants();
+  fam.items[1].characteristics = [{ label: 'Matière', value: 'Matière Exemple propre' }];
+  const out = flat(text((await sheet({ fam })).bytes));
+  assert.equal(out.split('Valeur Exemple 1').length - 1, 1, 'la valeur de la famille ne reste que sous la variante qui la porte');
+  assert.ok(out.indexOf('Valeur Exemple 1') > out.indexOf('Caractéristiques techniques') && out.includes('Matière Exemple propre'));
+  world.families = [fam];
+  world.content = { pdf_layout: { ...layout, blocks: layout.blocks.filter((x) => x !== 'caracteristiques') } };
+  const hidden = text((await buildFamilyPdf(await resolveFamilyPdf('PF-EXEMPLE'))).bytes);
+  assert.doesNotMatch(hidden, /Poids Exemple|Matière Exemple|Valeur Exemple/);
 });
 
 test('prix sur demande : la mention, aucun montant, aucune date de prix', async () => {
@@ -141,14 +155,22 @@ test('texte long : plusieurs pages, rien de tronqué, en-tête, pagination et co
 
 test('Q18-013 : téléphone, courriel et phrase du conseiller viennent du réglage ; réglage vide, rien n’est fabriqué', async () => {
   const out = flat(text((await sheet()).bytes));
-  assert.ok(out.includes('04 00 00 00 00 · contact@exemple.invalid · Un conseiller dédié à votre écoute, appel non surtaxé'), 'le retour à la ligne saisi devient « · » dans le pied');
+  assert.ok(out.includes('04 00 00 00 00 · contact@exemple.invalid') && out.includes('Un conseiller dédié à votre écoute, appel non surtaxé'));
   const none = text((await sheet({ contact: null })).bytes);
   assert.doesNotMatch(none, /conseiller|contact@|Coordonnées|04 00/);
 });
 
-test('Q18-013 : la phrase du conseiller sur sa propre ligne, sous le téléphone et le courriel', { todo: 'écart avec la consigne : le pied joint les lignes du réglage par « · » (lib/site-pdf/render.ts)' }, async () => {
+test('Q18-013 : la phrase du conseiller sur sa propre ligne, sous le téléphone et le courriel', async () => {
   const lines = text((await sheet()).bytes).split('\n');
-  assert.ok(!lines.some((l) => l.includes('contact@exemple.invalid') && l.includes('Un conseiller')));
+  const first = lines.findIndex((l) => l.includes('contact@exemple.invalid'));
+  assert.ok(first >= 0 && !lines[first].includes('Un conseiller'));
+  assert.ok(lines.slice(first + 1, first + 3).some((l) => l.includes('Un conseiller')));
+});
+
+test('Q18-013 : trois lignes saisies qui tiennent jointes restent dans le pied, jointes ; CR LF sans « ? »', async () => {
+  const out = text((await sheet({ contact: 'Ligne Exemple A\r\nLigne Exemple B\r\nLigne Exemple C' })).bytes);
+  assert.ok(out.includes('Ligne Exemple A · Ligne Exemple B · Ligne Exemple C'));
+  assert.doesNotMatch(out, /Coordonnées|Exemple [ABC]\?/);
 });
 
 test('même donnée, même fiche : deux fabrications donnent le même texte', async () => {
