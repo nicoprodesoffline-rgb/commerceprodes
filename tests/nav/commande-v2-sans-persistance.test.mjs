@@ -87,7 +87,7 @@ test("commande sans persistance d'un article « sur devis » (rq-) : 409 QUOTE_O
   assert.equal(r.body.verdict.receipt, null, "aucun reçu de commande");
   assert.equal(r.body.durable, false);
 
-  const quote = { contract_version: "site_business.v1", kind: "quote_request", idempotency_key: "quote:v2:rq:0001", catalogue_sequence: snapshot.catalogue_sequence, currency: "EUR", contact, message: null,
+  const quote = { contract_version: "site_business.v1", kind: "quote_request", idempotency_key: "quote:v2:rq:0001", catalogue_sequence: snapshot.catalogue_sequence, contact, message: null,
     lines: [{ public_item_key: item.public_item_key, variant_axes: item.variant_axes, quantity: 1, displayed: null }] };
   const q = validateQuote({ bytes: enc(quote), generation: gen, catalogueSequence: snapshot.catalogue_sequence, nowUtc: NOW });
   assert.equal(q.status, 200, JSON.stringify(q.body.verdict).slice(0, 300));
