@@ -669,8 +669,8 @@ describe("BC3 — boutique sur génération ACTIVE réelle (base SITE, receiver 
     });
   });
 
-  // ── 3. Identité et CART_STALE réel (F_IDENTITY gen_a → gen_b → gen_c) ──────
-  describe("3 — F_IDENTITY : CART_STALE / CATALOG_CHANGED réels après activation d'une nouvelle génération par BC2, puis registre d'identité", () => {
+  // ── 3. Identité et changement de génération (F_IDENTITY gen_a → gen_b → gen_c) ──
+  describe("3 — F_IDENTITY : montants du serveur après activation d'une nouvelle génération par BC2, puis registre d'identité", () => {
     let pvA;
     before(async () => {
       await resetDb();
@@ -678,20 +678,33 @@ describe("BC3 — boutique sur génération ACTIVE réelle (base SITE, receiver 
       pvA = (await preview([{ public_item_key: "PI-000000JSY", variant_axes: { modele: "A" }, quantity: 4 }])).json;
     });
 
-    test("panier composé sur la génération 1, génération 2 activée par BC2 → commande CART_STALE, devis chiffré CATALOG_CHANGED, 0 ligne", async () => {
+    // 76cea255 (Q18-035, décision Owner) → avant : 409 CART_STALE / CATALOG_CHANGED et 0 ligne ; désormais la demande est acceptée, et le serveur
+    // réécrit la séquence et les montants. Le navigateur envoie ici un prix FAUX : aucun de ses montants ne doit se retrouver au reçu.
+    test("panier composé sur la génération 1, génération 2 activée par BC2 → commande et devis acceptés aux montants du serveur, jamais ceux du navigateur", async () => {
       assert.equal(pvA.catalogue_sequence, 1);
       assert.equal(pvA.lines[0].selection.unit_amount, "41.00");
       await activateOverHttp("F_IDENTITY.activate_gen_b_same_keys");
       const pvB = (await preview([{ public_item_key: "PI-000000JSY", variant_axes: { modele: "A" }, quantity: 4 }])).json;
       assert.equal(pvB.catalogue_sequence, 2, "l'aperçu suit la nouvelle ACTIVE (le client compare à sa génération vue)");
-      const o = await post("/api/site/order", orderFrom(pvA));
-      assert.equal(o.status, 409);
-      assert.deepEqual(o.json.error_codes, ["CART_STALE"]);
-      const q = await post("/api/site/quote", quoteFrom(pvA));
-      assert.equal(q.status, 409);
-      assert.deepEqual(q.json.error_codes, ["CATALOG_CHANGED"]);
-      assert.equal(Number(await scalar("SELECT count(*) FROM site_order")) + Number(await scalar("SELECT count(*) FROM site_quote_request")), 0);
-      // Reconfirmation sur la génération 2 : acceptée.
+      const expected = [pvB.lines[0].selection.unit_amount, pvB.lines[0].line_total];
+      assert.notEqual(expected[0], "1.00");
+      const forged = orderFrom(pvA);
+      forged.lines = forged.lines.map((l) => ({ ...l, unit_amount: "1.00", line_total: "4.00" }));
+      forged.total_amount = "4.00";
+      const o = await post("/api/site/order", forged);
+      assert.equal(o.status, 200, o.text.slice(0, 200));
+      assert.equal(o.json.outcome, "RECEIVED");
+      assert.equal(o.json.receipt.catalogue_sequence, 2, "génération servie");
+      assert.deepEqual([o.json.receipt.lines[0].unit_amount, o.json.receipt.lines[0].line_total], expected);
+      assert.equal(o.json.receipt.total_amount, pvB.total_amount);
+      const asked = quoteFrom(pvA);
+      asked.lines = asked.lines.map((l) => ({ ...l, displayed: { ...l.displayed, unit_amount: "1.00" } }));
+      const q = await post("/api/site/quote", asked);
+      assert.equal(q.status, 200, q.text.slice(0, 200));
+      assert.deepEqual([q.json.receipt.lines[0].priced, q.json.receipt.lines[0].unit_amount], [true, expected[0]], "le reçu de devis porte le prix unitaire du serveur");
+      assert.equal(Number(await scalar("SELECT count(*) FROM site_order")), 1);
+      assert.equal(Number(await scalar("SELECT count(*) FROM site_quote_request")), 1);
+      // Un envoi composé sur la génération 2 est accepté tel quel.
       const ok = await post("/api/site/order", orderFrom(pvB));
       assert.equal(ok.status, 200, ok.text.slice(0, 200));
       assert.equal(ok.json.outcome, "RECEIVED");

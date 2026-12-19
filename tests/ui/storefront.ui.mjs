@@ -302,6 +302,9 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.keyboard.type("STAGING_FIXTURE Contact");
     await page.keyboard.press("Tab");
     await page.keyboard.type("achats@example.invalid");
+    // 4e3a6fe8 (Q18-032/038/048) → le téléphone est obligatoire sur le devis.
+    await page.locator("#f-phone").focus();
+    await page.keyboard.type("04 00 00 00 00");
     await page.locator("#f-message").focus();
     await page.keyboard.type("Délai souhaité : fin novembre.");
     const seq = await tabTo(page, (i) => i.testid === "submit", 10);
@@ -351,6 +354,9 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await scene("F_SIMPLE_READY.activate_first");
     const page = await newPage(VIEWPORTS.mobile);
     await page.goto(BASE + "/famille/chaise-demo");
+    // V5 UX-C02 : en haut de page, avant tout défilement, le bouton panier de l'en-tête reste là à 390 px (il ne disparaît qu'en en-tête réduit).
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    await page.getByTestId("cart-button").waitFor({ state: "visible" });
     // V5, 02 §9.1 (accord EC du 13/12) : le prix unitaire est le grand prix ; à 1, pas de total redondant ; à 2, le sous-total du serveur.
     await quoted(page);
     await page.getByRole("button", { name: "Augmenter la quantité" }).click();
