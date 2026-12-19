@@ -30,7 +30,7 @@ type Path = "/api/site/quote" | "/api/site/order" | "/api/site/message";
  * renvoie donc la MÊME clé, et le serveur rend le même reçu au lieu d'une seconde commande (revue QA, P3-a).
  */
 function identity(request: Request | null, extras: Record<string, unknown>): string {
-  const { total_ttc: _ttc, customer_type: _type, ...keptExtras } = extras;
+  const { total_ttc: _ttc, customer_type: _type, turnstile_token: _token, ...keptExtras } = extras;
   if (request === null) return JSON.stringify({ request: null, extras: keptExtras });
   const { catalogue_sequence: _seq, total_amount: _total, lines, ...keptRequest } = request as Record<string, unknown>;
   const keptLines = Array.isArray(lines)

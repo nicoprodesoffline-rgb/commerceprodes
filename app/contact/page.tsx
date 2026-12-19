@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { turnstileSiteKey } from "@/lib/site-accounts/turnstile";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { getShopSettings } from "@/lib/site-shop/source";
@@ -39,7 +41,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         </div>
         {edited && <div className="mb-6"><PageSections page={{ ...edited, sections: edited.sections.filter(s => s.type !== "hero") }} catalog={await catalogForPage()} /></div>}
         <div className="quote-v4-layout">
-          {shop.maintenance.active ? <div className="v4-form"><MaintenanceClosed message={shop.maintenance.message} /></div> : <MessageForm product={about} />}
+          {shop.maintenance.active ? <div className="v4-form"><MaintenanceClosed message={shop.maintenance.message} /></div> : <MessageForm product={about} siteKey={turnstileSiteKey(process.env)} nonce={(await headers()).get("x-nonce") ?? undefined} />}
           <aside className="quote-v4-aside" aria-labelledby="contact-prodes">
             <h2 id="contact-prodes">Contact PRODES</h2>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">

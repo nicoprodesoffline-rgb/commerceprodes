@@ -107,3 +107,12 @@ test("réponse perdue puis profil changé (Entreprise → Collectivité) : même
   assert.equal(keyOf(h.posted[1]), keyOf(h.posted[0]));
   assert.equal(h.posted[1].extras.customer_type, "collectivite", "le type envoyé reste celui de l'écran");
 });
+
+test("anti-robot : un nouveau jeton ne change pas la clé d'envoi (réponse perdue puis réessai = même demande), et le jeton neuf part bien", async () => {
+  const h = harness();
+  const s = new (h.reload().Submitter)();
+  await s.send("/api/site/message", null, { message: "Bonjour", turnstile_token: "un" });
+  await s.send("/api/site/message", null, { message: "Bonjour", turnstile_token: "deux" });
+  assert.equal(h.posted[0].extras.idempotency_key, h.posted[1].extras.idempotency_key);
+  assert.equal(h.posted[1].extras.turnstile_token, "deux");
+});

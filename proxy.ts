@@ -45,7 +45,7 @@ function isStorePage(pathname: string): boolean {
 }
 
 function csp(nonce: string): string {
-  const challenge = process.env.SITE_ACCOUNTS_ENABLED === "1" && !!process.env.SITE_TURNSTILE_SITE_KEY && !!process.env.SITE_TURNSTILE_SECRET_KEY;
+  const challenge = !!process.env.SITE_TURNSTILE_SITE_KEY && !!process.env.SITE_TURNSTILE_SECRET_KEY;
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${challenge ? ' https://challenges.cloudflare.com' : ''}`,

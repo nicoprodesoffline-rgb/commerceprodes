@@ -4,6 +4,7 @@
  * Cercle 5, 5.10 : l'UNIQUE formulaire « Nous écrire » : coordonnées, message, et le produit concerné quand on vient d'une fiche. Il passe par le même canal que les devis
  * (`POST /api/site/message`, un événement `message.received`). Aide à la saisie seulement : le serveur revalide tout (message obligatoire : `message_required`).
  */
+import { Turnstile } from "@/components/account/turnstile";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ErrorSummary } from "@/components/checkout/contact-fields";
@@ -23,7 +24,10 @@ const RULE_FIELD: Record<string, [string, string]> = {
   message_length: ["message", "Message : 5 000 caractères au maximum, sans caractère de contrôle."],
 };
 
-export function MessageForm({ product }: { product: AboutProduct | null }) {
+export function MessageForm({ product, siteKey = "", nonce }: { product: AboutProduct | null; siteKey?: string; nonce?: string }) {
+  // Anti-robot (Q18-049) : jeton à usage unique, un défi neuf après chaque envoi. Sans clés : rien.
+  const [token, setToken] = useState("");
+  const [sent, setSent] = useState(0);
   const commerce = useCommerce();
   const [f, setF] = useState({ organisation: "", name: "", email: "", phone: "", message: "" });
   const [trap, setTrap] = useState("");
@@ -40,6 +44,7 @@ export function MessageForm({ product }: { product: AboutProduct | null }) {
   const contact = checkContact({ organisation: f.organisation, name: f.name, email: f.email, phone: f.phone });
   if (!contact.ok) for (const r of contact.rules) { const [k, m] = RULE_FIELD[r] ?? ["name", "Champ invalide."]; errors[k] = m; }
   if (errors["phone"] && f.phone.trim() === "") errors["phone"] = "Téléphone : champ obligatoire.";
+  if (siteKey && !token) errors["challenge"] = "Faites le contrôle anti-robot avant d'envoyer.";
   const message = checkMessage(f.message, true, 5000);
   if (!message.ok) { const [k, m] = RULE_FIELD[message.rules[0]!] ?? ["message", "Message invalide."]; errors[k] = m; }
 
@@ -66,13 +71,15 @@ export function MessageForm({ product }: { product: AboutProduct | null }) {
     setSending(true);
     try {
       setOutcome(await submitter.send("/api/site/message", null, {
-        commerce_sequence: shop.sequence, privacy_notice: shop.privacy.version, website: trap,
+        commerce_sequence: shop.sequence, privacy_notice: shop.privacy.version, website: trap, ...(siteKey ? { turnstile_token: token } : {}),
         contact: { organisation: f.organisation, name: f.name, email: f.email, phone: f.phone }, message: f.message,
         product: about === null ? null : { public_item_key: about.public_item_key, label: about.label, url: about.url },
       }));
     } finally {
       lock.current = false;
       setSending(false);
+      setToken("");
+      setSent((n) => n + 1);
     }
   }
 
@@ -118,6 +125,7 @@ export function MessageForm({ product }: { product: AboutProduct | null }) {
       <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden", visibility: "hidden" }}>
         <label>Ne pas remplir<input type="text" name="website" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} /></label>
       </div>
+      {siteKey && <div id="f-challenge" className="mt-4"><Turnstile key={sent} siteKey={siteKey} action="contact" nonce={nonce} onToken={setToken} /></div>}
       <div className="form-bottom">
         <small><span aria-hidden="true">* </span>Champ obligatoire.</small>
         <button type="submit" disabled={sending} className="v4-primary" data-testid="submit">

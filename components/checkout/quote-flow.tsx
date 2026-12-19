@@ -6,6 +6,7 @@
  * Prix : aperçu serveur seulement ; refus, panne, « sur devis » et prix indisponible restent distincts. Envoi : POST /api/site/quote (Submitter : idempotence,
  * reçu seulement si durable). Réserves 04 isolées, sans faux succès : sans ligne exacte (devis libre) et exemples indicatifs → envoi en ligne BLOQUÉ.
  */
+import { Turnstile } from "@/components/account/turnstile";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useCart, type DraftLine } from "@/components/cart/cart-provider";
@@ -31,7 +32,10 @@ import { shortRef } from "@/lib/site-catalog/short-ref";
 
 const MESSAGE_MAX = 2000; // C0 : message du devis, 2 000 caractères (03 UX-C16)
 
-export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
+export function QuoteFlow({ book: bookEnabled = false, siteKey = "", nonce }: { book?: boolean; siteKey?: string; nonce?: string }) {
+  // Anti-robot (Q18-033) : jeton à usage unique, un défi neuf après chaque envoi. Sans clés : rien.
+  const [token, setToken] = useState("");
+  const [sent, setSent] = useState(0);
   const cart = useCart();
   const quote = useQuoteDraft();
   const { state, lines, refresh } = usePreview(quote.draft.lines, cart.ready, quote.draft.ack_sequence);
@@ -57,6 +61,7 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
   const preview = state.kind === "ready" ? state.preview : null;
   const shop = commerce.state.kind === "ready" ? commerce.state.commerce : null;
   const errors: Partial<Record<string, string>> = { ...validateContact(contact, message) };
+  if (siteKey && !token) errors.challenge = "Faites le contrôle anti-robot avant d'envoyer.";
   // Q18-035/040 (décision Owner) : aucun bandeau « prix vérifiés » ; le serveur chiffre le devis à ses propres prix.
   const hasLines = lines.length > 0;
   const hasRefs = quote.draft.refs.length > 0;
@@ -94,7 +99,7 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
             displayed: l.accepted && l.selection ? { rate_id: l.selection.rate_id, unit_amount: l.selection.unit_amount } : null,
           })),
         },
-        { commerce_sequence: shop.sequence, privacy_notice: shop.privacy.version, website: trap },
+        { commerce_sequence: shop.sequence, privacy_notice: shop.privacy.version, website: trap, ...(siteKey ? { turnstile_token: token } : {}) },
       );
       setOutcome(result);
       if (result.kind === "received") {
@@ -107,6 +112,8 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
     } finally {
       sendLock.current = false;
       setSending(false);
+      setToken("");
+      setSent((n) => n + 1);
     }
   }
 
@@ -179,6 +186,7 @@ export function QuoteFlow({ book: bookEnabled = false }: { book?: boolean }) {
           <button type="button" onClick={commerce.refresh} className="outline-v4">Réessayer</button>
         </div>
       )}
+      {siteKey && <div id="f-challenge" className="mt-4"><Turnstile key={sent} siteKey={siteKey} action="quote" nonce={nonce} onToken={setToken} /></div>}
       <div className="form-bottom">
         {/* Q18-031 : « sans article précis » n'est plus affiché (l'encadré du conseiller le dit) ; la raison du bouton grisé reste lue aux lecteurs d'écran. */}
         <small role="status" aria-live="polite" data-testid="submit-status" className={blocked === "free" ? "sr-only" : undefined}>

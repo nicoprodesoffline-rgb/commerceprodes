@@ -24,6 +24,7 @@ import { readActiveForUpdate } from "../site-db/generation";
 import { PERSISTENCE, appendLog, checkout, errorReason, httpStatusFor, json, jsonWithRaw, newAccessToken, opaqueRef, sha256OfBytes, type TxResponse } from "../site-transactions/common";
 import { DELIVERY_APPOINTMENT, DELIVERY_INCLUDED, priceDelivery, priceLine, totals, toCents, type DeliveryOption, type Lot } from "./amounts";
 import { buildEventV2, messagePayload, orderPayload, quotePayload, type EventLine, type ProductAbout } from "./event-v2";
+import { checkTurnstile } from "../site-accounts/turnstile";
 import { checkAddress, checkContact, checkCustomerRefs, checkCustomerType, checkMessage, checkPaymentMethod, checkPrivacyNotice, checkTerms, clean, type Address, type Contact, type Rule } from "./fields";
 import { NUMBER_PREFIXES, formatNumber, yearOf, type RequestKind } from "./numbers";
 
@@ -33,6 +34,8 @@ export interface RequestDeps {
   now: () => string;
   /** Horloge de comptage injectée pour les tests/démos ; absente = instant SQL de l’écriture. */
   metricsNow?: () => Date;
+  /** Anti-robot du devis et du contact (Q18-033/049) ; absent = celui des comptes, éteint sans clés. */
+  challenge?: (token: string, action: "quote" | "contact") => Promise<boolean>;
   hooks?: { afterValidate?: (client: PoolClient) => Promise<void>; beforeCommit?: (client: PoolClient) => Promise<void> };
 }
 
@@ -53,9 +56,9 @@ const invalid = (base: Base, rules: Rule[]): TxResponse => refuse(base, 422, "RE
 
 /** Ce que le client a le droit d'envoyer en dehors du corps C0. Une clé inconnue est refusée (jamais ignorée). */
 const EXTRAS_KEYS = {
-  quote_request: ["commerce_sequence", "privacy_notice", "website", "delivery_option", "total_ttc"],
+  quote_request: ["commerce_sequence", "privacy_notice", "website", "delivery_option", "total_ttc", "turnstile_token"],
   order: ["commerce_sequence", "privacy_notice", "website", "delivery_option", "total_ttc", "addresses", "customer_refs", "payment_method", "terms", "customer_type"],
-  message: ["idempotency_key", "commerce_sequence", "privacy_notice", "website", "contact", "message", "product"],
+  message: ["idempotency_key", "commerce_sequence", "privacy_notice", "website", "contact", "message", "product", "turnstile_token"],
 } as const;
 
 const onlyKeys = (value: JsonObject, allowed: readonly string[]): boolean => Object.keys(value).every((k) => allowed.includes(k));
@@ -72,7 +75,7 @@ export function decoy(base: Base, kind: RequestKind): TxResponse {
 function extrasFingerprint(extras: JsonObject): string {
   const preimage: JsonObject = {};
   // Q18-035, décision Owner : le TTC vu par le navigateur n'est ni contrôlé ni retenu ; il n'entre pas dans l'identité de la demande.
-  for (const key of Object.keys(extras)) if (key !== "website" && key !== "idempotency_key" && key !== "total_ttc" && key !== "customer_type") preimage[key] = extras[key] as Json;   // type de client : contrôlé, ni gardé ni compté dans l'identité
+  for (const key of Object.keys(extras)) if (key !== "website" && key !== "idempotency_key" && key !== "total_ttc" && key !== "customer_type" && key !== "turnstile_token") preimage[key] = extras[key] as Json;   // type de client : contrôlé, ni gardé ni compté dans l'identité
   return digest(DOMAIN_EXTRAS, preimage);
 }
 
@@ -193,6 +196,17 @@ export async function submitRequest(deps: RequestDeps, kind: RequestKind, bytes:
   if (honeypotFilled(ex)) {
     await appendLog(deps.pool, { operation, outcome: "REJECTED", error_codes: ["HONEYPOT"] });
     return decoy(base, kind);
+  }
+  // Avant toute transaction. Un envoi déjà enregistré n'est pas recontrôlé : son jeton est à usage unique et le rejeu n'écrit rien.
+  if (kind !== "order") {
+    const key = kind === "message" ? ex["idempotency_key"] : (outer["request"] as JsonObject)["idempotency_key"];
+    const known = typeof key === "string" && (await deps.pool.query("SELECT 1 FROM site_idempotency WHERE kind = $1 AND idempotency_key = $2", [kind, key]).then((r) => r.rowCount !== 0, () => false));
+    const challenge = deps.challenge ?? ((token, action) => checkTurnstile(process.env, token, action));
+    const token = typeof ex["turnstile_token"] === "string" ? ex["turnstile_token"] : "";
+    if (!known && !(await challenge(token, kind === "message" ? "contact" : "quote"))) {
+      await appendLog(deps.pool, { operation, outcome: "REJECTED", error_codes: ["CHALLENGE_REFUSED"] });
+      return refuse(base, 403, "CHALLENGE_REFUSED");
+    }
   }
 
   let client: PoolClient;

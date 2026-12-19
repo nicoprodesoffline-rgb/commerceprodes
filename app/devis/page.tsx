@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { turnstileSiteKey } from "@/lib/site-accounts/turnstile";
 import Link from "next/link";
 import { QuoteFlow } from "@/components/checkout/quote-flow";
 import { accountBookEnabled } from "@/lib/site-accounts/book";
@@ -28,7 +30,7 @@ export default async function QuotePage() {
           <p>Demandez un devis pour des articles du catalogue ou de votre panier, et précisez votre besoin.</p>
         </div>
         <div className="quote-v4-layout">
-          {maintenance.active ? <div className="v4-form"><MaintenanceClosed message={maintenance.message} /></div> : onlineRequestClosed() ? <div className="v4-form"><ClosedNotice /></div> : <QuoteFlow book={accountBookEnabled()} />}
+          {maintenance.active ? <div className="v4-form"><MaintenanceClosed message={maintenance.message} /></div> : onlineRequestClosed() ? <div className="v4-form"><ClosedNotice /></div> : <QuoteFlow siteKey={turnstileSiteKey(process.env)} nonce={(await headers()).get("x-nonce") ?? undefined} book={accountBookEnabled()} />}
           <aside className="quote-v4-aside" aria-labelledby="conseiller-h">
             <span className="overline">Votre conseiller</span>
             <h2 id="conseiller-h">On s&apos;occupe de la recherche.</h2>

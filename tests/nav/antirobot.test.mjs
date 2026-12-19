@@ -1,22 +1,10 @@
-// Q18-033 / Q18-049, côté écran : le jeton n'entre pas dans la clé d'envoi ; les deux formulaires affichent le défi seulement quand les clés sont posées.
+// Q18-033 / Q18-049, côté écran : les deux formulaires affichent le défi seulement quand les clés sont posées (la clé d'envoi est jugée dans submit-key.test.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { load } from "./load-ts.mjs";
 
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
-
-test("un nouveau jeton ne change pas la clé d'envoi : réponse perdue puis réessai = même demande", async () => {
-  const sent = [];
-  globalThis.window = { sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
-  const { Submitter } = load("components/checkout/submit.ts", { "@/components/site/api": { newIdempotencyKey: (() => { let n = 0; return () => `cle-${++n}-essai`; })(), postJson: async (_p, body) => { sent.push(body); return { network: true }; } } });
-  const s = new Submitter();
-  await s.send("/api/site/message", null, { message: "Bonjour", turnstile_token: "un" });
-  await s.send("/api/site/message", null, { message: "Bonjour", turnstile_token: "deux" });
-  delete globalThis.window;
-  assert.equal(sent[0].extras.idempotency_key, sent[1].extras.idempotency_key);
-  assert.equal(sent[1].extras.turnstile_token, "deux", "le jeton neuf part bien");
-});
 
 test("clé publique transmise aux formulaires seulement si les deux clés sont posées ; défi avec une action par formulaire ; refus lisible", () => {
   const { turnstileSiteKey } = load("lib/site-accounts/turnstile.ts", { "./config": {} });
