@@ -83,9 +83,14 @@ export function checkCustomerRefs(raw: Record<string, unknown> | null | undefine
   return rules.length > 0 ? { ok: false, rules } : { ok: true, value: { siret: siret || null, order_number: order || null, service_code: service || null } };
 }
 
-/** « Un particulier ne peut pas payer en mandat administratif » (décision Owner, #130) ; seul cas réglé, les autres types gardent tout. */
+/**
+ * Moyens de règlement selon le type de client. « Un particulier ne peut pas payer en mandat administratif » (décision Owner, #130) ;
+ * une collectivité n'a que le mandat administratif (Q18-045, demande client retenue le 18/12) ; entreprise, association et type absent gardent tout.
+ */
 export function paymentMethodsFor(customerType: CustomerType | null): readonly PaymentMethod[] {
-  return customerType === "particulier" ? PAYMENT_METHODS.filter((m) => m !== "mandat_administratif") : PAYMENT_METHODS;
+  if (customerType === "particulier") return PAYMENT_METHODS.filter((m) => m !== "mandat_administratif");
+  if (customerType === "collectivite") return PAYMENT_METHODS.filter((m) => m === "mandat_administratif");
+  return PAYMENT_METHODS;
 }
 
 export function checkPaymentMethod(raw: unknown, customerType: CustomerType | null = null): Checked<PaymentMethod> {

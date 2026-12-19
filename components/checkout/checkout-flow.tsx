@@ -291,7 +291,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
           className="min-h-[44px] rounded-[9px] bg-brand hover:bg-brand-dark px-6 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           data-testid="submit"
         >
-          {sending ? "Envoi en cours…" : "Confirmer la commande"}
+          {sending ? "Envoi en cours…" : collectivite ? "Recevoir mon devis à signer" : "Confirmer la commande"}
         </button>
         <p role="status" className="text-sm text-ink-2" aria-live="polite" data-testid="submit-status">
           {sending ? "Envoi en cours…" : state.kind === "loading" ? "Vérification des prix…" : pending ? "Envoi suspendu : les prix ne peuvent pas être vérifiés pour le moment." : ""}
