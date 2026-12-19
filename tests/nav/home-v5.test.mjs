@@ -204,3 +204,16 @@ test("cible ≥ 24 px (test:ui du PC à 8e7a76cf, storefront.ui:517) : les liens
   const html = await render([]);
   assert.match(html, /<a href="\/catalogue" class="ed-link">Tous les univers <svg/, "le lien rendu porte bien la classe .ed-link");
 });
+
+test("Q18-019 : sans titre publié, l'index s'appelle « Nos univers » ; un titre saisi l'emporte ; grille à 2, 3 puis 5 colonnes dès 1100 px", async () => {
+  const heading = (html) => /<h2 id="home-univers">([^<]*)<\/h2>/.exec(html)?.[1];
+  assert.equal(heading(await render([])), "Nos univers");
+  assert.equal(heading(await render([{ type: "category_grid", data: { title: "Titre inventé", categories: ["sport"] } }])), "Titre inventé");
+  const css = fs.readFileSync(path.join(root, "components/home/home.css"), "utf8");
+  const columns = (block) => /\.universe-grid \{[^}]*?grid-template-columns: repeat\((\d)/.exec(block)?.[1];
+  const media = (query) => css.slice(css.indexOf(`@media (${query})`)).split(/\n}/)[0];
+  assert.equal(columns(css), "3", "entre le téléphone et 1099 px");
+  assert.ok(css.includes("@media (min-width: 1100px)"), "palier 1100 px");
+  assert.equal(columns(media("min-width: 1100px")), "5");
+  assert.equal(columns(media("max-width: 700px")), "2");
+});

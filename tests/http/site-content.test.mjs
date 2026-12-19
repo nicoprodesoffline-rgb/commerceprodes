@@ -163,7 +163,7 @@ test("champs facultatifs : libellé, alternatif accessible, page masquée servie
 
 test("sans dossier éditorial : accueil historique, aucune barre, vrai 404", async () => {
   await withServer(undefined, async () => {
-    const home = await get("/"); assert.equal(home.status, 200); assert.match(home.text, /data-testid="home-universes"[^]*?Explorer le catalogue/); /* V5, 01 UX-C03 §5 : l'index des univers, pas le texte du hero (accord EC, remarque SOURCES) */ assert.equal(universe(home.text), "");
+    const home = await get("/"); assert.equal(home.status, 200); assert.match(home.text, /data-testid="home-universes"[^]*?Nos univers/); /* V5, 01 UX-C03 §5 : l'index des univers, pas le texte du hero (accord EC, remarque SOURCES) */ assert.equal(universe(home.text), "");
     assert.equal((await get("/p/demo")).status, 404);
   });
 });

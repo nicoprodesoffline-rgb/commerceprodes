@@ -122,7 +122,10 @@
 .mag-home .universe-head { display: flex; justify-content: space-between; gap: 20px; margin-bottom: var(--heading-gap); align-items: flex-end; }
 .mag-home .universe-head h2 { font-size: 28px; line-height: 1.12; letter-spacing: -.03em; }
 .mag-home .universe-head .ed-link { color: var(--h-red); flex: none; padding-bottom: 2px; }
-.mag-home .universe-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; border-top: 1px solid var(--h-line); border-left: 1px solid var(--h-line); }
+.mag-home .universe-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; border-top: 1px solid var(--h-line); border-left: 1px solid var(--h-line); }
+@media (min-width: 1100px) {
+  .mag-home .universe-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
 .mag-home .universe-cell { display: grid; grid-template-columns: 18px minmax(0, 1fr) 15px; align-items: center; gap: 10px; min-height: 47px; border-right: 1px solid var(--h-line); border-bottom: 1px solid var(--h-line); padding: 10px 12px; font-size: 13px; font-weight: 560; line-height: 1.3; color: var(--h-ink); }
 .mag-home .universe-cell small { font-size: 10px; min-width: 18px; color: var(--h-muted); }   /* jeton du socle (--color-ink-2) : 5,9:1 sur blanc ; l'ancien gris ne donnait que 3,6:1 (axe color-contrast) */
 .mag-home .universe-cell b { font-weight: 560; overflow-wrap: break-word; }

@@ -119,7 +119,7 @@ export default async function HomePage() {
       <Services delivery={shop.deliveryNotice} deliveryHref={deliveryPage ? "/livraison" : null} quoteClosed={onlineRequestClosed()} facts={facts} />
       <Campaign title={rangeBlock?.data.title || "PRO-INTENS®"} families={campaignFamilies.map(home)} total={ownRange.length || campaignFamilies.length} />
       <OffersBelt title={promoBlock?.data.title || "Les offres du moment"} deals={deals} />
-      <UniverseIndex title={gridBlock?.data.title || "Explorer le catalogue"} universes={universes} />
+      <UniverseIndex title={gridBlock?.data.title || "Nos univers"} universes={universes} />
       {dated.map((s, i) => <BigRail key={`d${i}`} id={`home-dated-${i}`} title={s.data.title ?? ""} families={resolve(selectionFamilies(s, now)).map(home)} dated />)}
       {carousels.map((s, i) => <BigRail key={`c${i}`} id={`home-rail-${i}`} title={s.data.title ?? ""} families={resolve(s.data.families).map(home)} />)}
       {fallback.length > 0 && <section id="familles" aria-labelledby="fam-h" className="mag-section cx-main">
