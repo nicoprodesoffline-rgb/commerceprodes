@@ -155,8 +155,24 @@ test("Q01, Q02 : devis → DEV-2026-000001 ; deux envois simultanés → deux nu
   assert.ok(events.every((e) => e.contract_version === "site_events.v2"));
 });
 
+test("Q18-032/048 : sans téléphone, devis, commande et demande libre sont refusés par le serveur ; rien d'écrit, aucun numéro", async () => {
+  const state = async () => ({ orders: await n("site_order"), events: await n("site_outbox_event"), cmd: await counter("CMD"), dev: await counter("DEV"), msg: await n("site_message") });
+  const before = await state();
+  const sans = (request) => ({ ...request, contact: { ...request.contact, phone: null } });
+  const attempts = [
+    await send("order", { request: sans(orderRequest("order:v2:tel1")), extras: orderExtras() }),
+    await send("quote", { request: sans(quoteRequest("quote:v2:tel1")), extras: quoteExtras() }),
+    await send("message", { extras: { idempotency_key: "message:v2:tel1", commerce_sequence: 1, privacy_notice: "m1", contact: { name: "Camille Exemple", email: "camille@val-fictif.example", phone: "" }, message: "Bonjour" } }),
+  ];
+  for (const r of attempts) {
+    assert.equal(r.status, 422, JSON.stringify(r.body).slice(0, 200));
+    assert.deepEqual(r.body.detail.rules, ["contact_phone"]);
+  }
+  assert.deepEqual(await state(), before);
+});
+
 test("Q05, Q06 : demande libre MSG-2026-000001 avec le produit ; sans message refusée ; rejouée = même numéro", async () => {
-  const body = (over = {}) => ({ extras: { idempotency_key: "message:v2:0001", commerce_sequence: 1, privacy_notice: "m1", contact: { organisation: "", name: "Camille Exemple", email: "camille@val-fictif.example", phone: "" }, message: "Pouvez-vous confirmer le délai ?", product: { public_item_key: "PI-000000CHJ", label: "Banc d'essai", url: "/famille/banc-d-essai" }, ...over } });
+  const body = (over = {}) => ({ extras: { idempotency_key: "message:v2:0001", commerce_sequence: 1, privacy_notice: "m1", contact: { organisation: "", name: "Camille Exemple", email: "camille@val-fictif.example", phone: "04 00 00 00 00" }, message: "Pouvez-vous confirmer le délai ?", product: { public_item_key: "PI-000000CHJ", label: "Banc d'essai", url: "/famille/banc-d-essai" }, ...over } });
   const empty = await send("message", body({ message: "  " }));
   assert.equal(empty.status, 422);
   assert.ok(empty.body.detail.rules.includes("message_required"));
@@ -187,7 +203,7 @@ test("Q04 : champ piège rempli → réponse d'apparence normale, rien d'enregis
   assert.equal(r.status, 200);
   assert.equal(r.body.accepted, true);
   assert.match(r.body.number, /^CMD-2026-\d{6}$/);
-  const m = await send("message", { extras: { idempotency_key: "message:v2:0099", commerce_sequence: 1, privacy_notice: "m1", website: "x", contact: { name: "Robot", email: "r@bot.example" }, message: "pub" } });
+  const m = await send("message", { extras: { idempotency_key: "message:v2:0099", commerce_sequence: 1, privacy_notice: "m1", website: "x", contact: { name: "Robot", email: "r@bot.example", phone: "04 00 00 00 00" }, message: "pub" } });
   assert.equal(m.status, 200);
   assert.deepEqual({ orders: await n("site_order"), events: await n("site_outbox_event"), cmd: await counter("CMD"), msg: await n("site_message") }, before);
 });

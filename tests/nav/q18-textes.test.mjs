@@ -13,11 +13,11 @@ test("Q18-031 : l'intro du devis s'arrête à la demande ; le contact reste lié
   assert.match(page, /href="\/contact"/);
 });
 
-test("Q18-048 : contact sans mention « facultatif » ; organisme et téléphone restent non obligatoires", () => {
+test("Q18-048 : contact sans mention « facultatif » ; organisme reste non obligatoire, téléphone obligatoire (Q18-048)", () => {
   const form = source("components/contact/message-form.tsx");
   assert.doesNotMatch(form, /\(facultatif\)/);
   assert.match(form, /field\("organisation", "Organisme", "text", 200, "organization", false\)/);
-  assert.match(form, /field\("phone", "Téléphone", "tel", 20, "tel", false\)/);
+  assert.match(form, /field\("phone", "Téléphone", "tel", 20, "tel", true\)/);
 });
 
 // Mis à jour pour Q18-035/040 (décision Owner, « tout retirer ») : la seconde case et la mention de version disparaissent de l'écran ;
