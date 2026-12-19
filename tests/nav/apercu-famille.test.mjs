@@ -130,3 +130,15 @@ test("Q18-062 : chaque document accepté des jeux communs s'affiche (forme du co
     assert.equal(/€|Ajouter au panier|apercu-\d/.test(html), false, name);
   }
 });
+
+test("Q18-062 à 390 px : l'état d'un accessoire est sous son nom et ne se coupe pas au milieu d'un mot", () => {
+  const { AccessoryPicker } = load("components/product/accessory-picker.tsx");
+  const html = renderToStaticMarkup(React.createElement(AccessoryPicker, {
+    accessories: [{ key: "apercu-1", name: "Housse inventée", image_sha256: null, rows: [], state: "unavailable" }],
+    picked: {}, onPick() {}, onQuantity() {}, lineOf: () => null, minimumOf: () => 1, apercu: { mediaBase: "/apercu/x/media" },
+  }));
+  const state = /<span class="([^"]*)" data-testid="accessory-state">Temporairement indisponible<\/span>/.exec(html);
+  assert.ok(state, "l'état est rendu à part");
+  assert.ok(state[1].includes("block") && state[1].includes("[overflow-wrap:normal]"), state[1]);
+  assert.match(html, /<b [^>]*>Housse inventée<\/b><span/, "dans la même colonne que le nom");
+});

@@ -78,8 +78,11 @@ export function AccessoryPicker({
         {accessories.map((a) => (
           <li key={a.key} className="flex min-w-0 items-center gap-3 border-b border-[#dedfe1] px-2.5 py-3" data-testid="accessory-row">
             <MediaImage sha256={a.image_sha256} alt="" base={apercu.mediaBase} className="grid h-14 w-[60px] shrink-0 place-items-center overflow-hidden bg-[#f4f4f5] object-contain [&>span]:hidden" />
-            <b className="min-w-0 text-ink [overflow-wrap:anywhere]">{a.name}</b>
-            {a.state && <span className="ml-auto text-ink-2">{COMMERCIAL_STATE_LABEL[a.state]}</span>}
+            {/* L'état sous le nom : à côté, au téléphone, il était coupé au milieu du mot (relecture ATELIER à 390 px). */}
+            <div className="min-w-0 flex-1">
+              <b className="block text-ink [overflow-wrap:anywhere]">{a.name}</b>
+              {a.state && <span className="mt-[3px] block text-ink-2 [overflow-wrap:normal]" data-testid="accessory-state">{COMMERCIAL_STATE_LABEL[a.state]}</span>}
+            </div>
           </li>
         ))}
       </ul>
