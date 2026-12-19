@@ -238,7 +238,7 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
         }
       } else if (block === "prix") {
         if (variants.length > 0) {
-          sectionTitle("Variantes et prix de vente", 46);
+          sectionTitle(noAmounts(variants, input.preview) ? "Variantes" : "Variantes et prix de vente", 46);
           priceTable(doc, variants, "Variante", input.preview);
         }
         const accessories = input.accessories ?? [];
@@ -300,10 +300,15 @@ function characteristicsGrid(doc: Doc, list: PdfInput["characteristics"], room: 
   }
 }
 
+/** Aperçu seulement (Q18-012) : ni palier ni état commercial, donc rien à mettre en face des noms. */
+const noAmounts = (list: readonly PdfVariant[], preview: boolean | undefined): boolean => preview === true && list.every((v) => v.rows.length === 0 && !v.state);
+
 /** Table des variantes : en-tête gris répété à chaque page, une ligne de palier n'est jamais coupée, la référence est redite en haut de page. */
 function priceTable(doc: Doc, variants: PdfVariant[], column = "Variante", preview = false) {
   // Aperçu d'un produit non créé : pas de colonne « Référence », sa largeur revient au nom.
-  const cols = [{ x: M, w: preview ? 0 : 74 }, { x: preview ? M : M + 78, w: preview ? 292 : 214 }, { x: M + 296, w: 82 }, { x: M + 382, w: CW - 382 }];
+  // Sans aucun prix ni état à écrire, les colonnes « Quantité » et « Prix de vente » resteraient vides : elles ne sont pas dessinées.
+  const bare = noAmounts(variants, preview);
+  const cols = [{ x: M, w: preview ? 0 : 74 }, { x: preview ? M : M + 78, w: bare ? CW : preview ? 292 : 214 }, { x: M + 296, w: preview && variants.every((v) => v.rows.length === 0) ? 0 : 82 }, { x: M + 382, w: bare ? 0 : CW - 382 }];
   const head = () => {
     const y = doc.y;
     doc.rect(M, y, CW, 20).fill(PAPER);
@@ -344,7 +349,7 @@ function priceTable(doc: Doc, variants: PdfVariant[], column = "Variante", previ
       if (!preview) doc.text(T(v.reference), cols[0]!.x + 4, y + 5, { width: cols[0]!.w - 8 });
       doc.font(FONT).text(T(label), cols[1]!.x + 4, y + 5, { width: cols[1]!.w - 8 });
       const absent = v.state ?? (preview ? "" : "Prix sur demande");
-      doc.fillColor(INK_2).text(T(absent), cols[3]!.x + 4, y + 5, { width: cols[3]!.w - 8, align: "right" });
+      if (!bare) doc.fillColor(INK_2).text(T(absent), cols[3]!.x + 4, y + 5, { width: cols[3]!.w - 8, align: "right" });
       doc.x = M; doc.y = Math.max(doc.y, y + 20);
     }
   }

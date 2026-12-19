@@ -50,3 +50,15 @@ test("Q18-012 : expiré, inconnu ou aperçu d'une autre sorte : 404", async () =
   assert.equal((await get(null)).status, 404);
   assert.equal((await get(doc("site_content_preview_family.v1"))).status, 404);
 });
+
+test("Q18-012 (relecture QA) : la fiche publique et la fiche d'aperçu partagent la limite de fabrications en cours", async () => {
+  const { MAX_PARALLEL, processPdfGate } = read(path.join(root, "lib/site-pdf/http.ts"));
+  const gate = processPdfGate();
+  gate.active = MAX_PARALLEL; // une autre fiche est en cours de fabrication
+  try {
+    assert.equal((await get(doc("site_content_preview_family_pdf.v1"))).status, 503);
+  } finally {
+    gate.active = 0;
+  }
+  assert.match(fs.readFileSync(path.join(root, "app/api/site/families/[key]/pdf/route.ts"), "utf8"), /processPdfGate\(\)/);
+});

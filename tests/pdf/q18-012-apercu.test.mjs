@@ -66,7 +66,21 @@ test('Q18-012 : seules les fenêtres valables à l\'instant du dessin sortent, d
   const [first, ...rest] = doc.family.items;
   const price_windows = [win(1, 9, '12.34'), win(10, null, '11.11'), win(1, null, '99.99', '2028-01-01T00:00:00Z'), win(1, null, '88.88', '2026-01-01T00:00:00Z', NOW)];
   const out = await sheet({ family: { ...doc.family, items: [{ ...first, price_windows }, ...rest] } });
-  for (const shown of ['12,34', '11,11', 'HT', 'Prix de vente', 'Prix publics au 3 janvier 2027']) assert.ok(out.includes(shown), shown);
+  for (const shown of ['12,34', '11,11', 'HT', 'Quantité', 'Prix de vente', 'Prix publics au 3 janvier 2027']) assert.ok(out.includes(shown), shown);
   assert.ok(out.indexOf('12,34') < out.indexOf('11,11'));
   for (const hidden of ['99,99', '88,88', 'À partir de', 'PRIX PUBLIC ', 'Référence', 'apercu']) assert.equal(out.includes(hidden), false, hidden);
+});
+
+test('Q18-012 (relecture QA) : sans aucun prix ni état, ni colonne « Quantité » ni « Prix de vente » vides', async () => {
+  const items = doc.family.items.filter((i) => !i.commercial_state);
+  const out = await sheet({ family: { ...doc.family, items } });
+  assert.ok(out.includes('Petit') && out.includes('Grand') && out.includes('Variantes'));
+  for (const hidden of ['Quantité', 'Prix de vente', 'Variantes et prix']) assert.equal(out.includes(hidden), false, hidden);
+});
+
+test('Q18-012 : un état commercial sans aucun palier garde sa place, sans colonne « Quantité » vide', async () => {
+  const items = doc.family.items.filter((i) => i.variant_axes.type === 'Produit');
+  const out = await sheet({ family: { ...doc.family, items } });
+  assert.ok(out.includes('Temporairement indisponible') && out.includes('Prix de vente'));
+  assert.equal(out.includes('Quantité'), false);
 });

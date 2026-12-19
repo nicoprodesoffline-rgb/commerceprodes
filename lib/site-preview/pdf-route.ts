@@ -1,7 +1,7 @@
 /** Q18-012 — GET /apercu/<id>/pdf : la fiche PDF d'un produit non créé, dessinée à la demande (aucun fichier gardé), 404 après expiration. */
 import type { Pool } from "pg";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
-import { createPdfHandler } from "@/lib/site-pdf/http";
+import { MAX_PARALLEL, createPdfHandler, processPdfGate } from "@/lib/site-pdf/http";
 import { buildFamilyPdf } from "@/lib/site-pdf/render";
 import { readPreview } from "@/lib/site-publish/preview-store";
 import { publicOrigin } from "@/lib/seo/seo";
@@ -25,5 +25,5 @@ export function createPreviewPdfHandler(pool: () => Pool) {
       });
     },
     document: async (input) => (await buildFamilyPdf(input)).bytes,
-  });
+  }, MAX_PARALLEL, processPdfGate());
 }
