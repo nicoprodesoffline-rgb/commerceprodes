@@ -244,6 +244,12 @@ test("Q18-001 : « PI 120 » et « PI120 » valent « PI-120 », et la ponctuati
   assert.deepEqual(["PI-1200", "PI-120-B", "PI-120.5", "API-120"].map(ecrite), [0, 0, 0, 0]);
 });
 
+test("Q18-001 : la ponctuation qui termine la saisie est ignorée, sans changer la priorité de l'article publié", () => {
+  assert.deepEqual(["PI-120.", "PI 120 ;", "PI120, "].map(trouve), [["famille-40"], ["famille-40"], ["famille-40"]]);
+  const publie = fam(50, "a");
+  assert.deepEqual(searchFamilies({ ...stock, resolveItem: () => ({ kind: "PUBLISHED", family: publie }) }, "PI-120.").map((f) => f.slug), ["famille-50"]);
+});
+
 test("Q18-001 : collision — la référence d'un article publié garde la main sur la même ancienne référence en caractéristique (question ouverte)", () => {
   const publie = fam(50, "a");
   const resolveItem = () => ({ kind: "PUBLISHED", family: publie });
