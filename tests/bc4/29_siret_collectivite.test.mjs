@@ -131,3 +131,19 @@ test("Q18-038 : commande d'un autre type (ou sans type) et devis avec organisati
   assert.equal(quote.status, 422, JSON.stringify(quote.body).slice(0, 200));
   assert.deepEqual(await state(), before);
 });
+
+test("Q18-045 : collectivité avec chèque ou virement → 422 payment_method, rien d'écrit, aucun numéro consommé ; avec le mandat → reçue", async () => {
+  const before = await counter();
+  const orders = await n("SELECT count(*)::int AS n FROM site_order");
+  for (const [i, method] of [["1", "cheque"], ["2", "virement"]]) {
+    const r = await send("order", orderRequest(`order:q18045:000${i}`), extras({ customer_type: "collectivite", payment_method: method, customer_refs: { siret: "123 456 789 00012", order_number: "", service_code: "" } }));
+    assert.equal(r.status, 422, `${method} : ${JSON.stringify(r.body).slice(0, 300)}`);
+    assert.deepEqual(r.body.detail.rules, ["payment_method"], method);
+  }
+  assert.equal(await n("SELECT count(*)::int AS n FROM site_order"), orders);
+  assert.equal(await counter(), before);
+  const ok = await send("order", orderRequest("order:q18045:0003"), extras({ customer_type: "collectivite", customer_refs: { siret: "123 456 789 00012", order_number: "", service_code: "" } }));
+  assert.equal(ok.status, 200, JSON.stringify(ok.body).slice(0, 300));
+  const row = (await pool.query("SELECT payment FROM site_order WHERE number = $1", [ok.body.number])).rows[0];
+  assert.equal(row.payment.method, "mandat_administratif");
+});

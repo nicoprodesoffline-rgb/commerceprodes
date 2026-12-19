@@ -228,3 +228,35 @@ test("Q18-039 : le mandat administratif n'est pas proposé à un particulier ; c
   profileButton(o.render(), "Entreprise").props.onClick();
   assert.equal(offered(o.render()).length, 3);
 });
+
+test("Q18-045 : une collectivité ne voit que le mandat administratif et l'action finale « Recevoir mon devis à signer » ; une entreprise garde les trois moyens et « Confirmer la commande »", () => {
+  const o = order();
+  o.render();
+  const offered = (t) => nodes(t, (n) => n.type === "input" && n.props.name === "payment_method").map((n) => n.props.value);
+  const action = (t) => text(byTestId(t, "submit")[0]);
+  let t = o.render();
+  assert.deepEqual(offered(t), ["cheque", "virement", "mandat_administratif"]);
+  assert.equal(action(t), "Confirmer la commande");
+  profileButton(o.render(), "Collectivité").props.onClick();
+  t = o.render();
+  assert.deepEqual(offered(t), ["mandat_administratif"]);
+  assert.equal(action(t), "Recevoir mon devis à signer");
+  assert.doesNotMatch(action(t), /Payer/);
+});
+
+test("Q18-045 : un virement choisi en entreprise n'est pas envoyé après le passage en collectivité", async () => {
+  const o = order();
+  o.render();
+  nodes(o.render(), (n) => n.type === "input" && n.props.name === "payment_method" && n.props.value === "virement")[0].props.onChange();
+  profileButton(o.render(), "Collectivité").props.onClick();
+  let t = o.render();
+  assert.equal(nodes(t, (n) => n.type === "input" && n.props.name === "payment_method").some((n) => n.props.checked), false, "aucun moyen coché");
+  o.seen.contactProps.onChange({ ...o.seen.contactProps.value, organisation_name: "Mairie inventée", contact_name: "Contact inventé", email: "c@example.invalid", phone: "04 00 00 00 00" });
+  o.seen.address.onChange({ name: "Services techniques", line1: "1 rue Inventée", line2: "", postal_code: "00000", city: "Ville-Inventée" });
+  t = o.render();
+  nodes(t, (n) => n.type === "input" && n.props.id === "f-siret")[0].props.onChange({ target: { value: "123 456 789 00012" } });
+  t = o.render();
+  nodes(t, (n) => n.type === "input" && n.props.id === "f-terms")[0].props.onChange({ target: { checked: true } });
+  await nodes(o.render(), (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(o.seen.sent.length, 0, "refusé avant l'envoi : aucun moyen de règlement valable");
+});
