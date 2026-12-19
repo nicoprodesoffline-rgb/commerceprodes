@@ -230,6 +230,14 @@ test("Q18-001 : l'ancienne référence d'une famille ou d'une variante, portée 
   assert.deepEqual(trouve("zz-4512"), ["famille-30"]);
 });
 
-test("Q18-001 : une ancienne référence de la forme « PI-120 » est trouvée aussi", { todo: "lue aujourd'hui comme référence courte du site : les caractéristiques ne sont pas regardées" }, () => {
+test("Q18-001 : une ancienne référence de la forme « PI-120 » est trouvée en caractéristique quand aucun article publié ne la porte, au mot exact", () => {
   assert.deepEqual(trouve("PI-120"), ["famille-40"]);
+  assert.deepEqual(trouve(" pi-120 "), ["famille-40"]);
+  assert.deepEqual(trouve("PI-12"), [], "un début de référence n'est pas la référence");
+});
+
+test("Q18-001 : collision — la référence d'un article publié garde la main sur la même ancienne référence en caractéristique (question ouverte)", () => {
+  const publie = fam(50, "a");
+  const resolveItem = () => ({ kind: "PUBLISHED", family: publie });
+  assert.deepEqual(searchFamilies({ ...stock, resolveItem }, "PI-120").map((f) => f.slug), ["famille-50"]);
 });
