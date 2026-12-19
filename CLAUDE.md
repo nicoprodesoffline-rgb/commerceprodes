@@ -1,6 +1,6 @@
 # CLAUDE.md — Shared Coding Agent Contract
 
-Applies to Claude Code, Codex, and any agent working in this repo unless a task explicitly overrides it.
+Applies to Claude Code, Codex, and any agent working in this repo unless a task explicitly overrides it. A Claude Code session never calls or delegates to Codex (owner rule): Codex works here only in its own sessions started by the owner.
 
 ## The Twelve Rules
 
