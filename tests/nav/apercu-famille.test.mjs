@@ -115,3 +115,18 @@ test("Q18-062 : depuis le lecteur C0 (objets sans prototype), tout ce qui part v
   };
   walk(familyPreview(parsed), "vue");
 });
+
+test("Q18-062 : chaque document accepté des jeux communs s'affiche (forme du contrat = forme lue par la fiche)", () => {
+  const dir = path.join(root, "c0v2/fixtures");
+  const { cases } = JSON.parse(fs.readFileSync(path.join(dir, "VERDICTS.json"), "utf8"));
+  const accepted = Object.entries(cases).filter(([name, c]) => name.startsWith("V2_FAMILY_PREVIEW.") && c.accepted).map(([name]) => name.split(".")[1]);
+  assert.ok(accepted.length >= 4, `${accepted.length} documents acceptés`);
+  const { FamilyPreview } = load("app/apercu/[id]/family-preview.tsx");
+  const { parseBytes } = load("c0/ts/src/jsonc.ts");
+  for (const name of accepted) {
+    const document = parseBytes(new Uint8Array(fs.readFileSync(path.join(dir, `documents/V2_FAMILY_PREVIEW/content_${name}.json`))), 1 << 20);
+    const html = renderToStaticMarkup(React.createElement(FamilyPreview, { id: "e".repeat(32), doc: document }));
+    assert.ok(html.includes("produit non publié"), name);
+    assert.equal(/€|Ajouter au panier|apercu-\d/.test(html), false, name);
+  }
+});
