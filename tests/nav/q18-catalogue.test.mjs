@@ -255,3 +255,10 @@ test("Q18-001 : collision — la référence d'un article publié garde la main 
   const resolveItem = () => ({ kind: "PUBLISHED", family: publie });
   assert.deepEqual(searchFamilies({ ...stock, resolveItem }, "PI-120").map((f) => f.slug), ["famille-50"]);
 });
+
+// Recette rc.3, 390 px : le titre d'une carte promotion était posé sur le dessin, l'image débordant de sa case.
+test("carte promotion : l'image reste dans sa case, la grille a une ligne et une colonne bornées", () => {
+  const regle = read("components/home/home.css").match(/^\.mag-home \.deal-photo \{[^}]*\}/m)[0];
+  assert.match(regle, /grid-template-rows: minmax\(0, 1fr\)/);
+  assert.match(regle, /grid-template-columns: minmax\(0, 1fr\)/);
+});
