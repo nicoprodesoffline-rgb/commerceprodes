@@ -16,6 +16,7 @@
 import { validateOrderSubmit, validateQuoteRequest, MAX_BYTES } from "@/c0/ts/src/business";
 import { selectPriceOnServed } from "@/lib/site-db/select-price";
 import { QUOTE_ONLY_CODE, isQuoteOnlyRate } from "@/lib/site-catalog/quote-only";
+import { asV1 } from "@/lib/site-catalog/v1-view";
 import { centsToMoney, moneyCents } from "@/c0/ts/src/formats";
 import { MalformedPayload, hasDuplicateLines, isObject, parseBytes, type Json, type JsonObject } from "@/c0/ts/src/jsonc";
 
@@ -83,15 +84,21 @@ function respond(kind: "quote_request" | "order", input: Input, verdict: JsonObj
   };
 }
 
+/**
+ * La génération lue par le C0 v1 : un catalogue v2 passe par la vue `asV1`, comme l'aperçu, le prix servi et le chemin persistant
+ * (constat de la répétition du 19/12 : sans persistance, la génération v2 brute faisait lever le C0 → 500).
+ */
+const c0View = (generation: C0Generation): C0Generation => ({ snapshot: asV1(generation.snapshot), status: generation.status });
+
 /** `POST /api/site/quote` : verdict C0 `validateQuoteRequest`, sans persistance. */
 export function validateQuote(input: Input): BusinessResponse {
-  const v = validateQuoteRequest(input.bytes, input.generation, input.register ?? EMPTY_REGISTER, input.nowUtc);
+  const v = validateQuoteRequest(input.bytes, c0View(input.generation), input.register ?? EMPTY_REGISTER, input.nowUtc);
   return respond("quote_request", input, v as unknown as JsonObject);
 }
 
 /** `POST /api/site/order` : verdict C0 `validateOrderSubmit`, sans persistance. */
 export function validateOrder(input: Input): BusinessResponse {
-  const v = validateOrderSubmit(input.bytes, input.generation, input.register ?? EMPTY_REGISTER, input.nowUtc);
+  const v = validateOrderSubmit(input.bytes, c0View(input.generation), input.register ?? EMPTY_REGISTER, input.nowUtc);
   return respond("order", input, v as unknown as JsonObject);
 }
 
