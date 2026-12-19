@@ -261,3 +261,44 @@ test("Q18-045 : un virement choisi en entreprise n'est pas envoyé après le pas
   await nodes(o.render(), (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
   assert.equal(o.seen.sent.length, 0, "refusé avant l'envoi : aucun moyen de règlement valable");
 });
+
+// Q18-045, fin de lot (P2 et P3 de QA, décision EC option 1) : pour une collectivité, la confirmation affiche l'état « Devis à signer » (fiche,
+// mot pour mot) au lieu de « nous vous recontactons pour la confirmer » ; jamais « confirmée » ni « validée ». Le reçu consulté plus tard ne change pas
+// (le type de client n'est pas enregistré). Le mandat, seul moyen d'une collectivité, est coché d'avance.
+const receivedOrder = { kind: "received", durable: true, ref: "CR-x", token: null, replay: false, objectKind: "order", number: "CMD-2026-000001", delivery: null, payment: { method: "mandat_administratif", instructions: "x" }, amounts: null, receipt: null };
+
+test("Q18-045 : confirmation d'une collectivité → état « Devis à signer », sans « pour la confirmer » ni « confirmée/validée » ; sinon le texte d'avant", () => {
+  const h = hooks();
+  const { ResultPanel } = load("components/checkout/result-panel.tsx", { react: h.react, "next/link": "a" });
+  globalThis.window ??= { location: { origin: "http://x" } };
+  h.reset();
+  const devis = text(ResultPanel({ outcome: receivedOrder, devisASigner: true }));
+  assert.match(devis, /Devis à signer/);
+  assert.doesNotMatch(devis, /pour la confirmer|confirmée|validée/);
+  h.reset();
+  const avant = text(ResultPanel({ outcome: receivedOrder }));
+  assert.match(avant, /Commande enregistrée ; nous vous recontactons pour la confirmer\./);
+  assert.doesNotMatch(avant, /Devis à signer/);
+});
+
+test("Q18-045 : collectivité → le mandat est coché d'avance et sa marche à suivre affichée ; entreprise → rien de coché ; le panneau reçoit devisASigner pour la seule collectivité", async () => {
+  const o = order();
+  o.render();
+  const radios = (t) => nodes(t, (n) => n.type === "input" && n.props.name === "payment_method");
+  let t = o.render();
+  assert.equal(radios(t).some((n) => n.props.checked), false, "entreprise : aucun moyen coché d'avance");
+  profileButton(o.render(), "Collectivité").props.onClick();
+  t = o.render();
+  assert.deepEqual(radios(t).map((n) => [n.props.value, n.props.checked]), [["mandat_administratif", true]]);
+  assert.match(text(t), /Marche à suivre : Mandat/);
+  const panelProps = async (profile) => {
+    const f = filled(profile);
+    let r = f.render();
+    if (profile === "Collectivité") { nodes(r, (n) => n.type === "input" && n.props.id === "f-siret")[0].props.onChange({ target: { value: "123 456 789 00012" } }); r = f.render(); }
+    await nodes(r, (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
+    r = f.render();
+    return nodes(r, (n) => n.props && "outcome" in n.props && n.props.outcome !== null)[0]?.props;
+  };
+  assert.equal((await panelProps("Collectivité"))?.devisASigner, true);
+  assert.notEqual((await panelProps("Entreprise"))?.devisASigner, true);
+});
