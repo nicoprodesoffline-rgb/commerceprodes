@@ -171,3 +171,48 @@ test("Q18-010 : le menu s'appelle « Nos produits », en tête comme en barre ba
   assert.match(menu, /aria-label="Fermer le menu Nos produits"/);
   assert.match(read("components/layout/mobile-bottom-nav.tsx"), /label: "Nos produits"/);
 });
+
+// Accueil rendu avec une navigation inventée : « u » porte l'image choisie dans la Factory, « v » n'en a pas.
+function homeUniverses({ images = true, chosen = sha(7) } = {}) {
+  const cats = [
+    { category_key: "u", name: "Univers choisi", parent_category_key: null, image_sha256: chosen },
+    { category_key: "v", name: "Univers automatique", parent_category_key: null, image_sha256: null },
+  ];
+  const fams = [1, 2].map((n) => fam(n, "u")).concat([3, 4].map((n) => fam(n, "v")));
+  const none = () => null;
+  const Home = load("app/page.tsx", {
+    ...base,
+    "@/components/home/hero-carousel": { HeroCarousel: none },
+    "@/components/home/rail-arrows": { RailArrows: none },
+    "@/components/catalog/catalog-card": { CardPrice: none, CatalogCards: none, catalogCardData: () => ({}) },
+    "@/components/content/sections": { PageSections: none },
+    "@/lib/site-content/source": { getEditorialSet: async () => null },
+    "@/lib/site-content/metadata": { editorialMetadata: () => ({}) },
+    "@/lib/site-catalog/page": { catalogForPage: async () => ({ categories: cats, families: fams, meta: { data_label: "DEMO", payload_sha256: "x" } }) },
+    "@/lib/site-shop/source": { getShopSettings: async () => ({ noveltyDays: 60, noveltyCount: 24 }) },
+    "@/lib/site-catalog/clock": { serverNowUtc: () => "2026-12-19T12:00:00Z" },
+    "@/lib/site-catalog/listing-price": { familyPrice: none, familyUnpriced: none },
+    "@/lib/site-catalog/media-policy": { imagesAllowed: () => images },
+    "@/lib/site-catalog/basis": { catalogBasis: () => "HT" },
+    "@/lib/site-catalog/merchandising": { isPromoNow: () => false, novelFamilies: () => [] },
+  }).default;
+  return Home().then((tree) => {
+    const html = renderToStaticMarkup(tree);
+    return Object.fromEntries([...html.matchAll(/<a href="\/categorie\/([a-z]+)" class="universe-cell"[\s\S]*?<\/a>/g)].map((m) => [m[1], { html: m[0], shas: [...m[0].matchAll(/data-sha="([^"]*)"/g)].map((s) => s[1]) }]));
+  });
+}
+
+test("A3 image de rubrique : « Nos univers » montre l'image choisie dans la Factory, seule ; sans choix, les vignettes de produits", async () => {
+  const cells = await homeUniverses();
+  assert.deepEqual(cells.u.shas, [sha(7)]);
+  assert.match(cells.u.html, /class="universe-thumbs chosen" aria-hidden="true"/);
+  assert.deepEqual(cells.v.shas, [sha(3), sha(4)]);
+  assert.match(cells.v.html, /class="universe-thumbs" aria-hidden="true"/);
+  assert.match(read("components/home/home.css"), /\.mag-home \.universe-thumbs\.chosen \{ grid-template-columns: minmax\(0, 1fr\); \}/, "l'image seule prend la largeur de la case");
+});
+
+test("A3 image de rubrique : photos non montrables, ni image choisie ni vignettes ; choix vide = automatique", async () => {
+  const hidden = await homeUniverses({ images: false });
+  assert.deepEqual([hidden.u.shas, hidden.v.shas], [[], []]);
+  assert.deepEqual((await homeUniverses({ chosen: null })).u.shas, [sha(1), sha(2)]);
+});
