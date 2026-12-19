@@ -57,11 +57,12 @@ test("commande sans persistance sur une génération v2 : verdict C0 (pas d'exce
 });
 
 test("devis sans persistance sur une génération v2 : verdict C0, pas d'exception", () => {
-  const request = { contract_version: "site_business.v1", kind: "quote_request", idempotency_key: "quote:v2:0001", catalogue_sequence: snapshot.catalogue_sequence, currency: "EUR", contact, message: null,
+  const request = { contract_version: "site_business.v1", kind: "quote_request", idempotency_key: "quote:v2:0001", catalogue_sequence: snapshot.catalogue_sequence, contact, message: null,
     lines: [{ public_item_key: item.public_item_key, variant_axes: item.variant_axes, quantity: 1, displayed: null }] };
   const r = validateQuote({ bytes: enc(request), generation, catalogueSequence: snapshot.catalogue_sequence, nowUtc: NOW });
-  assert.ok(r.status < 500, `statut ${r.status}`);
-  assert.ok(r.body.verdict && typeof r.body.verdict.accepted === "boolean");
+  assert.equal(r.status, 200, JSON.stringify(r.body.verdict).slice(0, 300));
+  assert.equal(r.body.verdict.accepted, true);
+  assert.equal(r.body.durable, false);
 });
 
 // Revue QA de 145cae38 (P3) : sans persistance, une COMMANDE d'un article « sur devis » (fenêtre « rq- ») doit être refusée comme sur les deux chemins persistants
