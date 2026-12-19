@@ -55,7 +55,8 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
   const organisation = particulier ? null : { label: "Organisation", hint: "" };   // Q18-038 : aucun champ pour un particulier, sans exemple
   const [chosen, setMethod] = useState<PaymentMethod | "">("");
   const methods = paymentMethodsFor(customerType);
-  const method: PaymentMethod | "" = chosen !== "" && methods.includes(chosen) ? chosen : "";   // un choix que le type n'autorise pas ne part pas
+  // Un choix que le type n'autorise pas ne part pas ; un moyen seul (le mandat d'une collectivité, Q18-045) est coché d'avance.
+  const method: PaymentMethod | "" = chosen !== "" && methods.includes(chosen) ? chosen : methods.length === 1 ? methods[0]! : "";
   const [terms, setTerms] = useState(false);
   const book = useAccountBook(bookEnabled, "order", { contact, delivery, billing, billingOther }, { setContact, setDelivery, setBilling, setBillingOther });
   const [trap, setTrap] = useState("");   // champ piège : invisible, une personne ne le remplit jamais
@@ -90,7 +91,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
     if (attempt > 0) document.getElementById("error-summary")?.focus();
   }, [attempt]);
 
-  if (outcome?.kind === "received") return <ResultPanel outcome={outcome} />;
+  if (outcome?.kind === "received") return <ResultPanel outcome={outcome} devisASigner={collectivite} />;
   if (!cartReady || (state.kind === "loading" && !seen.current) || commerce.state.kind === "loading") return <p role="status" className="text-ink-3">Vérification du panier…</p>;
   if (state.kind === "empty") {
     return (
@@ -180,7 +181,7 @@ export function CheckoutFlow({ book: bookEnabled = false }: { mode?: "order"; bo
       <p id="flow-intro" className="text-ink-2">
         Vérifiez le récapitulatif, indiquez vos coordonnées puis confirmez. Les prix sont vérifiés au moment de l’envoi.
       </p>
-      {outcome && <ResultPanel outcome={outcome} onRetry={outcome.kind === "network" ? undefined : () => setOutcome(null)} />}
+      {outcome && <ResultPanel outcome={outcome} devisASigner={collectivite} onRetry={outcome.kind === "network" ? undefined : () => setOutcome(null)} />}
 
       {/* Commande V5 (03 UX-C18) : récapitulatif à droite, formulaire à gauche. Le récapitulatif reste premier dans le DOM (ordre de lecture et de tabulation) ;
           sur téléphone il reste au-dessus du formulaire, sans réordonnancement visuel (écart V5 assumé). */}

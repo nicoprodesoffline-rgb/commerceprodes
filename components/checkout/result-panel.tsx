@@ -13,7 +13,11 @@ import type { Outcome } from "@/components/checkout/submit";
  * — le code n'est conservé nulle part par le site, ni dans le panier ni dans le stockage du navigateur. Le lien
  * place le code après `#` : il n'est jamais transmis au serveur dans l'adresse de la page.
  */
-export function ResultPanel({ outcome, onRetry, cartKept = false, cartOrderable = true }: { outcome: Outcome; onRetry?: () => void; cartKept?: boolean; cartOrderable?: boolean }) {
+/**
+ * `devisASigner` (Q18-045) : commande d'une collectivité, état « Devis à signer » (fiche, mot pour mot) au lieu de « nous vous recontactons pour la confirmer ».
+ * « En attente de votre devis signé » n'est affiché qu'une fois le courrier réellement émis : pas ici. Le reçu consulté plus tard ne le sait pas (type non enregistré).
+ */
+export function ResultPanel({ outcome, onRetry, cartKept = false, cartOrderable = true, devisASigner = false }: { outcome: Outcome; onRetry?: () => void; cartKept?: boolean; cartOrderable?: boolean; devisASigner?: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => heading.current?.focus(), [outcome]);
@@ -41,6 +45,8 @@ export function ResultPanel({ outcome, onRetry, cartKept = false, cartOrderable 
           {message ? "Votre message est enregistré ; nous vous répondons rapidement."
             : quote
             ? "Votre demande est enregistrée ; nous vous répondons rapidement."
+            : devisASigner
+            ? "Devis à signer"
             : "Commande enregistrée ; nous vous recontactons pour la confirmer."}
           {outcome.replay ? " (Demande déjà reçue : même référence, rien n'a été enregistré deux fois.)" : ""}
         </p>
