@@ -125,6 +125,15 @@ async function assertNoHScroll(page, label) {
 }
 
 /** Tab jusqu'à un élément ; renvoie la séquence de focus (nom accessible approché) pour la preuve clavier. */
+/**
+ * V5, 02 §9.1 : « À q=1 et aucun accessoire sélectionné, PAS de total ligne redondant ; à q>1 sous-total lisible ». À 1, la région « qty-price » est donc vide,
+ * et masquée (`empty:hidden`) : la réponse de l'aperçu pour la quantité affichée se lit sur son marqueur, posé par la fiche à l'arrivée de la ligne du serveur
+ * (data-quote-state="line", data-quote-quantity = la quantité). Même garde que l'ancienne attente « Pour 1 : » (une ligne du serveur pour 1), jamais un délai fixe.
+ */
+function quoted(page, quantity = 1) {
+  return page.locator(`[data-testid="qty-price"][data-quote-state="line"][data-quote-quantity="${quantity}"]`).waitFor({ state: "attached" });
+}
+
 async function tabTo(page, matcher, max = 80) {
   const seq = [];
   for (let i = 0; i < max; i++) {
@@ -218,7 +227,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       await assertNoHScroll(page, `catégorie ${vp}`);
       await shot(page, `U2-categorie-${vp}`);
       await page.goto(BASE + "/famille/gmce-demo");
-      await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+      await quoted(page);
       await assertNoHScroll(page, `fiche ${vp}`);
       await shot(page, `U2-fiche-gmce-${vp}`);
       await page.context().close();
@@ -226,7 +235,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
 
     const page = await newPage();
     await page.goto(BASE + "/famille/gmce-demo");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     // Génération de test : la galerie présente un état neutre, aucun média synthétique n'est affiché.
     const gallery = page.getByRole("group", { name: /^Photos de / });
     await gallery.getByTestId("media-missing").getByText("Visuel non disponible", { exact: true }).waitFor();
@@ -273,7 +282,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
   test("U3 — parcours devis complet au clavier sur la génération ACTIVE → « Demande de devis reçue », ligne en base, reçu consultable", async () => {
     const page = await newPage();
     await page.goto(BASE + "/famille/gmce-demo?article=PI-00000037S");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/panier");
@@ -293,8 +302,10 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.keyboard.type("STAGING_FIXTURE Contact");
     await page.keyboard.press("Tab");
     await page.keyboard.type("achats@example.invalid");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
+    // 4e3a6fe8 (Q18-032/038/048) → le téléphone est obligatoire sur le devis.
+    await page.locator("#f-phone").focus();
+    await page.keyboard.type("04 00 00 00 00");
+    await page.locator("#f-message").focus();
     await page.keyboard.type("Délai souhaité : fin novembre.");
     const seq = await tabTo(page, (i) => i.testid === "submit", 10);
     assertFocusVisible(seq, "bouton d'envoi");
@@ -343,22 +354,26 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await scene("F_SIMPLE_READY.activate_first");
     const page = await newPage(VIEWPORTS.mobile);
     await page.goto(BASE + "/famille/chaise-demo");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    // V5 UX-C02 : en haut de page, avant tout défilement, le bouton panier de l'en-tête reste là à 390 px (il ne disparaît qu'en en-tête réduit).
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    await page.getByTestId("cart-button").waitFor({ state: "visible" });
+    // V5, 02 §9.1 (accord EC du 13/12) : le prix unitaire est le grand prix ; à 1, pas de total redondant ; à 2, le sous-total du serveur.
+    await quoted(page);
     await page.getByRole("button", { name: "Augmenter la quantité" }).click();
-    await page.getByTestId("qty-price").getByText(/Pour 2 : 38,50 € HT l’unité|Pour 2 : 38,50\s€ HT/).waitFor();
+    await page.getByTestId("qty-price").getByText(/Pour 2 : 77,00\s€ HT/).waitFor();
+    assert.match((await page.getByTestId("product-price").innerText()).replace(/\s+/g, " ").trim(), /^38,50 ?€ ?HT$/);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/commande");
-    await page.getByTestId("order-confirm").waitFor();
+    await page.getByTestId("submit").waitFor();
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Collège Exemple");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Gestionnaire");
     await page.locator("#f-email").fill("intendance@example.invalid");
     await page.locator("#f-phone").fill("04 00 00 00 00");
-    assert.equal(await page.getByTestId("submit").isDisabled(), true, "envoi désactivé sans confirmation explicite");
+    assert.equal(await page.getByTestId("order-confirm").count(), 0, "plus de seconde case de confirmation (Q18-040, mis à jour sans exécution ; gate PC du 23/12)");
     await assertNoHScroll(page, "commande 390");
     await shot(page, "U4-commande-avant-confirmation-mobile");
     await fillOrder(page);
-    await page.getByTestId("order-confirm").check();
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").getByRole("heading", { name: "Commande reçue", exact: true }).waitFor();
     const ref = await page.getByTestId("receipt-ref").textContent();
@@ -369,53 +384,43 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.context().close();
   });
 
-  test("U5 — CART_STALE réel : panier sur la génération 1, BC2 active la génération 2 → refus serveur CART_STALE traduit, bannière et blocage, reconfirmation", async () => {
+  // Q18-035 (décision Owner), mis à jour sans exécution ; validé au gate PC du 23/12. Avant : refus CART_STALE, bannière, blocage et reconfirmation.
+  // Désormais : la commande passe sur la génération servie, montants du serveur (ceux du navigateur ignorés), total serveur affiché, aucune bannière.
+  test("U5 — génération changée pendant la commande : commande acceptée au nouveau prix, total serveur affiché, aucune bannière", async () => {
     await scene("F_IDENTITY.activate_gen_a");
     const page = await newPage();
     await page.goto(BASE + "/famille/chaise-pliante?article=PI-000000JVF");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/commande");
-    await page.getByTestId("order-confirm").waitFor();
+    await page.getByTestId("submit").waitFor();
+    assert.equal(await page.getByTestId("order-confirm").count(), 0, "plus de seconde case de confirmation (Q18-040)");
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
+    await page.locator("#f-phone").fill("04 00 00 00 00");
     await fillOrder(page);
-    await page.getByTestId("order-confirm").check();
     // Nouvelle génération activée par BC2 PENDANT que la page affiche les prix de la génération 1.
     await activateOverHttp(BASE, "F_IDENTITY.activate_gen_b_same_keys");
-    const before = Number((await db.query("SELECT count(*) FROM site_order")).rows[0].count);
-    await page.getByTestId("submit").click();
-    await page.getByTestId("result-refused").waitFor();
-    await page.getByTestId("refusal-codes").locator('[data-code="CART_STALE"]').waitFor();
-    await page.getByTestId("cart-generation-changed").waitFor();
-    assert.equal(await page.getByTestId("submit").isDisabled(), true, "envoi bloqué tant que les nouveaux prix ne sont pas vérifiés");
-    assert.equal(Number((await db.query("SELECT count(*) FROM site_order")).rows[0].count), before, "aucune commande écrite");
-    await shot(page, "U5-cart-stale-refus-banniere");
-    await page.goto(BASE + "/panier");
-    await page.getByTestId("cart-generation-changed").waitFor();
-    assert.equal(await page.getByTestId("go-order").count(), 0, "« Passer commande » absent tant que non vérifié");
-    await shot(page, "U5-panier-catalogue-mis-a-jour");
-    await page.getByRole("button", { name: "J'ai vérifié les nouveaux prix" }).click();
-    await page.getByTestId("go-order").click();
-    await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie");
-    await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
-    await page.locator("#f-email").fill("achats@example.invalid");
-    await fillOrder(page);
-    await page.getByTestId("order-confirm").check();
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").waitFor();
+    assert.equal(await page.getByTestId("cart-generation-changed").count(), 0, "aucune bannière « prix vérifiés »");
     const ref = await page.getByTestId("receipt-ref").textContent();
-    assert.equal((await db.query("SELECT catalogue_sequence::int AS s FROM site_order WHERE order_ref = $1", [ref])).rows[0].s, 2);
-    note(`CART_STALE affiché puis commande ${ref} reçue sur la génération 2`);
+    const row = (await db.query("SELECT catalogue_sequence::int AS s, total_amount, amounts FROM site_order WHERE order_ref = $1", [ref])).rows[0];
+    assert.equal(row.s, 2, "génération servie");
+    const shown = (await page.getByTestId("result-received").innerText()).replace(/\s/g, " ");
+    const euros = (v) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2 }).format(Number(v)).replace(/\s/g, " ");
+    assert.ok(shown.includes(euros(row.total_amount)), `total serveur affiché (${row.total_amount})`);
+    await shot(page, "U5-commande-recue-nouveau-prix");
+    note(`commande ${ref} reçue sur la génération 2, total serveur ${row.total_amount}`);
     await page.context().close();
   });
 
   test("U6 — Item retiré/supplanté dans le panier, média manquant, aperçu 503 sur /panier (catalogue devenu UNSAFE)", async () => {
     const page = await newPage();
     await page.goto(BASE + "/famille/chaise-pliante?article=PI-000000JW3");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await activateOverHttp(BASE, "F_IDENTITY.activate_gen_c_tombstones");
@@ -448,14 +453,15 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await scene("F_GMCE_VARIANTS.activate");
     const page = await newPage();
     await page.goto(BASE + "/");
-    const seq = await tabTo(page, (i) => i.tag === "button" && /Catégories/.test(i.label), 16);
-    assertFocusVisible(seq, "menu Catégories");
+    // V5 (01 UX-C02, en-tête du socle, 9c6f64d3) : le bouton du menu s'appelle « Catalogue » ; ouvert, il montre la liste des univers (des boutons, plus des liens).
+    const seq = await tabTo(page, (i) => i.tag === "button" && /^Nos produits$/.test(i.label), 16);
+    assertFocusVisible(seq, "menu Catalogue");
     await page.keyboard.press("Enter");
-    await page.getByRole("link", { name: "STAGING_FIXTURE Signalétique" }).first().waitFor({ state: "visible" });
-    assert.equal(await page.getByRole("button", { name: /Catégories/ }).getAttribute("aria-expanded"), "true");
+    await page.getByRole("list", { name: "Univers produits" }).getByRole("button", { name: /^STAGING_FIXTURE Signalétique/ }).waitFor({ state: "visible" });
+    assert.equal(await page.getByRole("button", { name: "Nos produits", exact: true }).getAttribute("aria-expanded"), "true");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Escape");
-    assert.equal(await page.getByRole("button", { name: /Catégories/ }).getAttribute("aria-expanded"), "false");
+    assert.equal(await page.getByRole("button", { name: "Nos produits", exact: true }).getAttribute("aria-expanded"), "false");
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-expanded")), "false", "focus rendu au bouton");
     note(`menu : Entrée ouvre, Échap ferme, focus rendu au bouton (${seq.length} Tab depuis le haut)`);
 
@@ -467,7 +473,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       await assertNoHScroll(zoom, `zoom 200 % ${p}`);
     }
     await zoom.goto(BASE + "/famille/gmce-demo");
-    await zoom.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(zoom);
     await shot(zoom, "U7-zoom200-fiche");
     await zoom.context().close();
 
@@ -479,7 +485,7 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     results.accueil = await runAxe(audit, "accueil");
     sizes.accueil = await targetSizes(audit);
     await audit.goto(BASE + "/famille/gmce-demo");
-    await audit.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(audit);
     results.fiche = await runAxe(audit, "fiche");
     sizes.fiche = await targetSizes(audit);
     await audit.getByRole("button", { name: "Ajouter au panier" }).click();
@@ -489,6 +495,8 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     results.panier = await runAxe(audit, "panier");
     sizes.panier = await targetSizes(audit);
     await audit.goto(BASE + "/devis");
+    // /devis ouvert directement : le brouillon de devis est distinct du panier (03 UX-C16) ; la copie du panier est explicite.
+    await audit.getByTestId("quote-copy-cart").click();
     await audit.getByRole("heading", { name: "Récapitulatif" }).waitFor();
     await audit.getByTestId("submit").click();
     await audit.getByTestId("error-summary").waitFor();
@@ -527,20 +535,21 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.getByTestId("article-notice").getByText(/retirée du catalogue/).waitFor();
     await shot(page, "U9-avertissement-reference-retiree-laptop");
     await page.goto(BASE + "/famille/chaise-pliante?article=PI-000000JVF");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/devis");
+    await page.getByTestId("quote-copy-cart").click();
     await page.getByRole("heading", { name: "Récapitulatif" }).waitFor();
     await assertNoHScroll(page, "devis 1024");
     await shot(page, "U9-devis-laptop");
     await page.goto(BASE + "/commande");
-    await page.getByTestId("order-confirm").waitFor();
+    await page.getByTestId("submit").waitFor();
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
+    await page.locator("#f-phone").fill("04 00 00 00 00");
     await fillOrder(page);
-    await page.getByTestId("order-confirm").check();
     await assertNoHScroll(page, "commande 1024");
     await shot(page, "U9-commande-laptop");
     await page.getByTestId("submit").click();
@@ -572,14 +581,17 @@ describe("BC3 — recette navigateur (Chromium)", () => {
       }
     });
     await page.goto(BASE + "/famille/gmce-demo?article=PI-000000358");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
-    // Trace de CHAQUE mutation de la région aria-live, avec la valeur du champ au même instant.
+    await quoted(page);
+    // Trace de CHAQUE mutation de l'encadré d'achat : région aria-live ET grand prix (V5, 02 §9.1 : le prix unitaire est le grand prix, la région ne dit que le
+    // sous-total au-delà de 1), avec la valeur du champ au même instant.
     await page.evaluate(() => {
+      const box = document.querySelector("[data-testid=purchase-box]");
       const el = document.querySelector("[data-testid=qty-price]");
       const input = document.querySelector("#qty-gmce-demo");
       const trace = (window.__qtyTrace = []);
-      const rec = () => trace.push({ t: Math.round(performance.now()), input: input.value, state: el.dataset.quoteState ?? null, quote_quantity: el.dataset.quoteQuantity ?? null, busy: el.getAttribute("aria-busy"), text: el.textContent.replace(/\s+/g, " ").trim() });
-      new MutationObserver(rec).observe(el, { subtree: true, childList: true, characterData: true, attributes: true });
+      const flat = (node) => (node ? node.textContent.replace(/\s+/g, " ").trim() : null);
+      const rec = () => trace.push({ t: Math.round(performance.now()), input: input.value, state: el.dataset.quoteState ?? null, quote_quantity: el.dataset.quoteQuantity ?? null, busy: el.getAttribute("aria-busy"), text: flat(el), head: flat(document.querySelector("[data-testid=product-price]")) });
+      new MutationObserver(rec).observe(box, { subtree: true, childList: true, characterData: true, attributes: true });
       rec();
     });
     const qty = page.getByLabel("Quantité", { exact: true });
@@ -588,33 +600,38 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await qty.fill("10");
     await page.waitForTimeout(400);
     await qty.fill("7");
-    await page.getByTestId("qty-price").getByText(/^Pour 7 : .*pour la ligne/).waitFor();
+    await page.getByTestId("qty-price").getByText(/^Pour 7 : [\d\s,]+\s€/).waitFor();
     await page.getByRole("button", { name: "Augmenter la quantité" }).click();
     await page.getByRole("button", { name: "Augmenter la quantité" }).click();
-    await page.getByTestId("qty-price").getByText(/^Pour 9 : .*pour la ligne/).waitFor();
+    await page.getByTestId("qty-price").getByText(/^Pour 9 : [\d\s,]+\s€/).waitFor();
     const trace = await page.evaluate(() => window.__qtyTrace);
     writeFileSync(path.join(OUT, "U10-trace-quantite-prix.json"), JSON.stringify(trace, null, 1));
     const cents = (s) => Number(s.replace(/[^\d]/g, ""));
     let priced = 0;
     let checking = 0;
     const incoherent = [];
-    const PRICED = /^Pour (\d+) : ([\d\s,]+)\s€(?: HT)? l['’]unité, soit ([\d\s,]+)\s€(?: HT)? pour la ligne\.$/;
+    // V5 (02 §9.1) : la région dit « Pour N : <sous-total> » au-delà de 1 ; le prix unitaire est le grand prix (« product-price »), affiché au même instant.
+    const PRICED = /^Pour (\d+) : ([\d\s,]+)\s€(?: HT)?$/;
+    const HEAD = /^([\d\s,]+)\s€(?: HT)?$/;
     const CHECKING = /^Prix pour (\d+) : vérification…$/;
     // 1. Ce que voit et entend l'utilisateur. Oracle de TEST seulement (aucun calcul de ce genre côté boutique) :
-    //    quantité affichée = quantité saisie, et total de ligne = quantité × prix unitaire affiché.
+    //    quantité affichée = quantité saisie, et sous-total = quantité × grand prix affiché au même instant.
     for (const r of trace) {
       const m = PRICED.exec(r.text);
+      const unit = r.head === null ? null : HEAD.exec(r.head);
       if (CHECKING.test(r.text)) checking += 1;
       if (r.text.includes("€")) assert.match(r.text, PRICED, `prix non vérifié : ${JSON.stringify(r)}`);
-      if (!m) continue;
+      if (r.head !== null) assert.match(r.head, HEAD, `grand prix non vérifié : ${JSON.stringify(r)}`);
+      if (!m && !unit) continue;
       priced += 1;
+      if (!m) continue;
       const n = Number(m[1]);
-      if (String(n) !== r.input || cents(m[3]) !== n * cents(m[2])) incoherent.push(r);
+      if (String(n) !== r.input || !unit || cents(m[2]) !== n * cents(unit[1])) incoherent.push(r);
     }
-    assert.deepEqual(incoherent, [], "prix ou total d'une autre quantité affiché dans la région aria-live");
-    // 2. Marquage : tout prix affiché provient de la réponse à la quantité courante ; « vérification… » est aria-busy.
+    assert.deepEqual(incoherent, [], "prix ou sous-total d'une autre quantité affiché dans la région aria-live ou le grand prix");
+    // 2. Marquage : tout prix affiché (sous-total ou grand prix) provient de la réponse à la quantité courante ; « vérification… » est aria-busy.
     for (const r of trace) {
-      if (PRICED.test(r.text)) {
+      if (PRICED.test(r.text) || r.head !== null) {
         assert.equal(r.state, "line", `prix sans réponse serveur : ${JSON.stringify(r)}`);
         assert.equal(r.quote_quantity, r.input, `réponse serveur d'une autre quantité : ${JSON.stringify(r)}`);
       }
@@ -635,14 +652,16 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await scene("F_GMCE_VARIANTS.activate");
     const page = await newPage();
     await page.goto(BASE + "/famille/gmce-demo?article=PI-00000037S");
-    await page.getByTestId("qty-price").getByText(/^Pour 1 : /).waitFor();
+    await quoted(page);
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.locator('[role="status"]').getByText(/Ajouté au panier/).waitFor();
     await page.goto(BASE + "/devis");
+    await page.getByTestId("quote-copy-cart").click();
     await page.getByRole("heading", { name: "Récapitulatif" }).waitFor();
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie de Test");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
+    await page.locator("#f-phone").fill("04 00 00 00 00");
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").waitFor();
     const quoteRef = await page.getByTestId("receipt-ref").textContent();
@@ -656,13 +675,13 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     assert.ok(!stored.includes(quoteRef), "ni référence ni jeton du devis dans le stockage local");
     await page.getByTestId("order-with-this-cart").click();
     await page.waitForURL(/\/commande$/);
-    await page.getByTestId("order-confirm").waitFor();
+    await page.getByTestId("submit").waitFor();   // Q18-040 : plus de seconde case (mis à jour sans exécution ; gate PC du 23/12)
     assert.equal(await page.getByTestId("cart-line").count(), 1, "la commande reprend la ligne du devis");
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie de Test");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
+    await page.locator("#f-phone").fill("04 00 00 00 00");
     await fillOrder(page);
-    await page.getByTestId("order-confirm").check();
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").getByRole("heading", { name: "Commande reçue", exact: true }).waitFor();
     const orderRef = await page.getByTestId("receipt-ref").textContent();
@@ -697,7 +716,8 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     assert.doesNotMatch(await page.locator("main").innerText(), /0[,.]01/);
     await page.goto(BASE + "/recherche?q=potelet&prix_min=0&prix_max=1");
     await page.getByTestId("search-count").getByText(/^Aucune famille ne correspond/).waitFor();
-    // Devis directement depuis la fiche (sans passer par la page panier) : ligne non chiffrée, envoi, ligne priced=false en base.
+    // Devis directement depuis la fiche (V5, 03 UX-C16, P0-3) : la configuration va au BROUILLON de devis, jamais au panier ; /devis montre la ligne de la fiche,
+    // non chiffrée ; envoi ; ligne priced=false en base. Le panier n'a pas porté ce devis : pas de « panier conservé » (accord EC du 13/12 pour cette réécriture).
     await page.goto(BASE + "/famille/potelet-paliers");
     await page.getByTestId("quote-from-family").click();
     await page.waitForURL(/\/devis$/);
@@ -706,20 +726,21 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.locator("#f-organisation_name").fill("STAGING_FIXTURE Mairie de Test");
     await page.locator("#f-contact_name").fill("STAGING_FIXTURE Contact");
     await page.locator("#f-email").fill("achats@example.invalid");
+    await page.locator("#f-phone").fill("04 00 00 00 00");
     await page.getByTestId("submit").click();
     await page.getByTestId("result-received").waitFor();
     const ref = await page.getByTestId("receipt-ref").textContent();
-    await page.getByTestId("cart-kept").waitFor();
-    assert.equal(await page.getByTestId("order-with-this-cart").count(), 0, "pas de « Commander avec ce panier » : une ligne est sur devis");
+    assert.equal(await page.getByTestId("cart-kept").count(), 0, "le devis venait de la fiche, pas du panier : pas de « Votre panier est conservé »");
+    assert.equal(await page.getByTestId("order-with-this-cart").count(), 0, "pas de « Commander avec ce panier »");
     const row = (await db.query("SELECT l.priced, l.rate_id, l.unit_amount FROM site_quote_line l JOIN site_quote_request q ON q.id = l.quote_id WHERE q.quote_ref = $1", [ref])).rows[0];
     assert.deepEqual(row, { priced: false, rate_id: null, unit_amount: null });
-    // Le panier conservé après le devis : la commande reste impossible (pas de bouton « Passer commande »).
+    // Le panier est resté inchangé (vide) : la fiche n'y a rien mis ; rien ne peut être commandé.
     await page.goto(BASE + "/panier");
-    await page.getByTestId("go-quote").waitFor();
-    assert.equal(await page.getByTestId("go-order").count(), 0, "commande impossible avec une ligne sur devis");
+    await page.getByTestId("cart-empty").waitFor();
+    assert.equal(await page.getByTestId("go-order").count(), 0, "rien à commander : le devis n'a pas rempli le panier");
     await page.goto(BASE + "/commande");
-    await page.getByTestId("flow-blocked").waitFor();
-    await shot(page, "U13-commande-bloquee");
+    await page.getByTestId("cart-empty").waitFor();
+    await shot(page, "U13-commande-panier-vide");
     await page.context().close();
   });
 
@@ -738,20 +759,30 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     const bytes = Buffer.from(JSON.stringify({ contract_version: "site_content.v1", generation: 1, publication_id: publicationId, catalogue_sequence: null, pages: [], merchandising: relations }, null, 2) + "\n");
     writeFileSync(path.join(CONTENT_DIR, file), bytes);
     writeFileSync(path.join(CONTENT_DIR, file.replace(/\.json$/, ".ready.json")), JSON.stringify({ contract_version: "site_content.v1", generation: 1, publication_id: publicationId, file, sha256: createHash("sha256").update(bytes).digest("hex") }));
+    // Titres V5, 02 UX-C11 §11.2 (accord EC du 13/12). « Produits similaires » est un SECOURS (Owner, 53e série ; 02 §11.2 : « S'il n'y a pas d'upsell validé,
+    // fallback jusqu'à 8 similaires ») : absent de la fiche qui a 8 « autres gammes » validées ; ses 8 cartes se vérifient sur une fiche sans relation (un clone
+    // de la même rubrique). Même règle de largeur sur les deux fiches.
+    const pages = [
+      ["panneau-paliers", [["Produits complémentaires", "related-h"], ["Autres gammes à découvrir", "upsell-h"]], "8-cartes"],
+      [clones.at(-1).slug, [["Produits similaires", "similar-h"]], "8-similaires"],
+    ];
     for (const [vp, size] of [["desktop", VIEWPORTS.desktop], ["mobile", VIEWPORTS.mobile]]) {
       const page = await newPage(size);
-      await page.goto(BASE + "/famille/panneau-paliers");
-      for (const [heading, id] of [["Qui vont avec, ou peuvent aller avec", "related-h"], ["Similaires mais autres fournisseurs ou autre gamme de prix", "upsell-h"], ["Produits similaires", "similar-h"]]) {
-        const sectionOf = page.locator(`section[aria-labelledby="${id}"]`);
-        await sectionOf.waitFor();
-        assert.equal(await sectionOf.getByRole("heading", { name: heading }).count(), 1, `${heading} (${vp})`);
-        assert.equal(await sectionOf.locator("[role=region] ul > li").count(), 8, `${heading} : 8 cartes (${vp})`);
-        const inner = await sectionOf.locator("[role=region]").evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
-        assert.ok(inner.scroll > inner.client, `${heading} : la rangée défile DANS son cadre (${inner.scroll} > ${inner.client}) (${vp})`);
+      for (const [slug, rails, label] of pages) {
+        await page.goto(BASE + `/famille/${slug}`);
+        for (const [heading, id] of rails) {
+          const sectionOf = page.locator(`section[aria-labelledby="${id}"]`);
+          await sectionOf.waitFor();
+          assert.equal(await sectionOf.getByRole("heading", { name: heading }).count(), 1, `${heading} (${slug}, ${vp})`);
+          assert.equal(await sectionOf.locator("[role=region] ul > li").count(), 8, `${heading} : 8 cartes (${slug}, ${vp})`);
+          const inner = await sectionOf.locator("[role=region]").evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
+          assert.ok(inner.scroll > inner.client, `${heading} : la rangée défile DANS son cadre (${inner.scroll} > ${inner.client}) (${slug}, ${vp})`);
+        }
+        if (slug === "panneau-paliers") assert.equal(await page.locator('section[aria-labelledby="similar-h"]').count(), 0, `« Produits similaires » absent quand des « autres gammes » sont validées (${vp})`);
+        const widths = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
+        assert.ok(widths.doc <= widths.inner, `la page ne défile pas en largeur (${widths.doc} px pour ${widths.inner}) (${slug}, ${vp})`);
+        await shot(page, `U14-fiche-${label}-${vp}`);
       }
-      const widths = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
-      assert.ok(widths.doc <= widths.inner, `la page ne défile pas en largeur (${widths.doc} px pour ${widths.inner}) (${vp})`);
-      await shot(page, `U14-fiche-8-cartes-${vp}`);
       await page.context().close();
     }
   });
@@ -783,101 +814,155 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await page.context().close();
   });
 
-  test("U17 — famille mixte : « Type » en premier, accessoire sans dimension (« rv-none » jamais affiché), recalage vers un produit, ajout au panier de l'accessoire", async () => {
+  test("U17 — famille mixte sans axe « accessoire » : `?article=` de l'accessoire ouvre le produit, l'accessoire déjà coché ; « rv-none » jamais écrit ; un clic ajoute les deux lignes", async () => {
     await scene("F_GMCE_VARIANTS.activate");
     const accessory = await makeGmceMixed(DB);
     const page = await newPage();
-    await page.goto(BASE + `/famille/gmce-demo?article=${accessory}`); // l'accessoire est la sélection initiale (pas un choix)
-    await page.getByTestId("variant-selector").waitFor();
-    assert.deepEqual(await page.locator("[data-testid=variant-selector] fieldset").evaluateAll((els) => els.map((e) => e.getAttribute("data-axis"))), ["type", "couleur", "taille"], "Type en premier");
-    assert.equal(await page.locator('input[type=radio][value="rv-none"]').count(), 0, "aucune pastille pour « pas de valeur »");
+    await page.goto(BASE + `/famille/gmce-demo?article=${accessory}`);
+    await page.getByTestId("accessory-picker").waitFor();
+    assert.deepEqual(await page.locator("[data-testid=variant-selector] fieldset").evaluateAll((els) => els.map((e) => e.getAttribute("data-axis"))), ["couleur", "taille"], "les sélecteurs ne portent que le produit (DA5)");
+    assert.equal(await page.locator('input[type=radio][value="Accessoire"]').count(), 0);
     assert.equal(((await page.locator("main").innerText()).toLowerCase()).includes("rv-none"), false, "« rv-none » n'est écrit nulle part sur la fiche");
-    assert.equal(await page.locator('input[type=radio][value="Accessoire"]').isChecked(), true);
-    assert.equal(await page.locator('fieldset[data-axis="taille"] input:checked').count(), 0, "aucune taille cochée sur l'accessoire");
-    await page.getByTestId("selected-variant").getByText("Couleur : Rouge · Type : Accessoire").waitFor();
-    await shot(page, "U17-accessoire-sans-dimension");
-    // Ajout de l'accessoire : la ligne ne montre pas la taille, le serveur chiffre la ligne avec les axes exacts (« rv-none » compris).
-    await page.getByRole("button", { name: "Ajouter au panier" }).click();
-    await page.locator('[role="status"]').getByText(/Ajouté au panier — \d+ × Couleur : Rouge · Type : Accessoire/).waitFor();
-    const line = page.getByTestId("drawer-line").first();
-    await line.waitFor();
-    const lineText = await line.innerText();
-    assert.match(lineText, /Type : Accessoire/);
-    assert.equal(/taille/i.test(lineText), false, "la ligne du panier ne montre pas la taille de l'accessoire");
-    assert.equal(lineText.toLowerCase().includes("rv-none"), false, "le panier n'écrit pas l'axe sans valeur");
-    await page.keyboard.press("Escape");
-    await page.getByTestId("cart-drawer").waitFor({ state: "hidden" }).catch(() => {});
-    // Clic sur une taille : on quitte l'accessoire vers un produit publié réel ; l'ajustement est dit sans « rv-none ».
-    await page.locator('label:has(input[value="M"])').click();
-    await page.getByTestId("variant-adjusted").getByText(/Autres choix ajustés.*Type « Accessoire » → « Produit »/).waitFor();
-    assert.equal((await page.getByTestId("variant-adjusted").innerText()).toLowerCase().includes("rv-none"), false);
-    assert.match(page.url(), /\?article=PI-000000363$/);
-    await page.locator('input[type=radio][value="Produit"]').waitFor();
-    assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true);
-    // Retour à l'accessoire par l'axe Type : la taille disparaît de la ligne choisie, rien d'écrit en « rv-none ».
-    await page.locator('label:has(input[value="Accessoire"])').click();
-    await page.getByTestId("selected-variant").getByText("Couleur : Rouge · Type : Accessoire").waitFor();
-    assert.equal(((await page.locator("main").innerText()).toLowerCase()).includes("rv-none"), false);
+    const row = page.getByTestId("accessory-row");
+    assert.equal(await row.count(), 1);
+    assert.equal(await row.getAttribute("data-key"), accessory);
+    assert.equal(await row.locator("input[type=checkbox]").isChecked(), true, "l'accessoire de l'adresse est coché");
+    assert.match(await row.innerText(), /Accessoire · Rouge/);
+    await page.waitForURL((u) => u.searchParams.get("article") !== accessory, { timeout: 5000 }); // l'adresse porte le produit affiché
+    await shot(page, "U17-accessoire-coche");
+    await page.getByRole("button", { name: "Ajouter au panier (2)" }).click(); // V5, 02 §9.1 : le nombre de lignes entre parenthèses (accord EC du 13/12)
+    await page.getByTestId("drawer-line").nth(1).waitFor();
+    const lines = await page.getByTestId("drawer-line").allInnerTexts();
+    assert.equal(lines.length, 2, "un seul clic : deux lignes dans le panier");
+    assert.equal(lines.some((t) => /^Accessoire · Rouge\s+Accessoire de /.test(t)), true, `ligne d'accessoire : son nom, puis « Accessoire de <famille> » : ${lines.join(" | ")}`);
+    assert.equal(lines.join(" ").toLowerCase().includes("rv-none"), false, "le panier n'écrit pas l'axe sans valeur");
     await page.context().close();
   });
 
-  for (const names of [["Housse inventée", "Coussin inventé"], ["Housse inventée"]]) {
-    test(`U17b — « Choix de l'accessoire », ${names.length} accessoire(s) : la fiche s'ouvre sur le produit ; le choix est affiché, grisé et non sélectionnable (souris et clavier) tant que « Type » ≠ « Accessoire », puis actif`, async () => {
+  const SIX = ["Housse inventée", "Coussin inventé", "Patin inventé", "Barre inventée", "Pied inventé", "Chariot inventé"];
+  for (const names of [["Housse inventée", "Coussin inventé"], ["Housse inventée"], SIX]) {
+    test(`U17b — DA5 et DA7, ${names.length} accessoire(s) : sélecteurs du produit seul, accessoires en cases sous le produit, total détaillé, un seul bouton qui ajoute toutes les lignes ; « Commander seulement les accessoires » met le produit à 0`, async () => {
       await scene("F_GMCE_VARIANTS.activate");
       const keys = await makeGmceAccessories(DB, names);
       const page = await newPage();
       await page.goto(BASE + "/famille/gmce-demo"); // les accessoires viennent AVANT les produits dans l'ordre des Items
-      await page.getByTestId("variant-selector").waitFor();
-      const group = page.locator('fieldset[data-axis="accessoire"]');
-      const radios = group.locator("input[type=radio]");
-      assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true, "ouverture sur le produit principal");
-      assert.equal(keys.some((k) => page.url().includes(k)), false);
-      assert.equal((await page.locator("[data-testid=variant-selector] fieldset").evaluateAll((els) => els.map((e) => e.getAttribute("data-axis"))))[0], "type", "Type en premier");
-      assert.deepEqual(await page.locator('fieldset[data-axis="type"] input[type=radio]').evaluateAll((els) => els.map((e) => e.value)), ["Produit", "Accessoire"], "« Produit » avant « Accessoire »");
-      assert.equal(await group.getAttribute("data-locked"), "true");
-      assert.match(await group.locator("legend").innerText(), /^Choix de l.accessoire/);
-      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => [e.value, e.getAttribute("aria-disabled"), e.checked])), names.map((n) => [n, "true", false]), "le nom de chaque accessoire, grisé, rien de coché");
-      const hint = page.getByTestId("accessory-locked");
-      assert.equal(await hint.innerText(), "Choisissez « Accessoire » dans « Type » pour choisir un accessoire.");
-      assert.equal(await group.getAttribute("aria-describedby"), await hint.getAttribute("id"), "le groupe grisé est décrit par le texte qui dit pourquoi");
-      assert.equal(((await page.locator("main").innerText()).toLowerCase()).includes("rv-none"), false);
-      await shot(page, `U17b-${names.length}-grise`);
-      // Souris : un clic sur un accessoire grisé ne change rien. Playwright le lit déjà comme désactivé (aria-disabled) : le clic est forcé, comme celui d'un acheteur.
-      assert.equal(await radios.first().isEnabled(), false, "lu comme désactivé par les outils d'accessibilité");
-      const before = page.url();
-      await group.locator("label").first().click({ force: true });
-      await page.waitForTimeout(300);
-      assert.equal(page.url(), before);
-      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => e.checked)), names.map(() => false), "toujours rien de coché après le clic");
-      assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true);
-      // Clavier : focus sur le groupe grisé, flèches : rien ne change.
-      await radios.first().focus();
-      await page.keyboard.press("ArrowRight");
-      await page.keyboard.press("Space");
-      await page.waitForTimeout(300);
-      assert.equal(page.url(), before);
-      assert.equal(await page.locator('input[type=radio][value="Produit"]').isChecked(), true);
-      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => e.checked)), names.map(() => false));
-      // « Accessoire » dans « Type » : le premier accessoire, le groupe devient actif.
-      await page.locator('label:has(input[value="Accessoire"])').click();
-      await page.waitForURL(new RegExp(`\\?article=${keys[0]}$`));
-      assert.equal(await group.getAttribute("data-locked"), null);
-      assert.equal(await hint.count(), 0, "le texte « grisé » disparaît");
-      assert.deepEqual(await radios.evaluateAll((els) => els.map((e) => [e.getAttribute("aria-disabled"), e.checked])), names.map((_, n) => [null, n === 0]));
-      await shot(page, `U17b-${names.length}-actif`);
-      if (names.length === 2) {
-        await group.locator(`label:has(input[value="${names[1]}"])`).click(); // on choisit lequel
-        await page.waitForURL(new RegExp(`\\?article=${keys[1]}$`));
-        assert.equal(await radios.nth(1).isChecked(), true);
-      }
-      // ?article= d'un accessoire : la fiche s'ouvre dessus, groupe actif.
-      await page.goto(BASE + `/famille/gmce-demo?article=${keys[0]}`);
-      await page.getByTestId("variant-selector").waitFor();
-      assert.equal(await group.getAttribute("data-locked"), null);
-      assert.equal(await radios.first().isChecked(), true);
+      await page.getByTestId("accessory-picker").waitFor();
+      const axes = await page.locator("[data-testid=variant-selector] fieldset").evaluateAll((els) => els.map((e) => e.getAttribute("data-axis")));
+      assert.equal(axes.includes("type") || axes.includes("accessoire"), false, `ni « Type », ni « Choix de l'accessoire » : ${axes}`);
+      assert.equal(await page.getByTestId("accessory-locked").count(), 0, "plus de sélecteur grisé (110e série remplacée)");
+      assert.equal(keys.some((k) => page.url().includes(k)), false, "ouverture sur le produit");
+      // V5, 02 UX-C10 (correctif Owner du 13/12, accord EC) : tableau « Accessoires compatibles », TOUS les accessoires, sans « Voir les N ».
+      assert.equal(await page.locator("#accessoires-h").innerText(), "Accessoires compatibles");
+      const rows = page.getByTestId("accessory-row");
+      assert.equal(await rows.count(), names.length, "tous les accessoires, sans plafond");
+      assert.equal(await page.getByTestId("accessory-all").count(), 0);
+      assert.deepEqual(await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-key"))), keys);
+      const texts = await rows.allInnerTexts();
+      names.forEach((n, i) => { assert.match(texts[i], new RegExp(n)); assert.match(texts[i], /Réf\. /); });
+      const box = rows.first().locator("input[type=checkbox]");
+      const qty = rows.first().locator('input[type=text]');
+      assert.equal(await box.isChecked(), false);
+      assert.equal(await qty.isDisabled(), true, "quantité grisée tant que la case est vide");
+      await shot(page, `U17b-${names.length}-fiche-1440`);
+      // DA5 : on coche ; la quantité vaut le minimum de commande ; le total détaille les deux lignes ; un seul bouton, qui ajoute les deux.
+      await box.check();
+      assert.equal(await qty.isEnabled(), true);
+      const q = await qty.inputValue();
+      assert.match(q, /^\d+$/);
+      const summary = page.getByTestId("summary-line");
+      await summary.nth(1).waitFor();
+      assert.match(await summary.nth(0).innerText(), /^\d+ × /);
+      assert.equal(/Produit/.test(await summary.nth(0).innerText()) || /Type/.test(await page.getByTestId("selected-variant").innerText()), false, "« Type : Produit » n'est plus écrit");
+      assert.match(await summary.nth(1).innerText(), new RegExp(`^${q} × ${names[0]}`));
+      await page.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
+      assert.match(await page.getByTestId("summary-total").innerText(), /Total[\s\S]*\d/, "le total chiffré par le serveur");
+      await shot(page, `U17b-${names.length}-coche-1440`);
+      // Sous le minimum de commande de l'accessoire : la ligne le dit, le bouton est grisé, jamais « Sur devis » (relectures -25 et r2).
+      await qty.fill("0");
+      // Message de la lecture commune des quantités (minimum-quantity.ts, relecture PARCOURS P3) : « Quantité minimale : N » quand le minimum dépasse 1, sinon
+      // « entière » (02 UX-C10 : « Minimum : N » seulement si >1). La garde reste : la ligne le dit, le bouton est grisé, jamais « Sur devis ».
+      await rows.first().getByTestId("accessory-minimum").getByText(Number(q) > 1 ? `Quantité minimale : ${q}` : /^Saisissez une quantité entière entre 1 et 1\s000\s000\.$/).waitFor();
+      assert.equal(await page.getByRole("button", { name: /Ajouter au panier/ }).isDisabled(), true);
+      assert.equal((await page.getByTestId("order-summary").innerText()).includes("Sur devis"), false);
+      await qty.fill(q);
+      assert.equal(await rows.first().getByTestId("accessory-minimum").count(), 0);
+      await page.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
+      await page.getByRole("button", { name: "Ajouter au panier (2)" }).click();
+      await page.getByTestId("drawer-line").nth(1).waitFor();
+      assert.equal(await page.getByTestId("drawer-line").count(), 2, "un seul clic : deux lignes dans le panier");
+      assert.match((await page.getByTestId("drawer-line").allInnerTexts()).join(" | "), new RegExp(`${names[0]}\\s+Accessoire de `), "la ligne d'accessoire porte son nom, puis « Accessoire de <famille> »");
+      assert.equal(await page.locator("#tiroir-titre").innerText(), "Mon panier", "avec un accessoire coché, pas de rappel (DA6 seulement pour le produit seul)");
+      await page.keyboard.press("Escape");
+      await page.getByTestId("cart-drawer").waitFor({ state: "hidden" }).catch(() => {});
+      // DA7 : le produit passe à 0, le bouton ne compte plus que l'accessoire, le lien s'inverse.
+      await page.getByTestId("accessories-only").getByText("Commander uniquement les accessoires").click(); // V5 : « uniquement »
+      assert.equal(await page.locator("#qty-gmce-demo").inputValue(), "0");
+      assert.equal(await summary.count(), 1, "produit à 0 : sa ligne est masquée (UX Forge, 08/12)");
+      assert.match(await summary.nth(0).innerText(), new RegExp(`^${q} × ${names[0]}`));
+      await page.getByRole("button", { name: "Ajouter au panier (1)" }).waitFor();
+      assert.equal(await page.getByTestId("accessories-only").innerText(), "Commander aussi ce produit");
+      await page.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
+      await shot(page, `U17b-${names.length}-accessoires-seuls-1440`);
+      await page.getByTestId("accessories-only").click();
+      assert.notEqual(await page.locator("#qty-gmce-demo").inputValue(), "0", "« Commander aussi ce produit » rend la quantité du produit");
+      await page.getByRole("button", { name: "Ajouter au panier (2)" }).waitFor();
+      // Décocher : la quantité se grise, le bouton ne compte plus que le produit ; sans accessoire coché, pas de récapitulatif (V5, 02 §9.1).
+      await box.uncheck();
+      assert.equal(await page.getByTestId("order-summary").count(), 0);
+      assert.equal(await qty.isDisabled(), true);
+      await page.getByRole("button", { name: "Ajouter au panier (1)" }).waitFor();
       await page.context().close();
     });
   }
+
+  test("U17c — DA6 : le produit ajouté seul ouvre « Ajouté au panier », « Souvent pris avec ce produit », « Ajouter aussi » ; téléphone 390 : un seul bouton, dans l'encadré d'achat, non fixe", async () => {
+    await scene("F_GMCE_VARIANTS.activate");
+    const names = ["Housse inventée", "Coussin inventé"];
+    const keys = await makeGmceAccessories(DB, names);
+    const page = await newPage();
+    await page.goto(BASE + "/famille/gmce-demo");
+    await page.getByTestId("accessory-picker").waitFor();
+    await page.getByRole("button", { name: "Ajouter au panier (1)" }).click(); // V5, 02 §9.1 : le nombre de lignes entre parenthèses
+    const recall = page.getByTestId("drawer-recall");
+    await recall.waitFor();
+    assert.equal(await page.locator("#tiroir-titre").innerText(), "Ajouté au panier");
+    const added = await page.getByTestId("recall-added").innerText();
+    assert.match(added, /\d+ × /);
+    assert.equal(/Produit|Accessoire/.test(added), false, `« Type » n'est plus écrit : ${added}`);
+    assert.equal(await recall.getByText("Souvent pris avec ce produit").count(), 1);
+    const suggestions = page.getByTestId("recall-suggestion");
+    assert.deepEqual((await suggestions.allInnerTexts()).map((t) => names.find((n) => t.includes(n))), names);
+    await recall.getByRole("link", { name: "Voir le panier complet" }).waitFor();
+    await recall.getByTestId("drawer-order").waitFor();
+    assert.match(await recall.getByTestId("drawer-order").innerText(), /Finaliser la commande/);
+    // Le tiroir est une fenêtre fixe : capture de l'écran visible, pas de la page entière.
+    await page.screenshot({ path: path.join(OUT, "U17c-rappel-1440.png") });
+    note(`capture ${path.relative(ROOT, path.join(OUT, "U17c-rappel-1440.png"))} (tiroir « Ajouté au panier », 1440×900)`);
+    await suggestions.first().getByTestId("recall-add").click();
+    await suggestions.first().getByText(new RegExp(`✓ Ajouté : \\d+ × ${names[0]}`)).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("cart-drawer").waitFor({ state: "hidden" }).catch(() => {});
+    await page.getByTestId("cart-button").click();
+    await page.getByTestId("drawer-line").nth(1).waitFor();
+    assert.equal(await page.locator("#tiroir-titre").innerText(), "Mon panier", "le bouton Panier ouvre le panier ordinaire");
+    assert.equal(await page.getByTestId("drawer-line").count(), 2, "le produit et l'accessoire ajouté aussi");
+    await page.context().close();
+    // Téléphone (V5, 01 UX-C01 « pas de bouton fixe recouvrant », accord EC du 13/12) : les blocs s'empilent ; le seul bouton « Ajouter au panier (2) »
+    // est dans l'encadré d'achat, sans position fixe ; le total reste dans le récapitulatif de l'encadré.
+    const phone = await newPage(VIEWPORTS.mobile);
+    await phone.goto(BASE + `/famille/gmce-demo?article=${keys[0]}`);
+    await phone.getByTestId("accessory-picker").waitFor();
+    const add = phone.getByRole("button", { name: "Ajouter au panier (2)" });
+    await add.waitFor();
+    assert.equal(await phone.getByRole("button", { name: /Ajouter au panier/ }).count(), 1, "un seul bouton d'ajout");
+    assert.equal(await add.evaluate((e) => !!e.closest("[data-testid=purchase-box]")), true, "dans l'encadré d'achat");
+    assert.equal(await add.evaluate((e) => { for (let n = e; n; n = n.parentElement) if (["fixed", "sticky"].includes(getComputedStyle(n).position)) return true; return false; }), false, "ni fixe ni collant");
+    await phone.waitForFunction(() => !document.querySelector("[data-testid=summary-total]")?.textContent?.includes("…"));
+    assert.match(await phone.getByTestId("summary-total").innerText(), /Total[\s\S]*\d/);
+    await assertNoHScroll(phone, "fiche à accessoires, 390");
+    await shot(phone, "U17c-fiche-390");
+    await phone.context().close();
+  });
 
   test("U19 — conditionnements (lots) : valeurs rangées par la vitrine, Unitaire présélectionné, jamais « l'unité » pour un lot, total = prix du lot × quantité, « À partir de » d'une famille à lots seuls", async () => {
     await scene("F_GMCE_VARIANTS.activate");
@@ -890,7 +975,8 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     assert.deepEqual(await page.locator('fieldset[data-axis="conditionnement"] input[type=radio]').evaluateAll((els) => els.map((e) => e.value)), ["Unitaire", "Lot de 11", "Lot de 20"], "ordre proposé : sans chiffre, puis le premier entier croissant");
     assert.equal(await page.locator('fieldset[data-axis="conditionnement"] input[value="Unitaire"]').isChecked(), true, "Unitaire présélectionné");
     assert.equal(flat(await page.locator("main").innerText()).toLowerCase().includes("l'unité"), false, "un article de conditionnement ne se dit pas « l'unité »");
-    assert.equal(flat(await page.locator("main").innerText()).includes("Prix unitaire"), false);
+    // 5bc430df (« Unitaire » est l'unité, pas un lot) → « Prix unitaire » est affiché à l'unité ; l'interdit reste vérifié sur le lot, plus bas.
+    assert.equal(flat(await page.locator("main").innerText()).includes("Prix unitaire"), true);
     await shot(page, "U19-unitaire-presélectionné");
     await page.locator('label:has(input[value="Lot de 11"])').click();
     assert.match(page.url(), new RegExp(`\\?article=${keys.lot10}$`));
@@ -898,7 +984,10 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     assert.equal(flat(await page.getByTestId("product-price").innerText()).includes("Lot de 11"), true, "le prix est dit pour le « Lot de 11 »");
     await page.locator("input[id^=qty-]").fill("2");
     await page.getByTestId("qty-price").getByText(/Pour 2 × Lot de 11/).waitFor();
-    assert.match(flat(await page.getByTestId("qty-price").innerText()), /Pour 2 × Lot de 11 : 110,00 €.* chacun, soit 220,00 €.* pour la ligne/);
+    // V5, 02 §9.1 (accord EC du 13/12, cette assertion seulement) : sous la quantité, le sous-total du serveur ; le prix du lot reste le grand prix, avec « Lot de 11 ».
+    // Base fiscale de la fixture gmce-demo : « UNQUALIFIED », donc aucune base écrite (ni « HT »), comme le grand prix ; le montant du serveur au centime reste vérifié.
+    assert.match(flat(await page.getByTestId("qty-price").innerText()), /Pour 2 × Lot de 11 : 220,00 €\s*$/);
+    assert.match(flat(await page.getByTestId("product-price").innerText()), /110,00.*Lot de 11/);
     assert.equal(flat(await page.locator("main").innerText()).includes("Prix unitaire"), false, "la grille ne dit pas « Prix unitaire »");
     await shot(page, "U19-lot-de-10-quantite-2");
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
@@ -926,45 +1015,39 @@ describe("BC3 — recette navigateur (Chromium)", () => {
     await addRootCategories(DB, 14);
     const page = await newPage(VIEWPORTS.desktop);
     await page.goto(BASE + "/");
-    const bar = page.getByTestId("top-categories");
-    await bar.waitFor();
-    await page.waitForFunction(() => document.querySelector("[data-testid=top-categories]")?.getAttribute("data-more-right") === "true");
-    assert.equal(await bar.getAttribute("data-more-left"), "false");
-    assert.equal(await page.getByTestId("top-categories-prev").count(), 0, "rien à gauche au départ");
-    const next = page.getByTestId("top-categories-next");
-    await next.waitFor();
-    assert.equal((await next.boundingBox()) !== null, true);
-    await shot(page, "U16-barre-categories-debordement");
-    await next.click();
-    await page.waitForFunction(() => document.querySelector("[data-testid=top-categories]")?.getAttribute("data-more-left") === "true");
-    assert.ok((await bar.locator("ul").evaluate((e) => e.scrollLeft)) > 0, "la barre a défilé");
-    await page.getByTestId("top-categories-prev").waitFor();
+    // V5 (spec 01 UX-C02 §2.1 et §2.2) : plus de rangée de catégories dans l'en-tête ; chaque univers est dans le méga-menu « Catalogue ».
+    assert.equal(await page.getByTestId("top-categories").count(), 0, "pas de rangée de catégories dans l'en-tête");
+    const menu = page.getByTestId("category-menu");
+    await menu.getByRole("button", { name: /Nos produits/ }).click();
+    const roots = menu.locator('ul[data-level="1"] .mega-root');
+    await roots.first().waitFor();
+    assert.ok((await roots.count()) >= 14, "les univers ajoutés sont tous dans le menu");
+    await shot(page, "U16-mega-menu-univers");
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), "la page ne défile pas en largeur");
-    // Aller jusqu'au bout : la flèche de droite disparaît.
-    await bar.locator("ul").evaluate((e) => e.scrollTo({ left: e.scrollWidth }));
-    await page.waitForFunction(() => document.querySelector("[data-testid=top-categories]")?.getAttribute("data-more-right") === "false");
     await page.context().close();
 
-    // Mobile : la catégorie « Mobilier » a une sous-catégorie ; une seule rangée de pastilles (Tout · courante · sous-catégories · autres), pas de seconde rangée.
+    // V5 (spec 01 §5.1) : la liste de l'univers « Mobilier » (une racine : son adresse seule montre l'atlas, sa liste est à ?produits=1). Mobile : UNE seule
+    // rangée, la barre des univers (« Tous les produits » · univers…), où la sous-catégorie suit l'univers courant ; la grille des sous-catégories est masquée.
     await scene("F_SIMPLE_READY.activate_first");
     const mobile = await newPage(VIEWPORTS.mobile);
-    await mobile.goto(BASE + "/categorie/mobilier");
-    const pills = mobile.getByTestId("category-pills");
-    await pills.waitFor();
-    const labels = await pills.locator("a").allInnerTexts();
-    assert.equal(labels[0], "Tout");
-    assert.match(labels[1] ?? "", /Mobilier/, "la catégorie courante vient juste après « Tout »");
-    assert.match(labels[2] ?? "", /Chaises/, "puis sa sous-catégorie");
+    await mobile.goto(BASE + "/categorie/mobilier?produits=1");
+    const strip = mobile.getByTestId("catstrip");
+    await strip.waitFor();
+    const labels = await strip.locator("a").allInnerTexts();
+    assert.equal(labels[0], "Tous les produits");
+    assert.match(labels[1] ?? "", /Mobilier/, "l'univers courant, dans l'ordre publié");
+    assert.match(labels[2] ?? "", /Chaises/, "puis sa sous-catégorie, dans la même rangée");
     assert.equal(await mobile.getByTestId("subcategory-pill").count(), 1);
     assert.equal(await mobile.locator('nav[aria-label="Sous-catégories"]').isVisible(), false, "plus de seconde rangée de sous-catégories sur mobile");
-    assert.equal(await mobile.getByTestId("category-sidebar").isVisible(), false);
+    assert.equal(await mobile.getByTestId("category-sidebar").count(), 0, "plus de barre latérale des catégories (V5)");
     await shot(mobile, "U16-categorie-mobile-une-rangee");
     assert.ok((await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)));
     await mobile.context().close();
-    // Ordinateur : les sous-catégories restent affichées en pastilles sous le titre.
+    // Ordinateur : les sous-catégories restent en liens sous le titre ; la barre des univers ne les répète pas.
     const desktop = await newPage(VIEWPORTS.desktop);
-    await desktop.goto(BASE + "/categorie/mobilier");
+    await desktop.goto(BASE + "/categorie/mobilier?produits=1");
     assert.equal(await desktop.locator('nav[aria-label="Sous-catégories"]').isVisible(), true);
+    assert.equal(await desktop.getByTestId("subcategory-pill").isVisible(), false);
     await desktop.context().close();
   });
 

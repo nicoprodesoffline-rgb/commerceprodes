@@ -77,7 +77,7 @@ export function renderReviewPack({
     "",
     "## Merge guidance",
     "",
-    "Merge after recommended verification passes or after Nico accepts documented residual risk. Keep unrelated dirty files out of this branch.",
+    "Merge after recommended verification passes or after Owner accepts documented residual risk. Keep unrelated dirty files out of this branch.",
   );
   return `${lines.join("\n")}\n`;
 }

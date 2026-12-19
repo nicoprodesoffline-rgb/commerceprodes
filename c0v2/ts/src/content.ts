@@ -22,6 +22,8 @@ const ENVELOPE_KEYS = [
   "shop", "announcement", "maintenance", "redirects", "pages", "relations", "payload_sha256",
 ];
 const SHOP_KEYS = ["phone", "email", "address", "opening_hours", "delivery_note", "footer_links", "novelty_days", "novelty_count"];
+// Optional, never null nor empty: absent when not set.
+const SHOP_OPTIONAL_KEYS = ["tagline", "legal_notice"];
 const LINK_KEYS = ["label", "path"];
 const ANNOUNCEMENT_KEYS = ["text", "link", "starts_at_utc", "ends_at_utc"];
 const MAINTENANCE_KEYS = ["active", "message"];
@@ -171,7 +173,8 @@ export function pdfLayoutProblem(value: Json): string | null {
 }
 
 function shapeShop(value: Json | undefined): void {
-  need(f.exactKeys(value, SHOP_KEYS), "shop.keys");
+  const given = value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
+  need(f.exactKeys(value, [...SHOP_KEYS, ...SHOP_OPTIONAL_KEYS.filter((key) => Object.prototype.hasOwnProperty.call(given, key))]), "shop.keys");
   const shop = obj(value);
   need(shop["phone"] === null || f.matches(f.PHONE, shop["phone"]), "shop.phone");
   need(shop["email"] === null || f.matches(f.EMAIL, shop["email"]), "shop.email");
@@ -183,6 +186,8 @@ function shapeShop(value: Json | undefined): void {
   }
   need(f.isCount(shop["novelty_days"], 1, MAX_NOVELTY_DAYS), "shop.novelty_days");
   need(f.isCount(shop["novelty_count"], 1, MAX_NOVELTY_COUNT), "shop.novelty_count");
+  need(!("tagline" in shop) || f.isText(shop["tagline"], 120), "shop.tagline");
+  need(!("legal_notice" in shop) || f.isText(shop["legal_notice"], 2000, true), "shop.legal_notice");
 }
 
 function shapeAnnouncement(value: Json | undefined): void {

@@ -5,6 +5,7 @@
  */
 import type { JsonObject } from "@/c0/ts/src/jsonc";
 import { deepFreeze } from "@/lib/site-db/generation";
+import { commercialStateOf, type CommercialState } from "./commercial-state";
 import { displayName } from "./display-name";
 import { CatalogUnavailable, getCatalogSource, type CatalogSource, type ServedGeneration } from "./source";
 
@@ -48,6 +49,8 @@ export type Item = {
   characteristics?: Characteristic[];
   /** Catalogue v2 seulement : un lot avec unités offertes (« 10 achetés + 2 offerts »), prix = celui du lot ; la quantité d'une ligne compte des lots. */
   pack?: { paid_units: number; free_units: number };
+  /** Catalogue v2, contrat ee4a7f8e1 : « Prix sur demande » ou « Temporairement indisponible » ; absent = vendable (commercialStateOf). */
+  commercial_state?: CommercialState;
 };
 
 export type Characteristic = { label: string; value: string };
@@ -130,6 +133,11 @@ const packOf = (raw: unknown): { pack?: { paid_units: number; free_units: number
   return p && Number.isInteger(p.paid_units) && Number.isInteger(p.free_units) ? { pack: { paid_units: p.paid_units as number, free_units: p.free_units as number } } : {};
 };
 
+const commercialStateField = (raw: unknown): { commercial_state?: CommercialState } => {
+  const state = commercialStateOf(raw as { commercial_state?: unknown });
+  return state === null ? {} : { commercial_state: state };
+};
+
 /* Le document a passé la forme C0 (validateSnapshotBytes + Generation) : les champs existent. */
 function build(served: ServedGeneration, source: CatalogSource["kind"]): Catalog {
   const doc = served.snapshot as JsonObject;
@@ -155,6 +163,7 @@ function build(served: ServedGeneration, source: CatalogSource["kind"]): Catalog
         windows: i.public_sell_price_windows,
         ...(Array.isArray((i as Record<string, unknown>)["characteristics"]) ? { characteristics: (i as Record<string, unknown>)["characteristics"] as Characteristic[] } : {}),
         ...packOf((i as Record<string, unknown>)["pack"]),
+        ...commercialStateField(i),
       })),
     }),
   );

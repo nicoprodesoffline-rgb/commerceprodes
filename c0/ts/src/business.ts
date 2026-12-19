@@ -126,7 +126,8 @@ export function selectPriceIn(gen: Generation, publicItemKey: Json, variantAxes:
 function shapeContact(contact: Json | undefined): void {
   need(f.exactKeys(contact, CONTACT_KEYS));
   const c = contact as JsonObject;
-  need(f.isText(c["organisation_name"], 200) && f.isText(c["contact_name"], 200));
+  const organisation = c["organisation_name"]; // null for an individual (Q18-038): never blank text
+  need((organisation === null || f.isText(organisation, 200)) && f.isText(c["contact_name"], 200));
   need(f.matches(f.EMAIL, c["email"]) && (c["email"] as string).length <= 254);
   need(c["phone"] === null || f.matches(f.PHONE, c["phone"]));
 }

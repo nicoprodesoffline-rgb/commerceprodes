@@ -15,7 +15,7 @@ appelle `evaluatePublication` à chaque opération et interprète l'étape d'arr
 | `SITE_ENV` | `staging` ou `production` |
 | `SITE_KEYRING_PATH` | trousseau C0 ; aucune valeur par défaut. Staging/tests : `c0/fixtures/keys/test_keyring.json` (secrets `TEST_SECRET_NOT_FOR_PRODUCTION`) |
 | `SITE_ACK_KEY_ID` | clé de scope `activation_ack`, statut `ACTIVE` (staging : `c0-test-ack-01`) |
-| `SITE_WITHDRAWAL_HOLD_POLICY` | JSON `{"max_withdrawals_without_release": int\|null, "released_expected_withdrawals_digest": hex\|null}` ; absente ou invalide = erreur ; `null` **seulement** si `SITE_ENV=staging` (C0 §8.4, R-11 ; DF-0090 ouverte, aucun seuil calibré). `null` avec un autre `SITE_ENV` (production, absent, inconnu) **refuse le démarrage** du serveur : `[site-publish] DÉMARRAGE REFUSÉ : …`, code de sortie 1 (`instrumentation.ts` → `enforceStartupPolicy`, `lib/site-publish/config.ts`) |
+| `SITE_WITHDRAWAL_HOLD_POLICY` | Plus exigée : plafond de retraits retiré (décision Owner #130 du 19/12, C0 §8.4) ; le receiver passe toujours une politique nulle à l'évaluateur. La variable peut rester posée ; elle est ignorée, et l'ancien site 0516ddbd l'exige. Un retrait **non expliqué** reste en attente (`STAGE_HOLD`, `UNEXPLAINED_WITHDRAWALS`). |
 
 Configuration invalide → **toutes** les routes répondent `503 {"transport_error":"RECEIVER_CONFIG_INVALID"}` (ou
 `SITE_DB_CONFIG_INVALID`) ; rien n'est stagé ni activé. La configuration est relue à chaque requête. Seule exception

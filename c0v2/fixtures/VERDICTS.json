@@ -273,6 +273,72 @@
       "notes": "A category image is a declared media, like a family image.",
       "outcome": "REJECTED"
     },
+    "V2_CATALOGUE.v2_commercial_state_absent": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "p18 : la clé est facultative, absente = null (une Factory qui n'est pas réglée pour l'envoyer).",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CATALOGUE.v2_commercial_state_instead_of_a_key": {
+      "accepted": false,
+      "error_codes": [
+        "SNAPSHOT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.keys"
+        ]
+      },
+      "notes": "p18 : la clé facultative ne remplace pas une clé obligatoire.",
+      "outcome": "REJECTED"
+    },
+    "V2_CATALOGUE.v2_commercial_state_on_request": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "p18 : « Prix sur demande » : l'article est publié sans prix ; le SITE affiche le devis, sans panier.",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CATALOGUE.v2_commercial_state_unavailable": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "p18 : « Temporairement indisponible » : l'article est publié, son prix n'est pas envoyé (prix masqué) ; panier fermé, devis possible.",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CATALOGUE.v2_commercial_state_unknown": {
+      "accepted": false,
+      "error_codes": [
+        "SNAPSHOT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.commercial_state"
+        ]
+      },
+      "notes": "p18 : l'état commercial est null, « on_request » ou « unavailable », liste fermée.",
+      "outcome": "REJECTED"
+    },
+    "V2_CATALOGUE.v2_commercial_state_with_windows": {
+      "accepted": false,
+      "error_codes": [
+        "SNAPSHOT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.commercial_state_windows"
+        ]
+      },
+      "notes": "p18 : un article qui a un état commercial ne porte aucune fenêtre de prix (ni la fenêtre « rq- » de la démo : l'état l'emporte).",
+      "outcome": "REJECTED"
+    },
     "V2_CATALOGUE.v2_coverage_proven": {
       "accepted": true,
       "error_codes": [],
@@ -337,6 +403,19 @@
         "stage": "media"
       },
       "notes": "A PDF document is verified like an image.",
+      "outcome": "REJECTED"
+    },
+    "V2_CATALOGUE.v2_item_unknown_key": {
+      "accepted": false,
+      "error_codes": [
+        "SNAPSHOT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "item.keys"
+        ]
+      },
+      "notes": "p18 : la clé facultative n'ouvre rien d'autre : une clé inconnue d'article reste refusée.",
       "outcome": "REJECTED"
     },
     "V2_CATALOGUE.v2_missing_v2_key": {
@@ -601,6 +680,63 @@
       "notes": "CA-3 (A.6-d1): paragraphs and links to pages of the SITE in a free text; nothing else is marked up.",
       "outcome": "ACTIVATED"
     },
+    "V2_CONTENT.content_with_tagline_and_legal_notice": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "The home tagline and the legal block, the latter on several lines.",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CONTENT.legal_notice_2000_code_points": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "A legal block of 2000 code points is the longest admitted.",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CONTENT.legal_notice_2001_code_points": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.legal_notice"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.legal_notice_blank": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.legal_notice"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.legal_notice_null": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.legal_notice"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
     "V2_CONTENT.maintenance_without_message": {
       "accepted": false,
       "error_codes": [
@@ -844,6 +980,80 @@
         ]
       },
       "notes": "CA-4: the source is one of the five the Owner retained.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.tagline_120_code_points": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {
+        "stage": "activated"
+      },
+      "notes": "A tagline of 120 code points is the longest admitted.",
+      "outcome": "ACTIVATED"
+    },
+    "V2_CONTENT.tagline_121_code_points": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.tagline"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.tagline_blank": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.tagline"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.tagline_empty": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.tagline"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.tagline_null": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.tagline"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+      "outcome": "REJECTED"
+    },
+    "V2_CONTENT.tagline_with_a_line_break": {
+      "accepted": false,
+      "error_codes": [
+        "CONTENT_INVALID"
+      ],
+      "expect": {
+        "detail.rules": [
+          "shop.tagline"
+        ]
+      },
+      "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
       "outcome": "REJECTED"
     },
     "V2_PDF_LAYOUT.absent": {

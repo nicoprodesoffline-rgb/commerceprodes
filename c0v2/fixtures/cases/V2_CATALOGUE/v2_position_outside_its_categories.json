@@ -68,7 +68,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "34aaaa7bf86d410afec01abd4aef8176f279fcd5a4ba648c7b3c645fa71c9e55"
+      "signature": "bfdd5b5c3f27ac2eb69bffe88f008f932faf121ff419c7e7a588e8e6bf03af5e"
     }
   },
   "notes": "A position is given only in a category of the family.",

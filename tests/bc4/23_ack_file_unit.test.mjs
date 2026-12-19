@@ -232,3 +232,19 @@ test("B3 pollHttp : dix relevés réussis déclenchent au plus un tour actif", a
     assert.equal(blocked.connections(), 1);
   } finally { blocked.release(); await new Promise(setImmediate); }
 }));
+
+test("arrêt brutal en mode fichier : au démarrage suivant, les fichiers .tmp (ils portent une adresse) sont supprimés ; les messages entiers restent", async () => {
+  const { mkdtemp, readdir, writeFile } = await import("node:fs/promises");
+  const { realpathSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = realpathSync(await mkdtemp(join(tmpdir(), "prodes-tmp-")));
+  const restes = ["compte-0000.eml.tmp", ".DEV-2026-000001-x.eml.0000.tmp"], gardes = ["compte-0000.eml", "DEV-2026-000001-x.eml", "autre.tmp"];
+  for (const name of [...restes, ...gardes]) await writeFile(join(dir, name), "To: personne@example.invalid\r\n");
+  const { removeInterruptedMail } = require("../../.bc4-build/lib/site-ack-mail/file.js");
+  assert.equal(await removeInterruptedMail({ SITE_ACK_MAIL_MODE: "garde", SITE_ACK_MAIL_DIR: dir }), 0, "hors mode fichier : rien n'est touché");
+  assert.equal(await removeInterruptedMail({ SITE_ACK_MAIL_MODE: "fichier", SITE_ACK_MAIL_DIR: dir }), 2);
+  assert.deepEqual((await readdir(dir)).sort(), [...gardes].sort());
+  assert.equal(await removeInterruptedMail({ SITE_ACK_MAIL_MODE: "fichier", SITE_ACK_MAIL_DIR: join(dir, "absent") }), 0);
+  assert.match(await fs.readFile(new URL("../../instrumentation.ts", import.meta.url), "utf8"), /removeInterruptedMail/);
+});

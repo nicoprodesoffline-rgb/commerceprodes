@@ -28,11 +28,21 @@ export type DraftLine = {
   axes: AxisDisplay[];
 };
 
+/**
+ * DA6 (décision de l'Owner, 03/12) : le produit vient d'être ajouté seul alors que sa famille a des accessoires ; le panier qui s'ouvre montre la ligne ajoutée et
+ * rappelle les accessoires (« Souvent pris avec ce produit »), chacun avec son « Ajouter aussi ». Montants : ceux de l'aperçu serveur, déjà mis en texte.
+ */
+export type CartRecall = {
+  added: { text: string; amount: string | null; image_sha256: string | null };
+  /** `price` : montant déjà mis en texte, ou `null` sans prix ; `quoteOnly` : l'accessoire est « sur devis » (QUOTE_ONLY). Sans prix et sans `quoteOnly` : « Prix non disponible » (02 §9.2). */
+  suggestions: { name: string; image_sha256: string | null; price: string | null; quoteOnly?: boolean; draft: DraftLine }[];
+};
+
 type CartApi = {
   lines: DraftLine[];
   ackSequence: number | null;
   ready: boolean;
-  add: (line: DraftLine, catalogueSequence: number, opts?: { announce?: boolean; opener?: HTMLElement | null }) => void;
+  add: (line: DraftLine, catalogueSequence: number, opts?: { announce?: boolean; opener?: HTMLElement | null; recall?: CartRecall }) => void;
   setQuantity: (index: number, quantity: number) => void;
   acknowledge: (sequence: number) => void;
   remove: (index: number) => void;
@@ -55,7 +65,7 @@ const KEY = CART_KEY;
 export const MAX_QUANTITY = 1_000_000; // C0 §6
 const Ctx = createContext<CartApi | null>(null);
 
-function isDraftLine(x: unknown): x is DraftLine {
+export function isDraftLine(x: unknown): x is DraftLine {
   if (!x || typeof x !== "object") return false;
   const l = x as Record<string, unknown>;
   return (
@@ -73,6 +83,8 @@ function isDraftLine(x: unknown): x is DraftLine {
   );
 }
 
+/** Corps d'une réponse laissée de côté (erreur, demande périmée) : lu jusqu'au bout sans attendre, sinon le navigateur garde la requête ouverte (escape.ui du 14/12). */
+function drain(r: Response): void { void r.arrayBuffer().catch(() => undefined); }
 function store(): Storage | null { try { return window.localStorage; } catch { return null; } }
 function hint(st = store()): string | null { try { return st?.getItem(HINT_KEY) ?? null; } catch { return null; } }
 function draft(st: Storage): { lines: DraftLine[]; ack: number | null } {
@@ -173,7 +185,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     // Le GET en vol peut terminer avant le prochain effet React : rendre le geste visible au contrôle immédiatement.
     try { st?.setItem(KEY, JSON.stringify({ lines: next.lines, ack_sequence: next.ack })); } catch { /* brouillon seulement */ }
   }, [restart]);
-  const add = useCallback((line: DraftLine, sequence: number, opts?: { announce?: boolean; opener?: HTMLElement | null }) => {
+  const add = useCallback((line: DraftLine, sequence: number, opts?: { announce?: boolean; opener?: HTMLElement | null; recall?: CartRecall }) => {
     emitMetric(line.public_item_key, "add_to_cart");
     edit((local) => {
       const id = lineIdentity(line);
@@ -181,7 +193,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const next = i === -1 ? [...local.lines, line] : local.lines.map((l, j) => j === i ? { ...l, quantity: Math.min(MAX_QUANTITY, l.quantity + line.quantity) } : l);
       return { lines: next, ack: local.ack === null ? sequence : local.ack };
     });
-    if (opts?.announce !== false && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(CART_ADDED_EVENT, { detail: { opener: opts?.opener ?? null } }));
+    if (opts?.announce !== false && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(CART_ADDED_EVENT, { detail: { opener: opts?.opener ?? null, recall: opts?.recall ?? null } }));
   }, [edit]);
   const setQuantity = useCallback((index: number, quantity: number) => {
     const q = Math.max(1, Math.min(MAX_QUANTITY, Math.floor(quantity)));
@@ -250,9 +262,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setAccountSync((prev) => ({ status: "saving", notice: prev.notice }));
     try {
       const r = await fetch("/api/compte/panier", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ owner: session.owner, base_revision: base, ack_sequence: ack, lines: toSend }) });
-      if (!current()) return;
-      if (r.status === 401) return finish(true);
-      if (r.status === 404) return finish(false);
+      if (!current()) return drain(r);
+      if (r.status === 401) { drain(r); return finish(true); }
+      if (r.status === 404) { drain(r); return finish(false); }
       const data = await r.json().catch(() => null);
       if (!current()) return;
       if (r.status === 409 && data?.owner_changed === true) {
@@ -299,10 +311,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     void (async () => {
       try {
         const r = await fetch("/api/compte/panier", { credentials: "same-origin", cache: "no-store" });
-        if (!current()) return;
-        if (r.status === 401) return finish(true);
-        if (r.status === 404) return finish(false);
-        if (!r.ok) return loadFailed(r.status, r.headers.get("retry-after"), current);
+        if (!current()) return drain(r);
+        if (r.status === 401) { drain(r); return finish(true); }
+        if (r.status === 404) { drain(r); return finish(false); }
+        if (!r.ok) { drain(r); return loadFailed(r.status, r.headers.get("retry-after"), current); }
         const server = toServer(await r.json().catch(() => null));
         if (!current()) return;
         if (!server) return loadFailed(500, null, current);

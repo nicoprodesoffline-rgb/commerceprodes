@@ -1,0 +1,32 @@
+{
+  "case_id": "V2_CONTENT.legal_notice_blank",
+  "data_label": "STAGING_FIXTURE",
+  "function": "evaluate_content",
+  "input": {
+    "ack_key_id": "c0-test-ack-01",
+    "active": {
+      "ack": {
+        "$doc": "documents/V2_CONTENT/ack_content_ready.json"
+      },
+      "content": {
+        "$doc": "documents/V2_CONTENT/content_ready.json"
+      }
+    },
+    "catalogue": {
+      "$doc": "documents/V2_CATALOGUE/snapshot_v2_ready.json"
+    },
+    "content": {
+      "$bytes": "documents/V2_CONTENT/content_legal_notice_blank.json"
+    },
+    "keyring": {
+      "$doc": "keys/test_keyring.json"
+    },
+    "now_utc": "2026-11-17T07:00:00Z",
+    "transport": {
+      "key_id": "c0-test-publish-02",
+      "signature": "1773c914df4a8c4db81a486af453e623417b369b9574cc09a5cdf84339602fd4"
+    }
+  },
+  "notes": "An optional setting is absent or a text within its bounds; never null, never empty.",
+  "scenario": "V2_CONTENT"
+}

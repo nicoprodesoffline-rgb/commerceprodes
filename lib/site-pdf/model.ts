@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import type { Derivative, MediaView } from "../site-catalog/media-view";
+import { money, price } from "@/components/site/format";
+import { tierQuantity } from "@/lib/site-catalog/tier-text";
+import { shortRef } from "@/lib/site-catalog/short-ref";
+import type { UnpricedReason } from "@/lib/site-catalog/listing-price";
 
 export type PdfBlock = "images" | "description" | "caracteristiques" | "prix" | "coordonnees";
 export interface PdfLayout {
@@ -15,15 +19,51 @@ export interface PdfPhoto {
   size: number;
   load(): Promise<Uint8Array | null>;
 }
+/** Un palier tel que la fiche web le montre (`priceRows`, sans recalcul) : montant et base publiés, ou la raison de l'absence. */
+export interface PdfPriceRow { quantity: string; amount: string | null; reference: string | null; status: string | null }
+/** Une variante publiée : référence courte, axes montrés, conditionnement et lot X+Y tels que publiés, ses paliers. */
+/** `characteristics` : ce qui distingue la variante (les caractéristiques communes à toutes sont celles de la fiche) ; absent quand rien ne la distingue. */
+export interface PdfVariant { reference: string; label: string; pack: boolean; offer: string | null; rows: PdfPriceRow[]; characteristics?: { label: string; value: string }[] }
 export interface PdfInput {
   familyKey: string;
   name: string;
+  /** Texte long, imprimé dans la section « Description » (sans ce que le résumé répète). */
   description: string;
   characteristics: { label: string; value: string }[];
+  /** « À partir de … » de `familyPrice` (même contrat que les cartes du site), ou `null`. */
   price: string | null;
   priceDay: string;
   layout: PdfLayout;
   photos: PdfPhoto[];
+  /** V1 (maquette 09). Absents : la partie correspondante n'est pas imprimée. */
+  summary?: string;
+  crumbs?: string[];
+  site?: string | null;
+  variants?: PdfVariant[];
+  /** Accessoires d'une famille mixte (« Accessoires compatibles »), jamais comptés ni mêlés aux variantes ; `label` = le nom de l'accessoire. */
+  accessories?: PdfVariant[];
+  unpriced?: UnpricedReason | null;
+  delivery?: string | null;
+  /** Q18-014 : bloc légal, lu dans sa propre clé de réglage. Absent ou vide : aucune partie « Informations légales ». */
+  legal?: string | null;
+}
+
+type ViewRow = { selected: boolean; error_codes: string[]; unit_amount: string | null; tax_basis_or_status: string | null; quantity_min: number; quantity_max: number | null; reference_amount?: string | null };
+
+/**
+ * Une variante du PDF à partir de la projection de la fiche web (`buyBoxItem` + `priceRows`) : aucun montant calculé, seuls `unit_amount` et le prix barré
+ * publié (`reference_amount`) sont imprimés, avec la base déclarée ; le libellé d'un palier non chiffré est celui de la grille web.
+ */
+export function pdfVariant(view: { public_item_key: string; axes: { label: string; value: string }[]; rows: readonly ViewRow[] }, pack: string | null, offer?: { paid_units: number; free_units: number }): PdfVariant {
+  return {
+    reference: shortRef(view.public_item_key),
+    label: view.axes.map((a) => `${a.label} : ${a.value}`).join(" · "),
+    pack: pack !== null,
+    offer: offer ? `${offer.paid_units} acheté${offer.paid_units > 1 ? "s" : ""} + ${offer.free_units} offert${offer.free_units > 1 ? "s" : ""}` : null,
+    rows: view.rows.map((r) => r.selected && r.unit_amount !== null
+      ? { quantity: tierQuantity(r.quantity_min, r.quantity_max, pack), amount: price(r.unit_amount, r.tax_basis_or_status), reference: r.reference_amount ? money(r.reference_amount) : null, status: null }
+      : { quantity: tierQuantity(r.quantity_min, r.quantity_max, pack), amount: null, reference: null, status: r.error_codes.includes("QUOTE_ONLY") ? "Prix sur devis" : "Prix sur demande" }),
+  };
 }
 
 /** Le document actif a déjà passé la validation C0 v2. Aucun réglage de secours n'allume la fonction. */
@@ -70,6 +110,13 @@ export function fingerprint(input: PdfInput, photoShas: readonly string[]): stri
     photos: has("images") ? photoShas : [],
     price: has("prix") && input.price ? printableText(input.price) : null,
     day: has("prix") && input.price ? input.priceDay : null,
+    // V1 : tout ce que la mise en page imprime en plus (fil, site, résumé, variantes, conditions).
+    // Les variantes y entrent toujours : prix masqué, leur nombre et la référence d'une variante unique restent imprimés (P2-2 PARCOURS).
+    v1: [input.crumbs ?? [], input.site ?? null, has("description") ? input.summary ?? "" : null, input.variants ?? [],
+      has("prix") ? [input.unpriced ?? null, input.delivery ?? null] : null,
+      // Ajouté seulement quand il existe : sans lui, les fiches déjà gardées restent valables.
+      ...(input.legal ? [printableText(input.legal)] : []),
+      ...(input.accessories?.length ? [input.accessories] : [])],
   };
   return createHash("sha256").update(JSON.stringify(printed)).digest("hex");
 }

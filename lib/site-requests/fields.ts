@@ -5,7 +5,7 @@
 
 export type Rule =
   | "contact_required" | "contact_email" | "message_length" | "message_required" | "privacy_notice_required"
-  | "address_required" | "siret_format" | "payment_method" | "terms_required" | "field_length" | "contact_phone" | "delivery_option";
+  | "address_required" | "siret_format" | "siret_required" | "customer_type" | "payment_method" | "terms_required" | "field_length" | "contact_phone" | "organisation_required" | "delivery_option";
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; rules: Rule[] };
 
@@ -41,9 +41,9 @@ export function checkContact(raw: Record<string, unknown> | null | undefined): C
   const rules: Rule[] = [];
   if (!bounded(name, 1, 120)) rules.push("contact_required");
   if (organisation !== "" && !bounded(organisation, 1, 200)) rules.push("field_length");
-  if (phone !== "" && !(bounded(phone, 1, 40) && PHONE.test(phone))) rules.push("contact_phone");
+  if (!(bounded(phone, 1, 40) && PHONE.test(phone))) rules.push("contact_phone");   // obligatoire (Q18-032/038/048)
   if (!(bounded(email, 3, 254) && EMAIL.test(email))) rules.push("contact_email");
-  return rules.length > 0 ? { ok: false, rules } : { ok: true, value: { organisation: organisation || null, name, email, phone: phone || null } };
+  return rules.length > 0 ? { ok: false, rules } : { ok: true, value: { organisation: organisation || null, name, email, phone } };
 }
 
 /** Le message : obligatoire pour une demande libre, facultatif pour un devis ; `max` est la borne du type de demande. */
@@ -60,19 +60,36 @@ export function checkAddress(raw: Record<string, unknown> | null | undefined): C
   return { ok: true, value: { name, line1, line2: line2 || null, postal_code: postal, city, country: "FR" } };
 }
 
-export function checkCustomerRefs(raw: Record<string, unknown> | null | undefined): Checked<CustomerRefs> {
+/** Type de client choisi à la commande (décision Owner, #130). Lu et contrôlé, non enregistré tant que l'avenant n'est pas posé. */
+export const CUSTOMER_TYPES = ["particulier", "entreprise", "association", "collectivite"] as const;
+export type CustomerType = (typeof CUSTOMER_TYPES)[number];
+
+/** `undefined` (absent) = comportement d'avant ; sinon une des quatre valeurs, ou la règle `customer_type`. */
+export function checkCustomerType(raw: unknown): Checked<CustomerType | null> {
+  if (raw === undefined) return { ok: true, value: null };
+  return typeof raw === "string" && (CUSTOMER_TYPES as readonly string[]).includes(raw) ? { ok: true, value: raw as CustomerType } : { ok: false, rules: ["customer_type"] };
+}
+
+/** Collectivité : « SIRET obligatoire, TVA facultative » (décision Owner, #130) → `siret_required` si vide ; le format reste contrôlé pour tous. */
+export function checkCustomerRefs(raw: Record<string, unknown> | null | undefined, customerType: CustomerType | null = null): Checked<CustomerRefs> {
   const r = raw ?? {};
   const siret = clean(r["siret"]).replace(/[ .]/g, "");
   const order = clean(r["order_number"]);
   const service = clean(r["service_code"]);
   const rules: Rule[] = [];
   if (siret !== "" && !SIRET.test(siret)) rules.push("siret_format");
+  if (siret === "" && customerType === "collectivite") rules.push("siret_required");
   if ((order !== "" && !bounded(order, 1, 60)) || (service !== "" && !bounded(service, 1, 60))) rules.push("field_length");
   return rules.length > 0 ? { ok: false, rules } : { ok: true, value: { siret: siret || null, order_number: order || null, service_code: service || null } };
 }
 
-export function checkPaymentMethod(raw: unknown): Checked<PaymentMethod> {
-  return typeof raw === "string" && (PAYMENT_METHODS as readonly string[]).includes(raw) ? { ok: true, value: raw as PaymentMethod } : { ok: false, rules: ["payment_method"] };
+/** « Un particulier ne peut pas payer en mandat administratif » (décision Owner, #130) ; seul cas réglé, les autres types gardent tout. */
+export function paymentMethodsFor(customerType: CustomerType | null): readonly PaymentMethod[] {
+  return customerType === "particulier" ? PAYMENT_METHODS.filter((m) => m !== "mandat_administratif") : PAYMENT_METHODS;
+}
+
+export function checkPaymentMethod(raw: unknown, customerType: CustomerType | null = null): Checked<PaymentMethod> {
+  return typeof raw === "string" && (paymentMethodsFor(customerType) as readonly string[]).includes(raw) ? { ok: true, value: raw as PaymentMethod } : { ok: false, rules: ["payment_method"] };
 }
 
 /** La case des conditions de vente : cochée (`true`) et la version vue par le client connue du site. */

@@ -33,6 +33,7 @@ test("l'aperçu du panier et la ligne du panier passent par ces deux fonctions",
   assert.match(route, /cartMinimum\(hit\.item\.windows\.map\(\(w\) => w\.quantity_min\)\)/);
   assert.match(route, /minimum !== undefined \? \{ \.\.\.line, minimum_quantity: minimum \} : line/);
   const summary = readFileSync(new URL("../../components/cart/cart-summary.tsx", import.meta.url), "utf8");
-  assert.match(summary, /const messages = lineMessages\(pl, codeMessage\);/);
+  // Lot E1 (accord d'EC-Commerce du 18/12) : la traduction des codes peut être enveloppée par l'état commercial (commercialMessage) ; la ligne passe toujours par lineMessages.
+  assert.match(summary, /const messages = lineMessages\(pl, (codeMessage|commercialMessage\(pl\.commercial_state, codeMessage\))\);/);
   assert.match(summary, /\{messages\.join\(" "\)\}/);
 });

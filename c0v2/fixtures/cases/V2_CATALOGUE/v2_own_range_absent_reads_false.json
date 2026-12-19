@@ -68,7 +68,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "29b6d9c947134550d72f63bb129f48cf7643b9af610dabc2caa52ac0ade3929f"
+      "signature": "1501a294a91a60c998ac4035402a8a5fe644d4e4663a45d88f20809ad2b42819"
     }
   },
   "notes": "CA-5 (EC, 26/11): a family without own_range (a Factory from before CA-5, or taken back alone) is accepted; absent reads false. Only this key may be absent; every other key stays exact (v2_missing_v2_key).",
