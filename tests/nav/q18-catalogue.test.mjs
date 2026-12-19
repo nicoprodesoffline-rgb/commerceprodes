@@ -216,3 +216,20 @@ test("A3 image de rubrique : photos non montrables, ni image choisie ni vignette
   assert.deepEqual([hidden.u.shas, hidden.v.shas], [[], []]);
   assert.deepEqual((await homeUniverses({ chosen: null })).u.shas, [sha(1), sha(2)]);
 });
+
+// Q18-001 — préparation : une ancienne référence portée en caractéristique doit rester trouvable par la recherche (références inventées).
+const { searchFamilies } = load("components/site/catalog-views.ts");
+const ancienne = (n, value) => ({ ...fam(n, "a"), characteristics: [{ label: "Ancienne référence", value }] });
+const avecVariante = { ...fam(30, "a"), items: [{ public_item_key: "x", characteristics: [{ label: "Ancienne référence", value: "ZZ-4512" }] }] };
+const stock = { ...catalog, families: [ancienne(20, "OLD-778"), avecVariante, ancienne(40, "PI-120")], resolveItem: () => ({ kind: "ABSENT" }) };
+const trouve = (q) => searchFamilies(stock, q).map((f) => f.slug);
+
+test("Q18-001 : l'ancienne référence d'une famille ou d'une variante, portée en caractéristique, est trouvée, sans égard à la casse", () => {
+  assert.deepEqual(trouve("OLD-778"), ["famille-20"]);
+  assert.deepEqual(trouve("old-778"), ["famille-20"]);
+  assert.deepEqual(trouve("zz-4512"), ["famille-30"]);
+});
+
+test("Q18-001 : une ancienne référence de la forme « PI-120 » est trouvée aussi", { todo: "lue aujourd'hui comme référence courte du site : les caractéristiques ne sont pas regardées" }, () => {
+  assert.deepEqual(trouve("PI-120"), ["famille-40"]);
+});
