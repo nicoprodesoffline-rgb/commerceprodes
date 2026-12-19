@@ -108,6 +108,7 @@ export function FamilyBuyBox({
   tabs = [],
   delivery,
   children,
+  apercu,
 }: {
   familyName: string;
   familySlug: string;
@@ -132,6 +133,8 @@ export function FamilyBuyBox({
   delivery?: ReactNode;
   /** Sous l'encadré d'achat (« Également dans »). */
   children?: ReactNode;
+  /** Q18-062 : aperçu d'un produit non créé. Le choix des variantes reste ; ni référence, ni prix, ni quantité, ni panier, ni devis, aucun appel au serveur. */
+  apercu?: { mediaBase: string };
 }) {
   const { add, lines } = useCart();
   const router = useRouter();
@@ -145,7 +148,7 @@ export function FamilyBuyBox({
   const [selectedKey, setSelectedKey] = useState(
     (initialAccessory ? openingKey(split.items, split.schema, undefined) : initialKey) ?? split.items[0]?.public_item_key ?? "",
   );
-  useOpeningMetrics("views", [selectedKey]);
+  useOpeningMetrics("views", apercu ? [] : [selectedKey]);
   const [qtyRaw, setQtyRaw] = useState(() => startQuantity(initialQuantity, minimumQuantity(items.find((i) => i.public_item_key === selectedKey)?.rows ?? [])).raw);
   const [quote, setQuote] = useState<Quote>({ state: "idle" });
   const [busy, setBusy] = useState(false);
@@ -232,7 +235,7 @@ export function FamilyBuyBox({
   // Adresse partageable de la variante choisie (sans rechargement). `?quantite=` (studio du catalogue, 01 C06) est un transfert ponctuel : lu une fois au départ,
   // puis retiré de l'adresse ; un rechargement ou un partage ne remet pas une ancienne quantité (EC, 13/12).
   useEffect(() => {
-    if (!item) return;
+    if (!item || apercu) return;
     const url = new URL(window.location.href);
     const transferred = url.searchParams.has("quantite");
     url.searchParams.delete("quantite");
@@ -245,7 +248,7 @@ export function FamilyBuyBox({
   // Prix pour la quantité saisie : aperçu serveur, différé de 300 ms, annulé si la saisie change.
   useEffect(() => {
     // Article avec un état commercial : aucun palier, donc aucun prix à demander (la mention suffit ; le devis repasse par l'aperçu au clic).
-    if (!item || quantity === null || quantity === 0 || commercialStateOf(item) !== null) {
+    if (apercu || !item || quantity === null || quantity === 0 || commercialStateOf(item) !== null) {
       setQuote({ state: "idle" });
       return;
     }
@@ -277,7 +280,7 @@ export function FamilyBuyBox({
 
   // DA5 : le total détaillé (produit et accessoires cochés) est un aperçu serveur des lignes valides, différé de 300 ms ; seule la réponse à la demande courante compte.
   useEffect(() => {
-    if (!hasAccessories || wanted.length === 0) {
+    if (apercu || !hasAccessories || wanted.length === 0) {
       setCombo(null);
       return;
     }
@@ -501,7 +504,7 @@ export function FamilyBuyBox({
           {badge && <p className="mb-[5px] leading-none">{badge}</p>}
           <h1 id="buy-h" className="scroll-mt-40 text-[32px] font-[650] leading-[1.06] text-ink lg:text-[44px]">{familyName}</h1>
           {description && <p className="mt-2 text-sm text-ink-2" data-testid="product-intro">{description}</p>}
-          <p className="mt-1 text-xs text-ink-3" data-testid="selected-variant">Réf. <span data-testid="item-ref" data-key={item.public_item_key}>{shortRef(item.public_item_key)}</span></p>
+          {!apercu && <p className="mt-1 text-xs text-ink-3" data-testid="selected-variant">Réf. <span data-testid="item-ref" data-key={item.public_item_key}>{shortRef(item.public_item_key)}</span></p>}
         </div>
         <div className="pdp-utility flex flex-wrap items-center gap-x-2.5 gap-y-[7px] md:gap-x-[17px] min-[1051px]:justify-end print:hidden" data-testid="family-lists">
           {actions}
@@ -519,6 +522,14 @@ export function FamilyBuyBox({
         <div id="pdp-config" className="grid min-w-0 scroll-mt-40 gap-[13px]" data-testid="product-controls">
           <VariantSelector options={split.schema} items={split.items} selectedKey={selectedKey} onSelect={selectVariant} />
 
+          {apercu ? (
+            (itemState !== null || delivery) && (
+              <div className="grid min-w-0 gap-[14px] border border-[#dedfe1] bg-[#f2f2f3] px-3 py-[14px] md:px-[19px] md:py-5">
+                {itemState !== null && <p className="text-2xl font-semibold text-ink" data-testid="commercial-state" data-state={itemState}>{COMMERCIAL_STATE_LABEL[itemState]}</p>}
+                {delivery}
+              </div>
+            )
+          ) : (
           <div className="purchase-box grid min-w-0 gap-[14px] border border-[#dedfe1] bg-[#f2f2f3] px-3 py-[14px] md:px-[19px] md:py-5" data-testid="purchase-box">
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
               <div className="min-w-0" data-testid="price-block">
@@ -635,6 +646,7 @@ export function FamilyBuyBox({
             </div>
             {delivery}
           </div>
+          )}
           {sheetActions && <div className="flex flex-wrap items-start gap-2 print:hidden" data-testid="sheet-actions">{sheetActions}</div>}
           {children}
         </div>
@@ -647,9 +659,9 @@ export function FamilyBuyBox({
         <section aria-labelledby="accessoires-h" id="pdp-accessoires" className="mt-[26px] min-w-0 scroll-mt-[185px]" data-testid="accessory-picker">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 id="accessoires-h" className="text-xl font-semibold text-ink">Accessoires compatibles</h2>
-            <button type="button" onClick={toggleAccessoriesOnly} className="inline-flex min-h-[44px] items-center text-sm font-medium underline" data-testid="accessories-only">
+            {!apercu && <button type="button" onClick={toggleAccessoriesOnly} className="inline-flex min-h-[44px] items-center text-sm font-medium underline" data-testid="accessories-only">
               {productOff ? "Commander aussi ce produit" : "Commander uniquement les accessoires"}
-            </button>
+            </button>}
           </div>
           <AccessoryPicker
             accessories={split.accessories.map((a) => ({ key: a.public_item_key, name: accessoryName(a), image_sha256: a.image_sha256, rows: a.rows, ...(a.commercial_state ? { state: a.commercial_state } : {}) }))}
@@ -661,11 +673,12 @@ export function FamilyBuyBox({
             onQuantity={(key, raw) => setPicked((p) => (p[key] === undefined ? p : { ...p, [key]: raw }))}
             lineOf={accessoryQuote}
             minimumOf={minimumOf}
+            apercu={apercu}
           />
-          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 text-sm">
+          {!apercu && <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 text-sm">
             <p data-testid="accessories-count">{selectedCount} accessoire{selectedCount > 1 ? "s" : ""} sélectionné{selectedCount > 1 ? "s" : ""}</p>
             <a href="#pdp-config" className="inline-flex min-h-[44px] items-center font-medium underline">Revenir à la configuration ↑</a>
-          </div>
+          </div>}
         </section>
       )}
     </div>

@@ -9,10 +9,11 @@ import { mediaPath, pickDerivative, type MediaView } from "@/lib/site-catalog/me
 export type GalleryImage = { sha256: string; caption: string; view?: MediaView | null };
 
 /** Médias du produit uniquement, dans leur ordre d'origine ; les visuels non montrables ne créent pas de vignettes. */
-export function Gallery({ familyName, images, focusSha }: {
+export function Gallery({ familyName, images, focusSha, mediaBase = "/media" }: {
   familyName: string; images: GalleryImage[];
   /** L'image de la variante choisie (3.6) : la galerie l'affiche ; `null` = retour à la vue principale. Posé par la fiche, jamais par l'écran de la galerie. */
   focusSha?: string | null;
+  mediaBase?: string;
 }) {
   const allowed = useShowImages();
   const [index, setIndex] = useState(0);
@@ -28,7 +29,7 @@ export function Gallery({ familyName, images, focusSha }: {
   }, [focusSha]);
   // Cliquer l'image principale ouvre la plus grande version disponible (I11).
   const largest = current?.view ? pickDerivative(current.view.derivatives) : null;
-  const openHref = current ? (largest && current.view ? mediaPath(largest.sha256, current.view.publicName) : `/media/${current.sha256}`) : null;
+  const openHref = current ? (largest && current.view ? mediaPath(largest.sha256, current.view.publicName) : `${mediaBase}/${current.sha256}`) : null;
 
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     if (visible.length < 2) return;
@@ -52,7 +53,7 @@ export function Gallery({ familyName, images, focusSha }: {
       <figure tabIndex={visible.length > 1 ? 0 : undefined} className="relative aspect-[1.35] w-full border border-line bg-surface-subtle focus-visible:outline-offset-4 md:aspect-[1.5]" data-testid="gallery-stage">
         {openHref && current ? (
           <a href={openHref} target="_blank" rel="noopener" aria-label={`Ouvrir la photo de ${familyName} en grand`} className="absolute inset-0" data-testid="family-image-open">
-            <MediaImage sha256={current.sha256} alt={familyName} view={current.view} eager sizes="(min-width: 1051px) 50vw, 100vw" className={art} testId="family-image" />
+            <MediaImage sha256={current.sha256} alt={familyName} view={current.view} base={mediaBase} eager sizes="(min-width: 1051px) 50vw, 100vw" className={art} testId="family-image" />
           </a>
         ) : (
           <MediaImage sha256={null} alt={familyName} className="h-full w-full" testId="family-image" />
@@ -78,7 +79,7 @@ export function Gallery({ familyName, images, focusSha }: {
                 onClick={() => setIndex(i)}
                 className={`block h-16 w-16 overflow-hidden bg-[#f4f4f5] p-1 ${i === active ? "border-[1.5px] border-ink" : "border border-line hover:border-line-strong"}`}
               >
-                <MediaImage sha256={img.sha256} alt={familyName} width={320} className="h-full w-full bg-transparent! object-contain mix-blend-multiply" />
+                <MediaImage sha256={img.sha256} alt={familyName} width={320} base={mediaBase} className="h-full w-full bg-transparent! object-contain mix-blend-multiply" />
               </button>
             </li>
           ))}

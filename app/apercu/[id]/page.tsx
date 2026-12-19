@@ -8,6 +8,8 @@ import { liveSections } from "@/lib/site-content/blocks";
 import { pageFromV2 } from "@/lib/site-content/v2";
 import { getPool } from "@/lib/site-db/pool";
 import { readPreview } from "@/lib/site-publish/preview-store";
+import { FAMILY_PREVIEW_VERSION } from "@/lib/site-preview/family";
+import { FamilyPreview } from "./family-preview";
 
 export const dynamic = "force-dynamic";
 // Un aperçu n'est jamais indexé ni mis en cache (aussi par les en-têtes de next.config.ts).
@@ -22,6 +24,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
   } catch {
     doc = null;
   }
+  if (doc !== null && doc["contract_version"] === FAMILY_PREVIEW_VERSION) return <FamilyPreview id={id} doc={doc} />;
   if (doc === null || typeof doc["page"] !== "object" || doc["page"] === null) notFound();
   const page = pageFromV2(doc["page"]);
   const catalog = await catalogForPage();

@@ -59,6 +59,7 @@ export function AccessoryPicker({
   onQuantity,
   lineOf,
   minimumOf,
+  apercu,
 }: {
   accessories: readonly AccessoryRow[];
   /** Les accessoires cochés et leur quantité saisie. */
@@ -68,7 +69,22 @@ export function AccessoryPicker({
   /** L'aperçu serveur de la ligne cochée à une quantité valide (`null` : en attente). */
   lineOf: (key: string) => AccessoryQuote | null;
   minimumOf: (key: string) => number;
+  /** Q18-062 : produit non créé. La liste des accessoires seule : ni case, ni prix, ni quantité, ni référence. */
+  apercu?: { mediaBase: string } | undefined;
 }) {
+  if (apercu) {
+    return (
+      <ul className="border-t border-[#dedfe1] text-[13px]" data-testid="accessory-preview-list">
+        {accessories.map((a) => (
+          <li key={a.key} className="flex min-w-0 items-center gap-3 border-b border-[#dedfe1] px-2.5 py-3" data-testid="accessory-row">
+            <MediaImage sha256={a.image_sha256} alt="" base={apercu.mediaBase} className="grid h-14 w-[60px] shrink-0 place-items-center overflow-hidden bg-[#f4f4f5] object-contain [&>span]:hidden" />
+            <b className="min-w-0 text-ink [overflow-wrap:anywhere]">{a.name}</b>
+            {a.state && <span className="ml-auto text-ink-2">{COMMERCIAL_STATE_LABEL[a.state]}</span>}
+          </li>
+        ))}
+      </ul>
+    );
+  }
   const head = "border-b border-[#dedfe1] px-2.5 py-2.5 text-left text-xs font-[550] text-ink-2";
   const cell = "border-b border-[#dedfe1] px-2.5 py-3 align-middle";
   return (
