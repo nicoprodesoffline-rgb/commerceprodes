@@ -120,9 +120,10 @@ export function AccessoryPicker({
                   <input id={boxId} type="checkbox" checked={on && stateLabel === null} disabled={stateLabel !== null} onChange={(e) => onPick(a.key, e.target.checked)} className="h-[18px] w-[18px] accent-[color:var(--color-ink,#202124)]" />
                 </td>
                 <td className={cell}>
-                  <div className="flex min-w-0 items-center gap-3">
-                    <MediaImage sha256={a.image_sha256} alt="" width={80} className="grid h-14 w-[60px] shrink-0 place-items-center overflow-hidden bg-[#f4f4f5] object-contain [&>span]:hidden" />
-                    <label htmlFor={boxId} className="min-w-0 cursor-pointer [overflow-wrap:anywhere]">
+                  {/* Au téléphone (relecture QA rc.3), la colonne du nom est étroite : une vignette un peu plus petite évite de couper « personnalisée » en plein mot. */}
+                  <div className="flex min-w-0 items-center gap-3 max-md:gap-2">
+                    <MediaImage sha256={a.image_sha256} alt="" width={80} className="grid h-14 w-[60px] shrink-0 max-md:h-11 max-md:w-12 place-items-center overflow-hidden bg-[#f4f4f5] object-contain [&>span]:hidden" />
+                    <label htmlFor={boxId} className="min-w-0 cursor-pointer [overflow-wrap:break-word]">
                       <b className="block text-[13px] text-ink">{a.name}</b>
                       <small className="mt-[3px] block text-[11px] text-ink-2">Réf. {shortRef(a.key)}{minimum > 1 ? ` · Minimum : ${minimum}` : ""}</small>
                     </label>
