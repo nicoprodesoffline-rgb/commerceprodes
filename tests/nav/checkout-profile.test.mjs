@@ -87,7 +87,7 @@ function order() {
 }
 const profileButton = (t, label) => nodes(t, (n) => n.type === "button" && n.props["aria-pressed"] !== undefined && text(n) === label)[0];
 
-test("trois profils exclusifs, Entreprise par défaut ; Particulier → « Nom ou organisation » vide (rien rempli à sa place) ; références d'organisation masquées", () => {
+test("trois profils exclusifs, Entreprise par défaut ; Particulier → aucun champ d'organisation (Q18-038) ; références d'organisation masquées", () => {
   const o = order();
   let t = o.render();
   assert.equal(profileButton(t, "Entreprise").props["aria-pressed"], true);
@@ -98,20 +98,20 @@ test("trois profils exclusifs, Entreprise par défaut ; Particulier → « Nom o
   profileButton(o.render(), "Particulier").props.onClick();
   t = o.render();
   assert.equal(profileButton(t, "Particulier").props["aria-pressed"], true);
-  assert.equal(o.seen.contactProps.organisation.label, "Nom ou organisation");
-  assert.equal(o.seen.contactProps.organisation.hint, "", "Q18-038 : exemple rayé");
+  assert.equal(o.seen.contactProps.organisation, null, "Q18-038 : champ retiré pour un particulier");
   assert.equal(o.seen.address.nameLabel, "Nom du destinataire", "Q18-038 : le champ reste, sous un libellé de particulier");
   assert.equal(o.seen.contactProps.value.organisation_name, "", "aucune recopie du nom");
   assert.equal(o.seen.contactProps.value.contact_name, "Marie Durand", "le changement de profil garde les champs communs");
   assert.doesNotMatch(text(t), /Références de votre organisation/);
 });
 
-test("Particulier sans « Nom ou organisation » : refus près du champ ; avec : envoi conforme, organisation_name tel que saisi, références non envoyées, profil envoyé seulement comme code customer_type (décision Owner, #130)", async () => {
+test("Particulier : envoi sans organisation (Q18-038) : organisation_name null, même après une saisie sous un autre profil ; profil envoyé comme code customer_type", async () => {
   const o = order();
   o.render();
   profileButton(o.render(), "Particulier").props.onClick();
   let t = o.render();
   const set = (patch) => { o.seen.contactProps.onChange({ ...o.seen.contactProps.value, ...patch }); t = o.render(); };
+  set({ organisation_name: "Saisie avant de changer de profil" });
   set({ contact_name: "Marie Durand", email: "m@example.invalid", phone: "04 00 00 00 00" });
   o.seen.address.onChange({ name: "Marie Durand", line1: "1 rue Inventée", line2: "", postal_code: "00000", city: "Ville-Inventée" });
   t = o.render();
@@ -119,16 +119,11 @@ test("Particulier sans « Nom ou organisation » : refus près du champ ; avec :
   t = o.render();
   nodes(t, (n) => n.type === "input" && n.props.id === "f-terms")[0].props.onChange({ target: { checked: true } });
   t = o.render();
-  assert.equal(o.seen.contactProps.errors.organisation_name, "Nom ou organisation : champ obligatoire.");
-  await nodes(t, (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
-  assert.equal(o.seen.sent.length, 0, "refusé avant l'envoi");
-  set({ organisation_name: "Marie Durand" });   // Q18-040 (décision Owner) : plus de seconde case de confirmation à cocher
-  t = o.render();
-  assert.equal(o.seen.contactProps.errors.organisation_name, undefined);
+  assert.equal(o.seen.contactProps.errors.organisation_name, undefined, "aucune erreur sur un champ absent");
   await nodes(t, (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
   assert.equal(o.seen.sent.length, 1);
   const { r, e } = o.seen.sent[0];
-  assert.equal(r.contact.organisation_name, "Marie Durand");
+  assert.equal(r.contact.organisation_name, null, "null tel quel, aucun remplissage");
   assert.deepEqual(e.customer_refs, { siret: "", order_number: "", service_code: "" });
   assert.doesNotMatch(JSON.stringify({ r, e }), /Particulier|Entreprise|Collectivit/, "jamais le libellé d'écran du profil");
   assert.equal(e.customer_type, "particulier", "le profil part comme code, contrôlé par le serveur, non enregistré");

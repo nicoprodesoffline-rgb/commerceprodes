@@ -105,3 +105,29 @@ test("Q18-039 : particulier + mandat administratif forgé → 422 payment_method
   const ok = await send("order", orderRequest("order:reglement:0002"), extras({ customer_type: "particulier", payment_method: "virement" }));
   assert.equal(ok.status, 200, JSON.stringify(ok.body).slice(0, 300));
 });
+
+const sansOrganisation = (request) => ({ ...request, contact: { ...request.contact, organisation_name: null } });
+
+test("Q18-038 : particulier avec organisation_name null → reçu ; organisation absente en base et dans l'événement ; rejeu = même reçu", async () => {
+  const ex = () => extras({ customer_type: "particulier", payment_method: "virement" });
+  const r = await send("order", sansOrganisation(orderRequest("order:part:0001")), ex());
+  assert.equal(r.status, 200, JSON.stringify(r.body).slice(0, 300));
+  const row = (await pool.query("SELECT order_ref, contact FROM site_order WHERE number = $1", [r.body.number])).rows[0];
+  assert.equal(row.contact.organisation, null);
+  assert.equal((await pool.query("SELECT payload FROM site_outbox_event WHERE object_ref = $1", [row.order_ref])).rows[0].payload.contact.organisation, null);
+  assert.equal((await send("order", sansOrganisation(orderRequest("order:part:0001")), ex())).body.number, r.body.number);
+});
+
+test("Q18-038 : commande d'un autre type (ou sans type) et devis avec organisation_name null → toujours refusés, rien d'écrit", async () => {
+  const state = async () => ({ orders: await n("SELECT count(*)::int AS n FROM site_order"), quotes: await n("SELECT count(*)::int AS n FROM site_quote_request"), cmd: await counter() });
+  const before = await state();
+  for (const [i, type] of [["1", "entreprise"], ["2", "association"], ["3", "collectivite"], ["4", undefined]]) {
+    const ex = type === undefined ? extras() : extras({ customer_type: type, customer_refs: { siret: "0".repeat(14), order_number: "", service_code: "" } });
+    const r = await send("order", sansOrganisation(orderRequest(`order:org:000${i}`)), ex);
+    assert.equal(r.status, 422, `${type} : ${JSON.stringify(r.body).slice(0, 200)}`);
+    assert.deepEqual(r.body.detail.rules, ["organisation_required"], String(type));
+  }
+  const quote = await send("quote_request", sansOrganisation(quoteRequest("quote:org:0001")), { commerce_sequence: 1, privacy_notice: "m1" });
+  assert.equal(quote.status, 422, JSON.stringify(quote.body).slice(0, 200));
+  assert.deepEqual(await state(), before);
+});
