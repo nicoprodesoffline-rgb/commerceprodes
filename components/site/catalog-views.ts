@@ -44,7 +44,7 @@ export const SEARCH_MAX = 100;
 
 /**
  * Recherche simple côté serveur (aucun index externe) : chaque mot de la requête doit figurer dans le nom ou le
- * slug de la Famille (insensible à la casse et aux accents) ; une référence `PI-…` publiée, en clé longue ou en forme courte (`PI-000401`), trouve sa Famille.
+ * slug de la Famille (insensible à la casse et aux accents) ; une référence `PI-…` publiée, en clé longue ou en forme courte (`PI-000401`), trouve sa Famille ; la même forme sans article publié est cherchée dans les caractéristiques.
  * Ordre du DTO.
  */
 export function searchFamilies(catalog: Catalog, raw: string): Family[] {
@@ -53,7 +53,9 @@ export function searchFamilies(catalog: Catalog, raw: string): Family[] {
   const ref = itemKeyFromInput(raw);
   if (ref !== null) {
     const r = catalog.resolveItem(ref);
-    return r.kind === "PUBLISHED" ? [r.family] : [];
+    if (r.kind === "PUBLISHED") return [r.family];
+    // Q18-001 : une ancienne référence peut avoir la même forme ; sans article publié, elle se cherche au mot exact dans les caractéristiques.
+    return catalog.families.filter((f) => fold(characteristicsText(f)).split(/[\s,;:()/]+/).includes(q));
   }
   const words = q.split(" ");
   return catalog.families.filter((f) => {
