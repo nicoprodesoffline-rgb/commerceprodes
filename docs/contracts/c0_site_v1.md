@@ -358,9 +358,13 @@ offer_price_version_public, valid_until_utc}`.
 
 ```text
 { contract_version:"site_business.v1", kind:"quote_request", idempotency_key,
-  catalogue_sequence:int|null, contact:{organisation_name, contact_name, email, phone|null},
+  catalogue_sequence:int|null, contact:{organisation_name|null, contact_name, email, phone|null},
   message:text|null, lines:[{public_item_key, variant_axes, quantity, displayed:{rate_id, unit_amount}|null}] }
 ```
+
+`organisation_name` : texte de 200 au plus, ou `null` pour un particulier (amendement du 19/12, Q18-038) ; la clé reste, un texte vide ou
+fait d'espaces est refusé. Le contrat ne lie pas ce champ au type de client. Le caractère obligatoire du téléphone est contrôlé par le
+SITE, pas par ce contrat (`phone|null` inchangé).
 
 1 à 200 lignes. **Une ligne par `(public_item_key, variant_axes)` ; le palier est sélectionné sur la quantité de la ligne ;
 toute ligne en double est refusée `DUPLICATE_LINE`** (revue R-01 : empêche de scinder 10 unités en 5 + 5 ou en

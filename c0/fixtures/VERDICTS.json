@@ -1411,6 +1411,13 @@
       "notes": "CE-T16: price of a window that has not started",
       "outcome": "REJECTED"
     },
+    "F_QUOTE_ORDER.order_individual_without_organisation": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {},
+      "notes": "Q18-038: an individual orders without organisation (null)",
+      "outcome": "RECEIVED"
+    },
     "F_QUOTE_ORDER.order_invalid_email": {
       "accepted": false,
       "error_codes": [
@@ -1628,6 +1635,13 @@
       "expect": {},
       "notes": "R-01: one line per Item in a quote too",
       "outcome": "REJECTED"
+    },
+    "F_QUOTE_ORDER.quote_individual_without_organisation": {
+      "accepted": true,
+      "error_codes": [],
+      "expect": {},
+      "notes": "Q18-038: an individual has no organisation (null)",
+      "outcome": "RECEIVED"
     },
     "F_QUOTE_ORDER.quote_priced": {
       "accepted": true,

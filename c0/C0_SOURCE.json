@@ -1,7 +1,7 @@
 {
   "factory_repo": "nicoprodesoffline-rgb/prodes-data-factory-poc",
-  "frozen_code_sha": "20ba4519387651acb175f5f21c1eecf2a43f96a9",
-  "archived_from_sha": "20ba4519387651acb175f5f21c1eecf2a43f96a9",
+  "frozen_code_sha": "e3884e16fbbde39afde927148901e1e8c9c13cdd",
+  "archived_from_sha": "e3884e16fbbde39afde927148901e1e8c9c13cdd",
   "archive_paths": [
     "c0/README.md",
     "c0/fixtures",
@@ -20,9 +20,9 @@
       "c0/ts/test"
     ],
     "trees": {
-      "c0/fixtures": "9af628b58479204a97eb56b0e386ba685705b8ca",
-      "c0/python": "111348d05416b25d031afb125bb96215b998f894",
-      "c0/ts/src": "4cb8d61b8e7054d6a54e065d8ca75cd098655237",
+      "c0/fixtures": "5fbb166bae8113238c558507f880481b075ef0bb",
+      "c0/python": "e559839bec9ac142f54d1958e90ada78a540f27a",
+      "c0/ts/src": "051fc0d9b11408afb60f57ba2ce1cc87d734800f",
       "c0/ts/test": "165ef502e8af2e4414e68b5ad9380e4288d24d10"
     }
   },
@@ -33,12 +33,12 @@
     "site_events.v1"
   ],
   "tree_digest_rule": "sha256 de la concaténation triée (octets UTF-8 du chemin) de \"<chemin>\\t<sha256>\\n\"",
-  "file_count": 454,
-  "tree_digest": "359b2bbf2cf32336a8c08c4d17c3bd90abad4d3a33d38f66239406fd514605d9",
+  "file_count": 458,
+  "tree_digest": "a1c967323672f2b790e46a5003b3c6bc39d2a6912628ca5bfd19ecb39126fbbe",
   "files": {
     "c0/README.md": "9b02f208e28ad2f188b3ff0cf37fce2b1fa89505accc8c6aafced35a785bfb2c",
-    "c0/fixtures/EXPECTED_DIGESTS.json": "2fadba3de65d656a3a0e25f4311531ec46e0bbbf08d7dcef2d47aaed64f54dc4",
-    "c0/fixtures/VERDICTS.json": "66b98e7b9ec175996718a935caabca0832a9d2e7b6aafe45ca730d2b9313ebd0",
+    "c0/fixtures/EXPECTED_DIGESTS.json": "2d3bf7ce455c927af6e6ac49cdfdf517f867579212ad67e84f6c847ed384b00c",
+    "c0/fixtures/VERDICTS.json": "c9174c068e52e25569927f5d2b82baf3421bb4626325f2b0f7374df3609f57c7",
     "c0/fixtures/cases/C_CANONICAL/astral_key_order.json": "c4e7fea8f3b0c2d7bf59d8bde7e548c9520d97fd539c8af7c43536580ddc9e04",
     "c0/fixtures/cases/C_CANONICAL/big_integer.json": "f522ed6fb4fde08aa283ec4a33321022eeef5f6b4985c15190fdb6cf6b6d7092",
     "c0/fixtures/cases/C_CANONICAL/bom.json": "54333fc5c566a64ea6b5e6e71329361447e4e498121de99cfcfa86928cccbfed",
@@ -197,6 +197,7 @@
     "c0/fixtures/cases/F_QUOTE_ORDER/order_falsified_amount.json": "6a488caa736435bb310345cd7b9e4b96e46080aef6cd2d200721c60d62becf29",
     "c0/fixtures/cases/F_QUOTE_ORDER/order_float_amount.json": "09d218af384ac334f156638a8f4a6caed36224bf77efe13cc883b224c34da899",
     "c0/fixtures/cases/F_QUOTE_ORDER/order_future_window.json": "d0439adc76d32c5a157f9db3ebd7b48a1f2d73f78c459fd62e6ac50478a07b26",
+    "c0/fixtures/cases/F_QUOTE_ORDER/order_individual_without_organisation.json": "18d6aa4fa6f1162fc12d676080edb1960805380dd8742185b1e1b188511d4e62",
     "c0/fixtures/cases/F_QUOTE_ORDER/order_invalid_email.json": "3fcba0524c89fcda35d8218b6417d7b98ab096caf75238773ad13792152ece6e",
     "c0/fixtures/cases/F_QUOTE_ORDER/order_invalid_variant.json": "4e70dbea53770a9007c1175646673b34df63063051993e8c0878594d759a9265",
     "c0/fixtures/cases/F_QUOTE_ORDER/order_item_not_published.json": "f76481df120ec53f2f617c5e1d00d749c0d62dbfca306a4ae6354ac63cf55e08",
@@ -222,6 +223,7 @@
     "c0/fixtures/cases/F_QUOTE_ORDER/quote_displayed_price_changed.json": "5be47a3a5f1ff0da99394385ad4193e45c3f482b2e712f8d26cd44ae6d80fc1a",
     "c0/fixtures/cases/F_QUOTE_ORDER/quote_double_post.json": "f615579d981d62d4aefba97c0c713289677e8eb6dc785adf9ee6e32e125023f3",
     "c0/fixtures/cases/F_QUOTE_ORDER/quote_duplicate_lines.json": "f61eef12b2fdf74aca6d1699259fdb83cf86d0acdb3d3126f8fc5b22b84a099a",
+    "c0/fixtures/cases/F_QUOTE_ORDER/quote_individual_without_organisation.json": "3439661fe244072424cce240a5859a05e01a946910fb102847f26eedd6117304",
     "c0/fixtures/cases/F_QUOTE_ORDER/quote_priced.json": "52e66e974828b204d9e771d43cfc2a10e7f822a14cd26caf657e373900b42780",
     "c0/fixtures/cases/F_QUOTE_ORDER/quote_priced_on_unsafe.json": "23a7b325ddd4217166149154e6978eacd3e5dc7ab5b91e1582c7a58073d06a79",
     "c0/fixtures/cases/F_QUOTE_ORDER/quote_same_key_other_payload.json": "db0485ecc004fac14ffd6ba486ca7ec9c6b399e261e44b863fe374333acc3023",
@@ -400,6 +402,7 @@
     "c0/fixtures/documents/F_QUOTE_ORDER/order_falsified_amount.json": "a86802aed7ee2c7a4be8f2ed469a5a21e8cb5b811884a021c19a6634f71f5877",
     "c0/fixtures/documents/F_QUOTE_ORDER/order_float_amount.json": "1add680d402f11e3d83c3535189fd135fd5652a53105fb65db39220379f05b9a",
     "c0/fixtures/documents/F_QUOTE_ORDER/order_future_window.json": "3a0c7b3b5c65f3503920f34e000ca6b40f0669cdd2651dbc3391e5cd287c6c92",
+    "c0/fixtures/documents/F_QUOTE_ORDER/order_individual_without_organisation.json": "ba19bfe882682dd825dc0996dc31148c88db3efd68dc82069a4bc2237f10c53d",
     "c0/fixtures/documents/F_QUOTE_ORDER/order_invalid_email.json": "f150670939adc5ea1dd83d46ceaa0e40ce5474338472105701886e6f98cd55cd",
     "c0/fixtures/documents/F_QUOTE_ORDER/order_invalid_variant.json": "eb5f47be453c890efc151b1182ecaeca0874cb000af7c26147b52e1ff762ad32",
     "c0/fixtures/documents/F_QUOTE_ORDER/order_item_not_published.json": "3950a4abcfbf28849042974b0b90c13cb26a49f413f78bfb58247edc11e0cb63",
@@ -418,6 +421,7 @@
     "c0/fixtures/documents/F_QUOTE_ORDER/quote_blank_organisation.json": "8de4e06e42802fb3293b7cf4a6f95535ce67dc05f1c7473494e87c94c51a8a99",
     "c0/fixtures/documents/F_QUOTE_ORDER/quote_displayed_price_changed.json": "5b2237aa43029ffd3c8b57f89f905a25e717577f61c73960fef4132c99af59a3",
     "c0/fixtures/documents/F_QUOTE_ORDER/quote_duplicate_lines.json": "09b8150ac5967ba9285fd3d5b8b547d9139cc64145f1b11fd30c01953441f192",
+    "c0/fixtures/documents/F_QUOTE_ORDER/quote_individual_without_organisation.json": "9d59d67590ef9f5110d89c2ffeb1496e7069cebf381f3f3bd0c7d6c738949c71",
     "c0/fixtures/documents/F_QUOTE_ORDER/quote_priced.json": "c0be56354708997c4f8a11e4a73054a94b2421e45091ff9cb382bc1953e2ba4f",
     "c0/fixtures/documents/F_QUOTE_ORDER/quote_same_key_other_payload.json": "7b7415c50e0fb3533522aa79f3409404699f3b79cbe3d635bf728b9187403475",
     "c0/fixtures/documents/F_QUOTE_ORDER/quote_stale_generation.json": "682134fa6dde8d6dda705492584d9283a8f63fc45f4c18d650f2319ead07663e",
@@ -475,7 +479,7 @@
     "c0/ts/package-lock.json": "3230f349bd665e8563d768bd2d4d240c3f8c6116f6966e4221de5cb58959f918",
     "c0/ts/package.json": "82983b6dddd63c51fbabfc4b3cb7aed41b7aa0d2917c5316d2ebc49831dead81",
     "c0/ts/src/activation.ts": "a23bc7b47549d34bfad5d6f5c51b4631946b8f87ad34b1e8d76753b099b5389e",
-    "c0/ts/src/business.ts": "1657fafa4b9a49aad57ded1d4d9ae2ddc216da9261d8941e7e365fb690b25b1e",
+    "c0/ts/src/business.ts": "f1de7ba45c13445aa7a50c050b6b826ee0726130df1445a094c1e93b9a71fd7a",
     "c0/ts/src/errors.ts": "68808227ffa719ff222dc9c3b9a17b98b5f72f2fbcff560fa501b11901415afc",
     "c0/ts/src/events.ts": "69cf3f25e1bd66d0ea0ef532cf59b5ee5c6ad911f6e62062948f0faaed594ea8",
     "c0/ts/src/formats.ts": "86b23efef651e5259b8667d78b86a0ff8763cde1f501915e1f8aae45a139a720",
