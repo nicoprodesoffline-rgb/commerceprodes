@@ -38,3 +38,30 @@ test("B04 : R-B masquée est absente du menu mais ses familles et sa page resten
   assert.ok(nav.node("tables"), "la page de la rubrique répond");
   assert.deepEqual(nav.familySlugs("tables"), ["f4", "f5"], "ses familles restent accessibles");
 });
+
+// A3 arborescence — la recette demande trois niveaux, premier et dernier, et une rubrique masquée en cours de chaîne (jeu inventé).
+const arbre = (masquee) => [
+  ["mobilier", null, 2], ["voirie", null, 1],
+  ["assises", "mobilier", 3], ["tables-ext", "mobilier", 1], ["abris", "mobilier", 2],
+  ["chaises", "assises", 2], ["bancs-bois", "assises", 1], ["tabourets", "assises", 3],
+  ["barrieres", "voirie", 1],
+].map(([category_key, parent_category_key, position]) => ({ category_key, name: category_key, parent_category_key, position, hidden: category_key === masquee }));
+const rangees = ["tables-ext", "abris", "chaises", "bancs-bois", "tabourets", "barrieres"].map((key) => fam(`f-${key}`, key));
+const cles = (nodes) => nodes.map((n) => n.key);
+
+test("trois niveaux : chaque rang de sœurs suit ses positions, du premier au dernier, et non l'ordre du document", () => {
+  const nav = buildNavigation(arbre(), rangees);
+  assert.deepEqual(cles(nav.menu), ["voirie", "mobilier"]);
+  const [, mobilier] = nav.menu;
+  assert.deepEqual(cles(mobilier.children), ["tables-ext", "abris", "assises"]);
+  assert.deepEqual(cles(mobilier.children[2].children), ["bancs-bois", "chaises", "tabourets"]);
+  assert.deepEqual(cles(nav.visibleChildren("assises")), ["bancs-bois", "chaises", "tabourets"], "même ordre sur la page de la rubrique");
+});
+
+test("rubrique intermédiaire masquée : elle et ses sous-rubriques quittent le menu, pages, fil d'Ariane et familles restent", () => {
+  const nav = buildNavigation(arbre("assises"), rangees);
+  assert.deepEqual(cles(nav.menu[1].children), ["tables-ext", "abris"]);
+  assert.deepEqual(cles(nav.visibleChildren("mobilier")), ["tables-ext", "abris"]);
+  assert.deepEqual(cles(nav.chain("chaises")), ["mobilier", "assises", "chaises"]);
+  assert.deepEqual([...nav.familySlugs("mobilier")].sort(), ["f-abris", "f-bancs-bois", "f-chaises", "f-tables-ext", "f-tabourets"]);
+});
