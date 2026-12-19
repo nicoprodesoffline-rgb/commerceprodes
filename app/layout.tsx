@@ -69,12 +69,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <CartProvider>
             <MaintenanceBanner shop={shop} />
             <SiteHeader categories={roots} shop={shop} shopEntries={shopEntries} quoteHref={quoteHref} />
+            {/* Fixée en bas de l'écran ; placée ici pour que le clavier l'atteigne avant le contenu et le pied de page. */}
+            <MobileBottomNav quoteHref={quoteHref} />
             <main id="contenu" tabIndex={-1} className="site-frame site-main flex-1">
               {children}
             </main>
             <SiteFooter meta={catalog?.meta ?? null} basis={catalog ? catalogBasis(catalog.families, catalog.meta.payload_sha256) : "NOT_DECLARED"} shop={shop} universe={universe} shopEntries={shopEntries} quoteHref={quoteHref} delivery={delivery} />
             <CompareBar />
-            <MobileBottomNav quoteHref={quoteHref} />
           </CartProvider>
         </MediaPolicyProvider>
       </body>

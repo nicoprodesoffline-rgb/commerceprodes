@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, open, unlink } from "node:fs/promises";
+import { mkdir, unlink } from "node:fs/promises";
+import { writeWholeFile } from "./mail";
 import { join } from "node:path";
 import type { Pool, PoolClient } from "pg";
 import { ackMailMode, privateAckDirectory } from "../site-ack-mail/config";
@@ -176,20 +177,9 @@ async function writeNotice(client: PoolClient, env: Env, statusHash: string, fix
   const file = join(directory, name);
   const created = new Date();
   await client.query("INSERT INTO site_account_erasure_file (name, due_at) VALUES ($1, $2)", [name, gone.rows[0]!.keep_until]);
-  const handle = await open(/* turbopackIgnore: true */ file, "wx", 0o600);
-  let written = false;
-  try {
-    // Même forme que les autres messages du compte : objet et corps encodés, aucun en-tête tiré d'une saisie.
-    const mime = `From: compte@example.invalid\r\nTo: undisclosed-recipients:;\r\nSubject: =?UTF-8?B?${Buffer.from(subject).toString("base64")}?=\r\nDate: ${created.toUTCString()}\r\nMessage-ID: <${id}@example.invalid>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${Buffer.from(`Destinataire d'essai : ${recipient}\n\n${body}`).toString("base64").match(/.{1,76}/g)!.join("\r\n")}\r\n`;
-    await handle.writeFile(mime); await handle.sync(); await handle.close();
-    written = true;
-  } finally {
-    // Un fichier à moitié écrit ou mal fermé ne reste jamais : il porte l'adresse.
-    if (!written) {
-      await handle.close().catch(() => undefined);
-      await unlink(/* turbopackIgnore: true */ file).catch(() => undefined);
-    }
-  }
+  // Même forme que les autres messages du compte : objet et corps encodés, aucun en-tête tiré d'une saisie.
+  const mime = `From: compte@example.invalid\r\nTo: undisclosed-recipients:;\r\nSubject: =?UTF-8?B?${Buffer.from(subject).toString("base64")}?=\r\nDate: ${created.toUTCString()}\r\nMessage-ID: <${id}@example.invalid>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${Buffer.from(`Destinataire d'essai : ${recipient}\n\n${body}`).toString("base64").match(/.{1,76}/g)!.join("\r\n")}\r\n`;
+  await writeWholeFile(file, mime);
   return file;
 }
 
