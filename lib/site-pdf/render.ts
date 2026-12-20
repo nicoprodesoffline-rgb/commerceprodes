@@ -318,7 +318,9 @@ function priceTable(doc: Doc, variants: PdfVariant[], column = "Variante", previ
   };
   head();
   for (const v of variants) {
-    const label = [v.label, v.offer ? `Offre : ${v.offer}` : ""].filter(Boolean).join("\n") || "-";
+    // La Factory écrit une offre « N achetés + M offerts » comme valeur du conditionnement : la redire sous « Offre : » doublait la ligne.
+    const said = v.offer !== null && v.label.split(" · ").some((part) => part.endsWith(`: ${v.offer}`));
+    const label = [v.label, v.offer && !said ? `Offre : ${v.offer}` : ""].filter(Boolean).join("\n") || "-";
     v.rows.forEach((r, n) => {
       // Un lot (axe de conditionnement ou offre X+Y publiée) a le prix du lot : jamais « / unité ».
       const unit = r.amount === null ? r.status ?? "" : v.pack || v.offer ? r.amount : `${r.amount} / unité`;

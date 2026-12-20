@@ -203,3 +203,14 @@ test('famille à accessoires, un seul article du produit : sa référence en tê
   world.content = { pdf_layout: { ...layout, blocks: layout.blocks.filter((x) => x !== 'prix') } };
   assert.doesNotMatch(text((await buildFamilyPdf(await resolveFamilyPdf('PF-EXEMPLE'))).bytes), /Accessoires|Housse/);
 });
+
+test('PDF : une offre dont le conditionnement dit déjà « 10 achetés + 1 offert » n’est pas redite sous « Offre : »', async () => {
+  const fam = family({ axes: [{ axis_key: 'conditionnement', label: 'Conditionnement' }], items: [
+    item(1, { variant_axes: { conditionnement: '10 achetés + 1 offert' }, pack: { paid_units: 10, free_units: 1 } }),
+    item(2, { variant_axes: { conditionnement: 'Lot inventé' }, pack: { paid_units: 3, free_units: 1 } }),
+  ] });
+  const out = flat(text((await sheet({ fam })).bytes));
+  assert.equal(out.includes('Offre : 10 achetés + 1 offert'), false, 'redite');
+  assert.ok(out.includes('10 achetés + 1 offert'));
+  assert.ok(out.includes('Offre : 3 achetés + 1 offert'), 'gardée quand le conditionnement ne le dit pas');
+});
