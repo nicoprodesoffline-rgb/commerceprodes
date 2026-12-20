@@ -1,7 +1,7 @@
 {
   "factory_repo": "nicoprodesoffline-rgb/prodes-data-factory-poc",
-  "branch": "Factory, branche CONTRATS (NON FUSIONNÉ en main ; PASS de branche QA-BACKEND-2 selon EC) — provisoire, recopie finale au SHA de dimanche 10 h",
-  "archived_from_sha": "a7d271d5567096c918f2dc7e2342f66031d29b09",
+  "branch": "Factory, tête de la PR #784 (integ 2012-final, NON FUSIONNÉ en main ; suite complète verte selon EC) — provisoire, à refaire au SHA final si c0/ ou c0v2/ diffèrent",
+  "archived_from_sha": "45125a4e6dd5f5413bfd20c5952fff605fac6bd7",
   "archive_paths": [
     "c0v2/README.md",
     "c0v2/fixtures",
@@ -12,5 +12,5 @@
     "c0v2/ts/tsconfig.json",
     "docs/contracts/c0_site_v2.md"
   ],
-  "note": "Copie sans modification (contrat v2) prise sur a7d271d55, non fusionné : contient le main 5cd124d2f, 3c3daef67 (Q18-012, Q18-062, A3) et 76139ac25 (rubrique « bureaux » position 3 après « tables » position 2), plus une famille d'essai sous « bureaux » et son image (media/tree_643844b0b9b7.bin), pour que le site montre la rubrique et sa place ; cas V2_TREE.three_levels_middle_hidden modifié, aucun cas ajouté (201). 389 fichiers des chemins archivés comparés octet par octet par git show, sans fetch ni checkout. La v1 (c0/) reste au main 5cd124d2f (zéro écart avec a7d271d55). Recopies précédentes : 76139ac25, 3c3daef67 (Q18-012), 1d8c4cf46 (Q18-062 + A3), 5cd124d2f (main), a909e8bb8 (candidat #781), ab4fcf759 (snapshot.ts seul), ee4a7f8e1 (commercial_state)."
+  "note": "Copie sans modification (contrat v2) prise sur 45125a4e6, non fusionné : contient a7d271d55 (et donc 76139ac25, 3c3daef67, 1d8c4cf46, le main 5cd124d2f). Zéro écart avec la copie précédente a7d271d55 : 389 fichiers des chemins archivés comparés octet par octet par git show, sans fetch ni checkout ; seule la provenance change. La v1 (c0/) est recopiée au même SHA par sync.mjs (458 fichiers, tree_digest inchangé). Recopies précédentes : a7d271d55, 76139ac25, 3c3daef67 (Q18-012), 1d8c4cf46 (Q18-062 + A3), 5cd124d2f (main), a909e8bb8 (candidat #781), ab4fcf759, ee4a7f8e1."
 }
