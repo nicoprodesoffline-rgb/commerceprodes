@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CHECK = join(ROOT, "scripts", "c0", "check.mjs");
 const SYNC = join(ROOT, "scripts", "c0", "sync.mjs");
-const FROZEN = "5cd124d2fe705c7f6cf5dca2c4b72a3615bea2d5";  // main Factory (#782 fusionnée) : contient le plafond de retraits retiré (Owner #130, 20ba45193) et l'organisation null (Q18-038, e3884e16f) ; arbres inchangés
+const FROZEN = "45125a4e6dd5f5413bfd20c5952fff605fac6bd7";  // tête Factory #784 (integ 2012-final, provisoire) : contient le main 5cd124d2f (plafond retiré 20ba45193, organisation null e3884e16f) ; arbres inchangés
 const TARGET = "c0/fixtures/VERDICTS.json";
 
 // Valeurs attendues ÉPINGLÉES (F-02) : elles ne changent que dans un commit de re-sync revu (nouvelle
@@ -20,7 +20,7 @@ const TARGET = "c0/fixtures/VERDICTS.json";
 const PINNED = {
   factory_repo: "nicoprodesoffline-rgb/prodes-data-factory-poc",
   frozen_code_sha: FROZEN,
-  archived_from_sha: "5cd124d2fe705c7f6cf5dca2c4b72a3615bea2d5",
+  archived_from_sha: "45125a4e6dd5f5413bfd20c5952fff605fac6bd7",
   file_count: 458,
   // Valeurs calculées depuis la recopie (scripts/c0/sync.mjs, C0_VENDOR_OK) et recoupées avec git rev-parse côté Factory.
   tree_digest: "a1c967323672f2b790e46a5003b3c6bc39d2a6912628ca5bfd19ecb39126fbbe",
@@ -112,7 +112,7 @@ test("(b) un drift simulé (octet modifié, fichier ajouté, dist/ ou node_modul
   }
 });
 
-test("(c) C0_SOURCE.json correspond aux valeurs épinglées (gel et archive 5cd124d2f…, trees, tree_digest)", () => {
+test("(c) C0_SOURCE.json correspond aux valeurs épinglées (gel et archive 45125a4e6…, trees, tree_digest)", () => {
   assertPinned(JSON.parse(readFileSync(join(ROOT, "c0", "C0_SOURCE.json"), "utf8")));
 });
 
