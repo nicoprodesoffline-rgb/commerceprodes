@@ -275,3 +275,8 @@ test("recherche : une dimension est trouvée qu'elle s'écrive 183×76, 183x76, 
 test("recherche : « mange-debout » et « mange debout » trouvent les mêmes produits", () => {
   for (const q of ["mange debout", "mange-debout", "Mange-Debout"]) assert.deepEqual(cherche(q), ["62", "63"], q);
 });
+
+test("recherche : « 183 76 », « 183cm x 76cm » et « 183 cm x 76 cm » trouvent la même dimension, l'unité collée ou non", () => {
+  for (const q of ["183cm x 76cm", "183 cm x 76 cm", "183 cm × 76 cm", "183x76cm", "table 183cm x 76cm"]) assert.deepEqual(cherche(q), ["60", "61"], q);
+  assert.deepEqual(cherche("183 76").filter((n) => n !== "64"), ["60", "61"], "sans signe, l'ordre des deux nombres n'est pas exigé");
+});
