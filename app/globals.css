@@ -91,6 +91,8 @@ h1, h2, h3 { font-weight: 650; }
 /* Contraste : les petits gris de la V5 sous 4,5:1 (#777970, #73766f, #85877d, #777a71, #787a73) passent au texte secondaire #62646a (≥ 5,4:1 sur #f5f5f5). */
 /* ===== Socle V5 (spec 01 UX-C02) : en-tête, méga-menu, recherche, pied de page, barre basse. Valeurs gagnantes de la maquette (SOCLE_V5.md). ===== */
 .site-header { position: sticky; top: 0; z-index: 40; width: 100%; min-width: 0; background: #fff; border-bottom: 1px solid #e0e0e0; }
+/* En-tête trop haut pour l'écran (texte agrandi) : il défile avec la page au lieu de la couvrir ; posé par HeaderCompaction. */
+body.site-entete-libre .site-header { position: static; }
 .site-utility { background: #fff; border-bottom: 1px solid #dedfe1; color: #62646a; font-size: 12px; }
 .site-utility-row { height: 32px; display: flex; justify-content: space-between; align-items: center; gap: 20px; white-space: nowrap; overflow: hidden; }
 .site-utility-links { display: flex; gap: 24px; }

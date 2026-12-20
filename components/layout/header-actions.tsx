@@ -1,5 +1,6 @@
 "use client";
 
+import { headerTooTall } from "@/components/layout/header-fit";
 import Link from "next/link";
 import { useEffect } from "react";
 import { CartDrawerButton } from "@/components/cart/cart-drawer";
@@ -46,7 +47,19 @@ export function HeaderCompaction() {
     };
     update();
     window.addEventListener("scroll", update, { passive: true });
-    return () => { window.removeEventListener("scroll", update); body.remove("site-reduit"); };
+    // Accessibilité : avec un texte agrandi, l'en-tête collant peut couvrir la fiche ; trop haut pour l'écran, il défile avec la page.
+    const header = document.querySelector<HTMLElement>(".site-header");
+    const fit = () => { if (header) body.toggle("site-entete-libre", headerTooTall(header.offsetHeight, window.innerHeight)); };
+    const sizes = header && typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
+    if (header) sizes?.observe(header);
+    window.addEventListener("resize", fit);
+    fit();
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", fit);
+      sizes?.disconnect();
+      body.remove("site-reduit", "site-entete-libre");
+    };
   }, []);
   return null;
 }
