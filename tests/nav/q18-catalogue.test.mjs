@@ -299,3 +299,8 @@ test("recherche : « m2 » et « m3 » écrits sans exposant ne sont pas pris po
   assert.deepEqual(q("70 m2"), ["82"]);
   assert.deepEqual(q("m2"), ["80", "82"]);
 });
+
+// Recette rc.5, 390 px : le guillemet fermant passait seul à la ligne.
+test("recherche : les guillemets du titre restent collés au mot cherché (espaces insécables)", () => {
+  assert.match(read("app/recherche/page.tsx"), /Résultats pour «&nbsp;<span data-testid="search-term">\{q\}<\/span>&nbsp;»/);
+});
