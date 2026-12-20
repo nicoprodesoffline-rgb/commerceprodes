@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { EditablePage, publishedAt } from "@/components/content/published-page";
+import { EditablePage, publishedAt, fixedPageMetadata } from "@/components/content/published-page";
 
-export const metadata: Metadata = { title: "Politique de confidentialité", robots: { index: false, follow: false } };
+export const generateMetadata = (): Promise<Metadata> => fixedPageMetadata("/confidentialite", { title: "Politique de confidentialité", robots: { index: false, follow: false } });
 
 /** Cercle 5, 5.14 : la politique de confidentialité, page éditable comme les autres (contenu v2) ; texte d'attente tant que le propriétaire n'a pas fourni le sien. */
 export const dynamic = "force-dynamic";

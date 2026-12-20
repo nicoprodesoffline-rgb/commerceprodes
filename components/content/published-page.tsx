@@ -1,15 +1,23 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { PageSections } from "@/components/content/sections";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
 import { catalogForPage } from "@/lib/site-catalog/page";
 import { liveSections } from "@/lib/site-content/blocks";
+import { editorialMetadata } from "@/lib/site-content/metadata";
 import type { EditorialPage } from "@/lib/site-content/model";
 import { getEditorialSet } from "@/lib/site-content/source";
 
 /** Cercle 3, 3.24 : la page éditable publiée à cette adresse (FAQ, contact, mentions légales, livraison), ou null. */
 export async function publishedAt(path: string): Promise<EditorialPage | null> {
   return (await getEditorialSet())?.pages.find(p => p.slug === path) ?? null;
+}
+
+/** Une adresse fixe : le titre, la description et la canonique saisis dans l'éditeur quand la page est publiée, sinon ceux du site. La directive aux moteurs reste celle du site. */
+export async function fixedPageMetadata(path: string, fallback: Metadata): Promise<Metadata> {
+  const page = await publishedAt(path);
+  return page === null ? fallback : { ...fallback, ...editorialMetadata(page, process.env.SITE_PUBLIC_ORIGIN) };
 }
 
 /** Une page éditable servie à son adresse d'origine : même rendu que /p/<adresse>. */

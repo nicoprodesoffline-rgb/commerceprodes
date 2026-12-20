@@ -12,9 +12,10 @@ import { catalogForPage } from "@/lib/site-catalog/page";
 import { livePage } from "@/lib/site-content/blocks";
 import { getEditorialSet } from "@/lib/site-content/source";
 import { getShopSettings } from "@/lib/site-shop/source";
+import { fixedPageMetadata } from "@/components/content/published-page";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Gamme PRO-INTENS®" };
+export const generateMetadata = (): Promise<Metadata> => fixedPageMetadata("/gamme-pro-intens", { title: "Gamme PRO-INTENS®" });
 
 /** Nombre d'entrées visuelles automatiques de rubriques sous le bandeau (maquette V5) : des raccourcis, la liste complète des familles suit en dessous. */
 const RANGE_ENTRIES = 4;

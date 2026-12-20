@@ -5,13 +5,13 @@ import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { getShopSettings } from "@/lib/site-shop/source";
 import { PageSections } from "@/components/content/sections";
-import { publishedAt } from "@/components/content/published-page";
+import { publishedAt, fixedPageMetadata } from "@/components/content/published-page";
 import { catalogForPage } from "@/lib/site-catalog/page";
 import { MaintenanceClosed } from "@/components/layout/maintenance-banner";
 import { MessageForm, type AboutProduct } from "@/components/contact/message-form";
 import "@/components/checkout/transaction.css";
 
-export const metadata: Metadata = { title: "Nous contacter" };
+export const generateMetadata = (): Promise<Metadata> => fixedPageMetadata("/contact", { title: "Nous contacter" });
 
 /**
  * Contact (V-E11, cercle 5 ligne 5.10 ; gabarit V5 03 UX-C17) : intro, horaires validés (C5) et le formulaire « Nous écrire », unique : coordonnées, message, et le produit concerné quand on vient d'une fiche

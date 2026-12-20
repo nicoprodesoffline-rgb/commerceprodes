@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { EditablePage, publishedAt } from "@/components/content/published-page";
+import { EditablePage, publishedAt, fixedPageMetadata } from "@/components/content/published-page";
 import { getShopSettings } from "@/lib/site-shop/source";
 
 // Provisoire : page exclue des moteurs de recherche tant que son contenu n'est pas validé.
-export const metadata: Metadata = { title: "Mentions légales", robots: { index: false, follow: false } };
+export const generateMetadata = (): Promise<Metadata> => fixedPageMetadata("/mentions-legales", { title: "Mentions légales", robots: { index: false, follow: false } });
 
 /**
  * Mentions légales PROVISOIRES (V-E15) : l'ancienne page n'était pas terminée (identifiant d'entreprise « à compléter », hébergeur d'un service aujourd'hui fermé).
