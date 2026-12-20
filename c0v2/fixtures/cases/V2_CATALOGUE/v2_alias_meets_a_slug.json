@@ -68,7 +68,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "e9611db67b67917831557a84ab02e5d26d7cbf5d700f7f8c175a0548a5292c5c"
+      "signature": "42211328efa1e6cb12917be4cab0c0431899d215f77067c7e698d577e45c4589"
     }
   },
   "notes": "An old address of a family is never the address of another one.",

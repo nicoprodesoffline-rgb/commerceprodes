@@ -99,7 +99,7 @@ test("pages publiées : 4 sections, échappement, vrais 404, accueil, retrait et
       // Cercle 3, 3.19 (c848b767, postérieur à ed4d69a5) : une page sans canonique explicite porte une canonique vers elle-même (adresse absolue de la page).
       assert.match(nested.text, /<link rel="canonical" href="https:\/\/demo.invalid\/p\/saison\/noel"/);
       for (const route of ["/p/inconnu", "/p/saison/inconnue", "/p/MAJUSCULE", "/p/demo%2fautre"]) assert.equal((await get(route)).status, 404, route);
-      const historical = await get("/"); assert.equal(historical.status, 200); assert.match(historical.text, /Nos univers produits/);
+      const historical = await get("/"); assert.equal(historical.status, 200); assert.match(historical.text, /data-testid="home-universes"[^]*?Nos univers/);
       await publish(dir, 2, [page("/", [blocks[3]], { title: "Accueil éditorial démo", seo_title: "Accueil SEO démo" }), page("/demo", blocks), page("/saison/noel", [blocks[3]])]);
       const home = await get("/"); assert.equal(home.status, 200);
       assert.match(home.text, /<h1[^>]*>Accueil éditorial démo<\/h1>/); assert.equal((home.text.match(/<h1\b/g) ?? []).length, 1); assert.match(home.text, /Image démo/, "le bloc éditorial est rendu sous la composition commerciale");
@@ -110,7 +110,7 @@ test("pages publiées : 4 sections, échappement, vrais 404, accueil, retrait et
       assert.match((await get("/")).text, /Accueil éditorial démo/);
       assert.equal((await get("/p/demo")).status, 200); assert.equal((await get("/p/invalide")).status, 404);
       await publish(dir, 4, []);
-      const withdrawn = await get("/"); assert.match(withdrawn.text, /Nos univers produits/); assert.equal(universe(withdrawn.text), ""); assert.equal((await get("/p/demo")).status, 404);
+      const withdrawn = await get("/"); assert.match(withdrawn.text, /data-testid="home-universes"[^]*?Nos univers/); assert.equal(universe(withdrawn.text), ""); assert.equal((await get("/p/demo")).status, 404);
     });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
@@ -163,7 +163,7 @@ test("champs facultatifs : libellé, alternatif accessible, page masquée servie
 
 test("sans dossier éditorial : accueil historique, aucune barre, vrai 404", async () => {
   await withServer(undefined, async () => {
-    const home = await get("/"); assert.equal(home.status, 200); assert.match(home.text, /Nos univers produits/); assert.equal(universe(home.text), "");
+    const home = await get("/"); assert.equal(home.status, 200); assert.match(home.text, /data-testid="home-universes"[^]*?Nos univers/); /* V5, 01 UX-C03 §5 : l'index des univers, pas le texte du hero (accord EC, remarque SOURCES) */ assert.equal(universe(home.text), "");
     assert.equal((await get("/p/demo")).status, 404);
   });
 });

@@ -1,0 +1,30 @@
+{
+  "case_id": "V2_FAMILY_PREVIEW.fp_media_type",
+  "data_label": "STAGING_FIXTURE",
+  "function": "evaluate_family_preview",
+  "input": {
+    "keyring": {
+      "$doc": "keys/test_keyring.json"
+    },
+    "now_utc": "2026-11-17T07:00:00Z",
+    "preview": {
+      "$bytes": "documents/V2_FAMILY_PREVIEW/content_fp_media_type.json"
+    },
+    "stored_media": [
+      {
+        "sha256": "20992dad3fef3b12baee2cd2761d6481399b50a1d4b21cfcb778309c05416a3b",
+        "size": 132
+      },
+      {
+        "sha256": "b7130d1fc8bd9859626080b588e429948b0d49353df328cf8ca1dd6847d9d515",
+        "size": 56
+      }
+    ],
+    "transport": {
+      "key_id": "c0-test-publish-02",
+      "signature": "f4b574110ad0902fe6f631246ab3f7c463ee35bc6fd4647508820d592aa51f0d"
+    }
+  },
+  "notes": "The Factory sends the derivative.",
+  "scenario": "V2_FAMILY_PREVIEW"
+}

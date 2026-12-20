@@ -18,6 +18,7 @@ const TEXT: Record<string, string> = {
   CART_STALE: "Le catalogue a été mis à jour depuis l'affichage de votre panier : vérifiez les prix puis confirmez de nouveau.",
   CATALOG_CHANGED: "Le catalogue ou les prix ont changé depuis leur affichage : vérifiez puis confirmez de nouveau.",
   PRICE_CHANGED: "Le prix a été actualisé. Vérifiez le nouveau montant avant de confirmer.",
+  CHALLENGE_REFUSED: "Le contrôle anti-robot n'a pas abouti. Vos saisies sont conservées : refaites le contrôle puis renvoyez.",
   DUPLICATE_KEY_DIFFERENT_PAYLOAD: "Cette demande a déjà été envoyée avec un contenu différent : rechargez la page.",
   REQUEST_INVALID: "Certaines informations sont invalides ou incomplètes : corrigez les champs signalés.",
   SHOP_NOT_READY: "La boutique n'est pas prête : les conditions de vente ne sont pas encore publiées. Rien n'a été enregistré.",

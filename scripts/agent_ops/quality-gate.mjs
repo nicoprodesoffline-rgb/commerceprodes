@@ -38,7 +38,7 @@ const rules = [
     ],
     commands: [
       "node scripts/agent_ops/review-pack.mjs",
-      "Nico review before production SQL/data application",
+      "Owner review before production SQL/data application",
     ],
   },
   {

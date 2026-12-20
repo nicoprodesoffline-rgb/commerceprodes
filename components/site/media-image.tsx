@@ -10,7 +10,7 @@ import { mediaPath, pickDerivative, srcSet, type MediaView } from "@/lib/site-ca
  * jamais une image cassée silencieuse ni une image synthétique.
  * Le cas où l'erreur survient avant l'hydratation est rattrapé au montage (`complete && naturalWidth === 0`).
  */
-export function MediaImage({ sha256, alt, className, testId, width, view, sizes, eager }: {
+export function MediaImage({ sha256, alt, className, testId, width, view, sizes, eager, base = "/media" }: {
   sha256: string | null; alt: string; className?: string; testId?: string;
   /** Largeur demandée en px (une vignette de liste demande 320) : le SITE répond par la version réduite qui convient. */
   width?: number;
@@ -18,6 +18,8 @@ export function MediaImage({ sha256, alt, className, testId, width, view, sizes,
   view?: MediaView | null; sizes?: string;
   /** Image visible dès l'ouverture de la page ; les autres sont chargées au défilement. */
   eager?: boolean;
+  /** Adresse des images ; seul l'aperçu d'un produit non créé la change (Q18-062). */
+  base?: string;
 }) {
   const allowed = useShowImages();
   const [failed, setFailed] = useState(sha256 === null);
@@ -38,7 +40,7 @@ export function MediaImage({ sha256, alt, className, testId, width, view, sizes,
   }
   const shown = view && view.derivatives.length > 0 ? view : null;
   const chosen = shown ? pickDerivative(shown.derivatives, width ?? 1024) : null;
-  const src = shown && chosen ? mediaPath(chosen.sha256, shown.publicName) : width ? `/media/${sha256}?w=${width}` : `/media/${sha256}`;
+  const src = shown && chosen ? mediaPath(chosen.sha256, shown.publicName) : width ? `${base}/${sha256}?w=${width}` : `${base}/${sha256}`;
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img

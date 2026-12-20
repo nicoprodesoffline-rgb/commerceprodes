@@ -36,6 +36,6 @@
       "signature": "5cbc33be82c43fb5ea7fde9fb1b9973094aa93337405c5f676a85ca7cb9ce6b5"
     }
   },
-  "notes": "Same publication after a documented release bound to its withdrawals digest",
+  "notes": "Same publication with a release digest in the policy: same verdict, the policy decides nothing",
   "scenario": "F_FULL_CORRUPT"
 }

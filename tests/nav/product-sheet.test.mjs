@@ -143,12 +143,16 @@ test("galerie (3.6, I15) : la variante choisie met son image en avant, sans vari
   assert.deepEqual(picks, [1, 0, 0]);
 });
 
-test("description pleine largeur, sections futures branchées et URL de variante conservée", () => {
+// V5 (02 UX-C11, accord EC du 13/12 ; B16 décision de l'Owner du 13/12, « champs publics seulement ») : détails pleine largeur en onglets Description,
+// Caractéristiques (variante choisie, filtre de la recherche), Documents ; plus de grille 58/42 (zone produit 6/6).
+test("détails pleine largeur en onglets, caractéristiques publiques de la variante, documents, URL de variante conservée", () => {
   const page = read("app/famille/[slug]/page.tsx");
-  assert.match(page, /lg:grid-cols-\[minmax\(0,58fr\)_minmax\(0,42fr\)\]/);
+  assert.doesNotMatch(page, /58fr|42fr/);
   assert.match(page, /family\.description_long/);
-  assert.match(page, /<ProductCharacteristics items=\{undefined\}/, "C01 : pas de tableau de caractéristiques sur la fiche");
-  assert.match(page, /<ProductDocuments items=\{documentLinks\(family\)\}/, "D01/D03 : les PDF de la famille donnent des liens sur la fiche");
+  assert.match(page, /publicCharacteristics\(family, i, isReservedLabel\)/, "B16 : seuls les champs publics, même filtre que la recherche");
+  assert.match(page, /const documents = documentLinks\(family\);/);
+  assert.match(page, /<ProductDocuments items=\{documents\} bare \/>/, "D01/D03 : les PDF de la famille donnent des liens sur la fiche (onglet Documents)");
+  assert.match(page, /tabs=\{tabs\}/);
   // Liés et montée en gamme sont maintenant alimentés par les relations éditoriales ; vides, ils ne rendent rien.
   for (const name of ["RelatedProducts", "UpsellProducts"]) assert.match(page, new RegExp(`<${name} items=\\{(?!undefined)`));
   const buy = read("components/product/family-buy-box.tsx");
@@ -205,8 +209,9 @@ test("le minimum reste respecté avec les seuls sélecteurs conservés", () => {
   tree = render();
   assert.equal(input().props.value, "12");
   assert.equal(input().props["aria-invalid"], false);
+  // V5 (01 UX-C01 « pas de bouton fixe recouvrant », accord EC du 13/12) : le bouton reste dans l'encadré ; la barre du comparateur ne recouvre pas la fin de la fiche.
   const buyButton = nodes(tree, (node) => node.type === "button" && node.props.className?.includes("product-add-to-cart"))[0];
-  assert.match(buyButton.props.className, /fixed.*lg:static/);
+  assert.doesNotMatch(buyButton.props.className, /\bfixed\b/);
   const css = read("components/product/product-sheet.css");
   assert.match(css, /body:has\(\[data-testid="compare-bar"\]\)/);
 });

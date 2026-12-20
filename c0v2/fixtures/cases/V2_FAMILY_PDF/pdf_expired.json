@@ -1,0 +1,26 @@
+{
+  "case_id": "V2_FAMILY_PDF.pdf_expired",
+  "data_label": "STAGING_FIXTURE",
+  "function": "evaluate_family_pdf_preview",
+  "input": {
+    "keyring": {
+      "$doc": "keys/test_keyring.json"
+    },
+    "now_utc": "2026-11-17T07:00:00Z",
+    "preview": {
+      "$bytes": "documents/V2_FAMILY_PDF/content_pdf_expired.json"
+    },
+    "stored_media": [
+      {
+        "sha256": "20992dad3fef3b12baee2cd2761d6481399b50a1d4b21cfcb778309c05416a3b",
+        "size": 132
+      }
+    ],
+    "transport": {
+      "key_id": "c0-test-publish-02",
+      "signature": "596a84901858562c12a89b3bbfc129550229d275fdf3904b4b46e7072a5f8ec7"
+    }
+  },
+  "notes": "Already expired.",
+  "scenario": "V2_FAMILY_PDF"
+}

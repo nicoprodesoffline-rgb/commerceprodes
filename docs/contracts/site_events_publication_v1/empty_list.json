@@ -1,0 +1,12 @@
+{
+ "case_id": "site_events.publication.v1.empty_list",
+ "note": "liste vide : le site a lu, rien d'écarté",
+ "event_text": "{\"catalogue_sequence\":7,\"contract_version\":\"site_events.publication.v1\",\"created_at_utc\":\"2026-12-18T10:00:00Z\",\"event_id\":\"EV-SA-f023a2bfa06e\",\"event_type\":\"catalogue.set_aside\",\"event_version\":1,\"idempotency_key\":\"catalogue.set_aside:s7.da60a8f8d485f79727c254ab632e1671.1\",\"object_ref\":\"s7.da60a8f8d485f79727c254ab632e1671.1\",\"payload\":{\"entries\":[],\"list_sha256\":\"da60a8f8d485f79727c254ab632e1671fd1b5a8a9819f3ffe05511ea300a6376\",\"part\":1,\"parts\":1,\"payload_sha256\":\"2a998fb3f96ea5e5d7bc69ae552931d8b9a28d441a3f2c72cd909c1f3cbcaec8\",\"total_families\":0},\"payload_digest\":\"f023a2bfa06ed3805e72b28935ca0a30c8e3f74e2d97b4797d2b7ac0820ad3d4\"}",
+ "consumed": [],
+ "expected": {
+  "accepted": true,
+  "outcome": "APPLY",
+  "error_codes": [],
+  "rules": []
+ }
+}

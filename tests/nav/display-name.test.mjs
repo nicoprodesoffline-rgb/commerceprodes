@@ -59,9 +59,10 @@ test("tous les nombres de catalogue affichés passent par count() : références
   assert.match(read("components/layout/live-search.tsx"), /count\(answer\.total\)/);
 });
 
-test("fiche mobile : l'espace en bas de page couvre la barre collante (48 px à 72 px du bas) et la barre de navigation", () => {
+// V5 (01 UX-C01 « pas de bouton fixe recouvrant la dernière ligne », décision EC du 13/12) : plus de barre d'achat collante, donc plus d'espace réservé pour elle.
+test("fiche mobile : aucun bouton d'achat fixe, aucun espace réservé pour lui", () => {
   const page = readFileSync(new URL("../../app/famille/[slug]/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /<div className="min-w-0 pb-40 lg:pb-0">/, "pb-40 = 160 px ≥ 72 + 48 + marge");
+  assert.doesNotMatch(page, /pb-40/);
   const box = readFileSync(new URL("../../components/product/family-buy-box.tsx", import.meta.url), "utf8");
-  assert.match(box, /fixed inset-x-4 bottom-\[72px\]/);
+  assert.doesNotMatch(box, /fixed inset-x-4|bottom-\[72px\]/);
 });

@@ -36,6 +36,6 @@
       "signature": "5cbc33be82c43fb5ea7fde9fb1b9973094aa93337405c5f676a85ca7cb9ce6b5"
     }
   },
-  "notes": "18 classified withdrawals above the fixture policy (5) without operator release: held, no business threshold invented",
+  "notes": "18 classified withdrawals above an old policy value (5): activated, the contract has no numeric cap (Owner, 19/12)",
   "scenario": "F_FULL_CORRUPT"
 }

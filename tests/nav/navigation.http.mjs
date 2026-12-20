@@ -55,7 +55,8 @@ describe("rubrique vide", () => {
       // qui survivra à l'ouverture de l'indexation du reste.
       assert.match(vide.text, /<meta name="robots" content="noindex, follow"/, "une rubrique vide n'est jamais indexable");
       assert.match((await get("/categorie/mobilier")).text, /<meta name="robots" content="noindex, nofollow"/, "témoin : le reste du site garde la directive globale");
-      assert.deepEqual(crumbs(vide.text), ["Accueil", "Rubrique vide"]);
+      // 507d22e8 (atlas V5, racine = univers sous « Catalogue ») → « Accueil / Catalogue / Rubrique » au lieu de « Accueil / Rubrique ».
+      assert.deepEqual(crumbs(vide.text), ["Accueil", "Catalogue", "Rubrique vide"]);
       const chaises = await get("/categorie/mobilier-chaises");
       assert.deepEqual(crumbs(chaises.text), ["Accueil", "Mobilier", "Chaises"]);
     });

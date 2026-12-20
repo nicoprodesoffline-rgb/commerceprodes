@@ -80,7 +80,7 @@ Load:
 Verify:
 
 - `node scripts/agent_ops/review-pack.mjs`
-- schema/data review by Nico before production application
+- schema/data review by Owner before production application
 
 ### `infra`
 

@@ -4,10 +4,10 @@ import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { catalogBasis } from "@/lib/site-catalog/basis";
 import { catalogOrNull } from "@/lib/site-catalog/page";
 import { getShopSettings } from "@/lib/site-shop/source";
-import { EditablePage, publishedAt } from "@/components/content/published-page";
+import { EditablePage, publishedAt, fixedPageMetadata } from "@/components/content/published-page";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Questions fréquentes" };
+export const generateMetadata = (): Promise<Metadata> => fixedPageMetadata("/faq", { title: "Questions fréquentes" });
 
 type Qa = { q: string; a: React.ReactNode };
 

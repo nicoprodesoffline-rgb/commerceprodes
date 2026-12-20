@@ -68,7 +68,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "d9f736361018a8a4cc762f3c667665ba9be942f4e330b91b972dcc817462c0a2"
+      "signature": "4e594df572a3464e928d3b9b3b8f6c87cc6a441cb1230b7a5cefc9dcbb41d303"
     }
   },
   "notes": "Every v2 field is present: an empty list or null, never absent.",

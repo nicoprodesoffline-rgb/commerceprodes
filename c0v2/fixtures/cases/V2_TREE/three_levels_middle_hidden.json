@@ -1,0 +1,46 @@
+{
+  "case_id": "V2_TREE.three_levels_middle_hidden",
+  "data_label": "STAGING_FIXTURE",
+  "function": "evaluate_publication",
+  "input": {
+    "ack_key_id": "c0-test-ack-01",
+    "active": null,
+    "keyring": {
+      "$doc": "keys/test_keyring.json"
+    },
+    "media_store": [
+      {
+        "file": {
+          "$media": "media/tree_423b1e9f8205.bin"
+        },
+        "sha256": "423b1e9f8205f339c44b636d333e56b88f2e42c6fa9bd5cf2e328209ce1faef7"
+      },
+      {
+        "file": {
+          "$media": "media/tree_643844b0b9b7.bin"
+        },
+        "sha256": "643844b0b9b76ff0a3787af80d86d92fab29eb27519b61b12ea9e595b35084c1"
+      },
+      {
+        "file": {
+          "$media": "media/tree_e88d25fd74db.bin"
+        },
+        "sha256": "e88d25fd74db5fa880dd731c4915aad2c3aa71397c777578a88037999a3a9c66"
+      }
+    ],
+    "now_utc": "2026-12-19T14:26:55Z",
+    "policy": {
+      "max_withdrawals_without_release": null,
+      "released_expected_withdrawals_digest": null
+    },
+    "snapshot": {
+      "$bytes": "documents/V2_TREE/snapshot_emitted_tree.json"
+    },
+    "transport": {
+      "key_id": "c0-test-publish-02",
+      "signature": "81f0ef5d401726bbf181d9af224036bdc50c8fed97f4428bdd4ae8b073904ac7"
+    }
+  },
+  "notes": "A3: what the Factory's publisher sends for three levels of rubrics with the middle one hidden, plus a shown branch.",
+  "scenario": "V2_TREE"
+}

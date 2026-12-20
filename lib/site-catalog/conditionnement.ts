@@ -14,6 +14,15 @@ export function packValue(axes: Record<string, string> | undefined): string | nu
   return isShown(v) ? v : null;
 }
 
+/** Les valeurs de l'axe qui désignent l'unité : « Unitaire », publiée par la Factory (`CONDITIONING_UNIT_VALUE`), et l'ancien « à l'unité ». */
+const UNIT_VALUES = new Set(["unitaire", "à l'unité"]);
+
+/** Le conditionnement qui change la façon de dire le prix (lot, pack, X+Y) ; `null` à l'unité, avec ou sans l'axe. */
+export function lotValue(axes: Record<string, string> | undefined): string | null {
+  const v = packValue(axes);
+  return v === null || UNIT_VALUES.has(v.trim().toLowerCase()) ? null : v;
+}
+
 /**
  * Ordre PROPOSÉ des valeurs de l'axe « conditionnement » (porté au dossier Owner) : d'abord les valeurs sans chiffre, puis le premier entier lu dans la valeur, croissant
  * (« Lot de 11 » avant « Lot de 20 » ; « 3 achetés + 1 offert » se range à 3), puis l'ordre alphabétique. Ne s'applique qu'à cet axe.

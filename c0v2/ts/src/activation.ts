@@ -133,7 +133,7 @@ export function evaluatePublication(
   if (codes.length > 0) return stop("coverage", codes);
   const reason = v1.holdReason(previous, v1doc, policy as unknown as v1.Policy, nowUtc);
   if (reason !== null) return stop("hold", ["STAGE_HOLD"], "STAGE_HOLD", { hold_reason: reason });
-  codes = v1.safetyCodes(previous, v1doc, nowUtc);
+  codes = safetyCodes(previous, v1doc, nowUtc);
   if (codes.length > 0) return stop("safety", codes);
   return { ...verdict(true, "ACTIVATED"), stage: "activated", ack: buildAck(v1doc, nowUtc, keyring, ackKeyId), detail: {} };
 }
@@ -180,4 +180,16 @@ export function checkSourceCoverage(manifest: Json, docValue: Json): Verdict {
     ready.size === published.size &&
     Array.from(ready).every((key) => published.has(key));
   return proven ? verdict(true, "COVERAGE_PROVEN") : rejected(["COVERAGE_UNPROVEN"]);
+}
+
+/** La règle de sécurité de la v1, sauf qu'un article qui a un état commercial (lot p18) ne porte aucune fenêtre par contrat : jamais
+ *  CATALOG_UNSAFE pour cela. Tout autre article se lit comme en v1. */
+export function safetyCodes(previous: v1snap.Snapshot | null, doc: v1snap.Snapshot, nowUtc: string): string[] {
+  if (previous !== null && doc.as_of_utc < previous.as_of_utc) return ["CATALOG_UNSAFE"];
+  for (const item of v1snap.allItems(doc)) {
+    const state = (item as unknown as { commercial_state?: string | null }).commercial_state;
+    if (state !== null && state !== undefined) continue;
+    if (!item.public_sell_price_windows.some((w) => w.valid_until_utc === null || w.valid_until_utc > nowUtc)) return ["CATALOG_UNSAFE"];
+  }
+  return [];
 }

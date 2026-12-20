@@ -1,0 +1,26 @@
+{
+  "case_id": "V2_FAMILY_PDF.pdf_no_window",
+  "data_label": "STAGING_FIXTURE",
+  "function": "evaluate_family_pdf_preview",
+  "input": {
+    "keyring": {
+      "$doc": "keys/test_keyring.json"
+    },
+    "now_utc": "2026-11-17T07:00:00Z",
+    "preview": {
+      "$bytes": "documents/V2_FAMILY_PDF/content_pdf_no_window.json"
+    },
+    "stored_media": [
+      {
+        "sha256": "20992dad3fef3b12baee2cd2761d6481399b50a1d4b21cfcb778309c05416a3b",
+        "size": 132
+      }
+    ],
+    "transport": {
+      "key_id": "c0-test-publish-02",
+      "signature": "ab28aec3c85452d566dfc65d93ad7036c05cbb11d62b0f55d0de173a303a3d45"
+    }
+  },
+  "notes": "An article without a current price.",
+  "scenario": "V2_FAMILY_PDF"
+}

@@ -1,0 +1,26 @@
+{
+  "case_id": "V2_FAMILY_PDF.pdf_no_layout",
+  "data_label": "STAGING_FIXTURE",
+  "function": "evaluate_family_pdf_preview",
+  "input": {
+    "keyring": {
+      "$doc": "keys/test_keyring.json"
+    },
+    "now_utc": "2026-11-17T07:00:00Z",
+    "preview": {
+      "$bytes": "documents/V2_FAMILY_PDF/content_pdf_no_layout.json"
+    },
+    "stored_media": [
+      {
+        "sha256": "20992dad3fef3b12baee2cd2761d6481399b50a1d4b21cfcb778309c05416a3b",
+        "size": 132
+      }
+    ],
+    "transport": {
+      "key_id": "c0-test-publish-02",
+      "signature": "a6e0f38a559933f2267db7c6cd061e20028c9449ed00c134634402817e392cd7"
+    }
+  },
+  "notes": "The sheet asked for has a layout.",
+  "scenario": "V2_FAMILY_PDF"
+}

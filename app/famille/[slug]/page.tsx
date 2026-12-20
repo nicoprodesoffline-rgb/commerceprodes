@@ -9,19 +9,25 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { FamilyCard } from "@/components/home/family-card";
+import { onlineRequestClosed } from "@/components/checkout/closed-notice";
+import { activePublicCommerce } from "@/lib/site-commerce/active-public";
+import { paymentNote } from "@/lib/site-commerce/payment-note";
+import { getShopSettings } from "@/lib/site-shop/source";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { drawnOf } from "@/lib/site-catalog/pastille";
+import { drawnOf, isReservedLabel } from "@/lib/site-catalog/pastille";
 import { FamilyBuyBox } from "@/components/product/family-buy-box";
 import { Gallery, type GalleryImage } from "@/components/product/gallery";
 import { mediaViews } from "@/lib/site-catalog/media-view";
-import { ProductCharacteristics, ProductDocuments, RelatedProducts, UpsellProducts } from "@/components/product/product-sections";
+import { ProductDocuments, RelatedProducts, UpsellProducts } from "@/components/product/product-sections";
 import { categoryCrumbs, familyCard, navigationOf } from "@/components/site/catalog-views";
 import { CompareButton, WishlistButton } from "@/components/site/list-buttons";
 import { RecentlyViewed } from "@/components/site/selection-views";
 import { CarouselRow } from "@/components/site/carousel-row";
-import { axesText, shownAxes } from "@/components/site/format";
+import { axesText } from "@/components/site/format";
+import { buyBoxItem, publicCharacteristics } from "@/lib/site-catalog/family-lookup";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
-import { familyPrice } from "@/lib/site-catalog/listing-price";
+import { familyPrice, familyUnpriced } from "@/lib/site-catalog/listing-price";
+import type { Family } from "@/lib/site-catalog/catalog";
 import { catalogForPage } from "@/lib/site-catalog/page";
 import { descriptionRest } from "@/lib/site-catalog/description";
 import { shortRef } from "@/lib/site-catalog/short-ref";
@@ -52,9 +58,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
  * (axes du DTO, combinaisons publiées seulement), sa référence `PI-…` (C0 §16.3 : affichée telle quelle), ses paliers
  * SELL sélectionnés par C0 à l'instant serveur. Tout vient du DTO de la génération servie.
  */
-export default async function FamilyPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ article?: string | string[] }> }) {
+export default async function FamilyPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ article?: string | string[]; quantite?: string | string[] }> }) {
   const { slug } = await params;
-  const { article } = await searchParams;
+  const { article, quantite } = await searchParams;
   // Le script de données structurées porte le nonce de la requête (CSP : aucun script en ligne sans nonce).
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const catalog = await catalogForPage();
@@ -67,16 +73,12 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
   }
   const pdfLayout = pdfLayoutFromContent(await getActiveContentV2());
   const instant = serverNowUtc();
-  const labels = new Map(family.axes.map((a) => [a.axis_key, a.label]));
+  // Axes montrés sans « pas de valeur » (option, accessoire), image propre de la variante (3.6), paliers à l'instant serveur, pastille de la Factory : la même
+  // projection que la lecture des articles du comparateur et du studio (E7, /api/site/families/items).
+  // B16 (décision de l'Owner du 13/12, « champs publics seulement ») : chaque article porte ses caractéristiques publiques, même filtre que la recherche.
   const items = family.items.map((i) => ({
-    public_item_key: i.public_item_key,
-    variant_axes: i.variant_axes,
-    axes: shownAxes(family.axes.map((a) => ({ label: labels.get(a.axis_key) ?? a.axis_key, value: i.variant_axes[a.axis_key] ?? "" }))), // sans « pas de valeur » (option, accessoire)
-    image_sha256: i.public_media_refs[0] ?? null,
-    // 3.6 : l'image propre de la variante (celle qui n'est pas la vue principale de la famille), affichée quand on la choisit.
-    own_image_sha256: i.public_media_refs.find((sha) => sha !== family.image_main_sha256) ?? null,
-    rows: priceRows(catalog.c0Generation, i, instant),
-    ...drawnOf(i, family), // la nuance (et la teinte fine) viennent de la Factory ; le site ne devine rien
+    ...buyBoxItem(family, i, { rowsOf: (x) => priceRows(catalog.c0Generation, x, instant), drawnOf: (x) => drawnOf(x, family) }),
+    characteristics: publicCharacteristics(family, i, isReservedLabel),
   }));
   const preselected = typeof article === "string" && items.some((i) => i.public_item_key === article) ? article : undefined;
   const schema = selectorAxes(family);
@@ -109,15 +111,17 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
 
   const byKey = new Map(catalog.families.map(f => [f.public_family_key, f]));
   const relations = relatedFamilies(await getEditorialSet(), family.public_family_key, new Set(byKey.keys()));
-  const cards = (keys: string[]) => keys.map(key => byKey.get(key)!).map(f => ({ ...familyCard(f), from: familyPrice(catalog, f, instant) }));
+  // Lot E2 : une carte sans prix dit sa raison (« Prix sur demande », « Sur devis », « Temporairement indisponible », « Prix non disponible »).
+  const priced = (f: Family) => { const from = familyPrice(catalog, f, instant); return { ...familyCard(f), from, unpriced: from === null ? familyUnpriced(catalog, f, instant) : null }; };
+  const cards = (keys: string[]) => keys.map(key => byKey.get(key)!).map(priced);
   const complementaryCards = cards(relations.complementary);
   const upsellCards = cards(relations.upsell);
   const shown = new Set([...relations.complementary, ...relations.upsell]);
   // « Produits similaires » : voisins de la catégorie, EN SECOURS seulement (Owner, 53e série) : quand la liste « similaires » validée
   // (relations UPSELL) est vide. Les complémentaires ne comptent pas. Hors familles déjà affichées (ordre du DTO), 8 au plus.
   const similar = relations.upsell.length > 0 ? [] : catalog.families.filter((f) => f.slug !== family.slug && !shown.has(f.public_family_key) && f.primary_category_key === family.primary_category_key).slice(0, 8);
-  const similarCards = similar.map((f) => ({ ...familyCard(f), from: familyPrice(catalog, f, instant) }));
-  // Le texte court est sous le prix ; l'onglet « Description » ne reprend pas ce qu'il répète.
+  const similarCards = similar.map(priced);
+  // Le texte court est dans l'intro (02 §7.1) ; l'onglet « Description » ne reprend pas ce qu'il répète.
   const delivery = deliveryDelayText(family);
   const longText = descriptionRest(family.description_short ?? "", family.description_long ?? "");
   const crumbs = [{ label: "Accueil", href: "/" }, ...categoryCrumbs(catalog, family.primary_category_key), { label: family.name }];
@@ -127,20 +131,29 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
     origin: publicOrigin(process.env.SITE_PUBLIC_ORIGIN), name: family.name, slug: family.slug, description: family.description_short,
     imageSha256: family.image_main_sha256, price: from?.amount ?? null, taxBasis: from?.basis ?? null, crumbs,
   }));
-  // Sur mobile la barre collante « Ajouter au panier » (48 px, à 72 px du bas) et la barre de navigation recouvrent le bas de page : on réserve leur hauteur (pb-40).
+  const documents = documentLinks(family);
+  // 02 UX-C11 : onglets Description et Documents, seulement s'ils ont un contenu ; l'onglet Caractéristiques suit la variante choisie (FamilyBuyBox).
+  const tabs = [
+    ...(longText !== "" ? [{ id: "description", label: "Description", content: <p className="max-w-[95ch] whitespace-pre-line leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{longText}</p> }] : []),
+    ...(documents.length > 0 ? [{ id: "documents", label: "Documents", content: <ProductDocuments items={documents} bare /> }] : []),
+  ];
+  // Q18-018 : les moyens de paiement, seulement quand on peut commander (réglages publiés, demande ouverte, hors maintenance).
+  const open = !onlineRequestClosed() && !(await getShopSettings()).maintenance.active;
+  const payment = paymentNote(open ? await activePublicCommerce() : { ready: false }, open, items);
+  // Aucun bouton fixe sur mobile (01 UX-C01, décision EC du 13/12) : pas d'espace réservé en bas de page.
   return (
-    <div className="min-w-0 pb-40 lg:pb-0">
+    <div className="min-w-0">
       <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: breadcrumbLd }} />
       <Breadcrumbs items={crumbs} />
-      {isPromoNow(family, instant) && <p className="mb-3"><span className="inline-block bg-brand px-2 py-1 text-xs font-bold uppercase tracking-wide text-white" data-testid="promo-badge">Promo</span></p>}
       <FamilyBuyBox
-        className="lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)]"
         familyName={family.name}
         familySlug={family.slug}
+        badge={isPromoNow(family, instant) && <span className="inline-block bg-brand px-2 py-1 text-[10px] font-[650] uppercase leading-none tracking-[.06em] text-white" data-testid="promo-badge">Promo</span>}
         description={family.description_short}
         schema={schema}
         items={items}
         initialKey={openingKey(items, schema, preselected)}
+        initialQuantity={typeof quantite === "string" ? quantite : undefined}
         gallery={<Gallery familyName={family.name} images={images} />}
         notice={notice && (
           <div role="status" className="mb-6 border border-caution bg-white p-4 text-sm" data-testid="article-notice">
@@ -151,47 +164,45 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
             )}
           </div>
         )}
+        actions={
+          <>
+            <Link href={`/contact?produit=${family.slug}#nous-ecrire`} className="inline-flex min-h-[44px] -my-[5px] items-center gap-1.5 text-xs font-semibold text-ink hover:text-brand" data-testid="ask-about-product">Une question ? <span aria-hidden="true">→</span></Link>
+          </>
+        }
+        sheetActions={
+          <>
+            <PdfDownload familyKey={family.public_family_key} layout={pdfLayout} />
+            <WishlistButton slug={family.slug} name={family.name} variant="action" />
+            <CompareButton slug={family.slug} name={family.name} variant="action" />
+          </>
+        }
+        delivery={delivery && <p className="text-sm" data-testid="delivery-delay">{delivery}</p>}
+        tabs={tabs}
       >
-        {delivery && <p className="mt-4 text-sm" data-testid="delivery-delay">{delivery}</p>}
-        <div className="product-list-links mt-6 flex flex-wrap gap-x-6 border-t border-line pt-4 print:hidden" data-testid="family-lists">
-          <PdfDownload familyKey={family.public_family_key} layout={pdfLayout} />
-          <WishlistButton slug={family.slug} name={family.name} />
-          <CompareButton slug={family.slug} name={family.name} />
-        </div>
-        <p className="mt-4 print:hidden"><Link href={`/contact?produit=${family.slug}#nous-ecrire`} className="inline-flex min-h-[44px] items-center text-sm font-medium underline" data-testid="ask-about-product">Une question sur ce produit</Link></p>
-        <div className="mt-4 border-t border-line pt-4 text-sm text-ink-2 [&_a]:inline-flex [&_a]:min-h-[44px] [&_a]:items-center">
-          {secondary.length > 0 && (
-            <p data-testid="secondary-categories">
-              Également dans :{" "}
-              {secondary.map((c, n) => (
-                <span key={c.key}>
-                  {n > 0 && ", "}
-                  <Link href={`/categorie/${c.key}`} className="underline">{c.name}</Link>
-                </span>
-              ))}
-            </p>
-          )}
-        </div>
+        {payment && <p className="text-xs text-ink-2 [overflow-wrap:anywhere] print:hidden" data-testid="payment-note">{payment}</p>}
+        {secondary.length > 0 && (
+          <p className="text-sm text-ink-2 [&_a]:inline-flex [&_a]:min-h-[44px] [&_a]:items-center" data-testid="secondary-categories">
+            Également dans :{" "}
+            {secondary.map((c, n) => (
+              <span key={c.key}>
+                {n > 0 && ", "}
+                <Link href={`/categorie/${c.key}`} className="underline">{c.name}</Link>
+              </span>
+            ))}
+          </p>
+        )}
       </FamilyBuyBox>
-      {longText !== "" && (
-        <section aria-labelledby="desc-h" className="mt-12 border-t border-line pb-4">
-          <div className="mb-8 flex justify-center border-b border-line">
-            <h2 id="desc-h" className="border-b-2 border-[color:var(--color-brand,#a71c19)] px-7 py-4 text-sm font-semibold uppercase tracking-wide">Description</h2>
-          </div>
-          <p className="whitespace-pre-line leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{longText}</p>
-        </section>
-      )}
-      {/* alimenté par un futur contrat */}
-      {/* C01 : les caractéristiques voyagent et se cherchent, sans tableau sur la fiche (la section reste débranchée) */}
-      <ProductCharacteristics items={undefined} />
-      <ProductDocuments items={documentLinks(family)} />
+      <p className="mt-8 flex flex-wrap items-center gap-x-3 border-t border-line pt-4 text-sm print:hidden" data-testid="pdp-support">
+        <span>Une question sur ce produit ?</span>
+        <Link href={`/contact?produit=${family.slug}#nous-ecrire`} className="inline-flex min-h-[44px] items-center font-medium underline">Contacter PRODES →</Link>
+      </p>
       <RelatedProducts items={complementaryCards} />
       <UpsellProducts items={upsellCards} />
       {similar.length > 0 && (
         <section aria-labelledby="similar-h" className="mt-12 min-w-0 border-t border-line pt-8 print:hidden" data-testid="similar-families">
-          <h2 id="similar-h" className="mb-6 text-xl font-semibold uppercase sm:text-2xl">Produits similaires</h2>
+          <h2 id="similar-h" className="mb-6 text-xl font-semibold sm:text-2xl">Produits similaires</h2>
           <CarouselRow label="Produits similaires">
-            {similarCards.map((f) => <FamilyCard key={f.slug} data={f} from={f.from} />)}
+            {similarCards.map((f) => <FamilyCard key={f.slug} data={f} from={f.from} unpriced={f.unpriced} />)}
           </CarouselRow>
         </section>
       )}

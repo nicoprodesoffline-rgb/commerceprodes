@@ -62,7 +62,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "76d894da953add7267828779de707290bdfbf5475cf61f8329cf16fd035e6db8"
+      "signature": "caac3ecc9ef361e5ae75dabef77db5c54b05e796a47cf7f7dcac67bc57f4210a"
     }
   },
   "notes": "A derivative not received: MEDIA_MISSING, the previous catalogue stays served.",
