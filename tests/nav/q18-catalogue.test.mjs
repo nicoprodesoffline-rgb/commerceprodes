@@ -288,3 +288,14 @@ test("recherche : apostrophe droite ou typographique, « 80cm » ou « 80 cm »,
   for (const saisie of ["80 cm", "80cm"]) assert.deepEqual(q(saisie), ["71", "72"], saisie);
   for (const saisie of ["mange debout ø80", "mange debout ø 80", "mange debout 80"]) assert.deepEqual(q(saisie), ["71"], saisie);
 });
+
+test("recherche : « m2 » et « m3 » écrits sans exposant ne sont pas pris pour des mètres (noms inventés)", () => {
+  const rayon3 = { ...rayon, families: [nomme(80, "Abri inventé 3x2 m2"), nomme(81, "Bac inventé 2x5 m3"), nomme(82, "Aire inventée 70 m2")] };
+  const q = (saisie) => searchFamilies(rayon3, saisie).map((f) => f.slug.slice(8));
+  assert.deepEqual(q("abri 3x2 m2"), ["80"]);
+  assert.deepEqual(q("3x22"), []);
+  assert.deepEqual(q("m3"), ["81"]);
+  assert.deepEqual(q("2x53"), []);
+  assert.deepEqual(q("70 m2"), ["82"]);
+  assert.deepEqual(q("m2"), ["80", "82"]);
+});
