@@ -44,8 +44,8 @@ function fold(s: string): string {
 const loose = (s: string): string =>
   fold(s)
     .replace(/(\d) ?(?:(?:mm|cm|m) ?)?[×x*] ?(?=\d)/g, "$1x")      // l'unité répétée avant le signe ne compte pas
-    .replace(/(\dx\d+(?:,\d+)?) ?(?:mm|cm|m)(?![\p{L}²³])/gu, "$1") // ni celle qui suit la dimension
-    .replace(/(\d) (mm|cm|m)(?![\p{L}²³])/gu, "$1$2")             // « 80 cm » comme « 80cm »
+    .replace(/(\dx\d+(?:,\d+)?) ?(?:mm|cm|m)(?![\p{L}\p{N}²³])/gu, "$1") // ni celle qui suit la dimension
+    .replace(/(\d) (mm|cm|m)(?![\p{L}\p{N}²³])/gu, "$1$2")             // « 80 cm » comme « 80cm »
     .replace(/ø ?/g, "ø")
     .replace(/[’‘]/g, "'")
     .replace(/(?<=\p{L})-(?=\p{L})/gu, " ");
