@@ -227,23 +227,24 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
         doc.fillColor(INK).font(FONT).fontSize(10).text(T(input.description), M, doc.y, { width: CW, lineGap: 1.5, paragraphGap: 6 });
         doc.x = M; doc.y += 6;
       } else if (block === "caracteristiques" && (input.characteristics.length > 0 || variants.some((v) => v.characteristics))) {
-        sectionTitle("Caractéristiques techniques", 30);
+        const firstVariant = variants.find((v) => v.characteristics);
+        sectionTitle("Caractéristiques techniques", input.characteristics.length > 0 ? gridRowHeight(doc, input.characteristics.slice(0, 3)) : variantBlockHeight(doc, firstVariant!));
         characteristicsGrid(doc, input.characteristics, room);
         for (const v of variants) {
           if (!v.characteristics) continue;
-          room(48); // le nom de la variante ne reste jamais seul en bas de page
-          doc.fillColor(INK).font(BOLD).fontSize(9).text(T([v.reference, v.label].filter(Boolean).join(" · ")), M, doc.y + 4, { width: CW });
+          room(variantBlockHeight(doc, v)); // le nom de la variante ne reste jamais seul en bas de page
+          doc.fillColor(INK).font(BOLD).fontSize(9).text(T(variantName(v)), M, doc.y + 4, { width: CW });
           doc.x = M; doc.y += 4;
           characteristicsGrid(doc, v.characteristics, room);
         }
       } else if (block === "prix") {
         if (variants.length > 0) {
-          sectionTitle(noAmounts(variants, input.preview) ? "Variantes" : "Variantes et prix de vente", 46);
+          sectionTitle(noAmounts(variants, input.preview) ? "Variantes" : "Variantes et prix de vente", tableStartHeight(doc, variants, input.preview));
           priceTable(doc, variants, "Variante", input.preview);
         }
         const accessories = input.accessories ?? [];
         if (accessories.length > 0) {
-          sectionTitle("Accessoires compatibles", 46);
+          sectionTitle("Accessoires compatibles", tableStartHeight(doc, accessories, input.preview));
           priceTable(doc, accessories, "Accessoire", input.preview);
         }
         const priced = input.price !== null || [...variants, ...accessories].some((v) => v.rows.some((r) => r.amount !== null));
@@ -278,16 +279,29 @@ async function render(input: PdfInput, photos: PdfPhoto[], skipped: PdfResult["s
   }
 }
 
+/** La hauteur d'une rangée de la grille (trois colonnes au plus), filet compris. */
+function gridRowHeight(doc: Doc, row: PdfInput["characteristics"]): number {
+  const w = (CW - 2 * 16) / 3;
+  return Math.max(...row.map((c) => {
+    doc.font(FONT).fontSize(8); const a = doc.heightOfString(T(c.label), { width: w });
+    doc.font(FONT).fontSize(11); return a + 2 + doc.heightOfString(T(c.value), { width: w });
+  })) + 12;
+}
+
+const variantName = (v: PdfVariant): string => [v.reference, v.label].filter(Boolean).join(" · ");
+
+/** Le nom d'une variante et sa première rangée de caractéristiques : ce qui ne se sépare pas. */
+function variantBlockHeight(doc: Doc, v: PdfVariant): number {
+  doc.font(BOLD).fontSize(9);
+  return 8 + doc.heightOfString(T(variantName(v)), { width: CW }) + gridRowHeight(doc, v.characteristics!.slice(0, 3));
+}
+
 /** Trois colonnes, libellé 8 pt, valeur 11 pt ; une rangée ne se coupe jamais entre deux pages. */
 function characteristicsGrid(doc: Doc, list: PdfInput["characteristics"], room: (h: number) => void) {
   const w = (CW - 2 * 16) / 3;
   for (let i = 0; i < list.length; i += 3) {
     const row = list.slice(i, i + 3);
-    const heights = row.map((c) => {
-      doc.font(FONT).fontSize(8); const a = doc.heightOfString(T(c.label), { width: w });
-      doc.font(FONT).fontSize(11); return a + 2 + doc.heightOfString(T(c.value), { width: w });
-    });
-    const h = Math.max(...heights) + 12;
+    const h = gridRowHeight(doc, row);
     room(h);
     const y = doc.y;
     row.forEach((c, n) => {
@@ -303,12 +317,37 @@ function characteristicsGrid(doc: Doc, list: PdfInput["characteristics"], room: 
 /** Aperçu seulement (Q18-012) : ni palier ni état commercial, donc rien à mettre en face des noms. */
 const noAmounts = (list: readonly PdfVariant[], preview: boolean | undefined): boolean => preview === true && list.every((v) => v.rows.length === 0 && !v.state);
 
+/** Sans aucun prix ni état à écrire (aperçu), les colonnes « Quantité » et « Prix de vente » resteraient vides : elles ne sont pas dessinées. */
+function priceColumns(variants: readonly PdfVariant[], preview: boolean | undefined) {
+  const bare = noAmounts(variants, preview);
+  return [{ x: M, w: preview ? 0 : 74 }, { x: preview ? M : M + 78, w: bare ? CW : preview ? 292 : 214 }, { x: M + 296, w: preview && variants.every((v) => v.rows.length === 0) ? 0 : 82 }, { x: M + 382, w: bare ? 0 : CW - 382 }];
+}
+
+function tableLabel(v: PdfVariant): string {
+  // La Factory écrit une offre « N achetés + M offerts » comme valeur du conditionnement : la redire sous « Offre : » doublait la ligne.
+  const said = v.offer !== null && v.label.split(" · ").some((part) => part.endsWith(`: ${v.offer}`));
+  return [v.label, v.offer && !said ? `Offre : ${v.offer}` : ""].filter(Boolean).join("\n") || "-";
+}
+
+// Un lot (axe de conditionnement ou offre X+Y publiée) a le prix du lot : jamais « / unité ».
+const unitText = (v: PdfVariant, r: PdfVariant["rows"][number]): string => (r.amount === null ? r.status ?? "" : v.pack || v.offer ? r.amount : `${r.amount} / unité`);
+
+function priceRowHeight(doc: Doc, cols: ReturnType<typeof priceColumns>, label: string, r: PdfVariant["rows"][number], unit: string, withLabel: boolean): number {
+  doc.font(FONT).fontSize(9);
+  return Math.max(withLabel ? doc.heightOfString(T(label), { width: cols[1]!.w - 8 }) : 0, doc.heightOfString(T(r.quantity), { width: cols[2]!.w - 8 }), doc.heightOfString(T(unit), { width: cols[3]!.w - 8 }) + (r.reference ? 11 : 0), 11) + 10;
+}
+
+/** L'en-tête gris et la première ligne : le titre d'un tableau ne part pas sans eux. */
+function tableStartHeight(doc: Doc, variants: readonly PdfVariant[], preview: boolean | undefined): number {
+  const v = variants[0]!, r = v.rows[0];
+  return 20 + (r ? priceRowHeight(doc, priceColumns(variants, preview), tableLabel(v), r, unitText(v, r), true) : 20);
+}
+
 /** Table des variantes : en-tête gris répété à chaque page, une ligne de palier n'est jamais coupée, la référence est redite en haut de page. */
 function priceTable(doc: Doc, variants: PdfVariant[], column = "Variante", preview = false) {
   // Aperçu d'un produit non créé : pas de colonne « Référence », sa largeur revient au nom.
-  // Sans aucun prix ni état à écrire, les colonnes « Quantité » et « Prix de vente » resteraient vides : elles ne sont pas dessinées.
   const bare = noAmounts(variants, preview);
-  const cols = [{ x: M, w: preview ? 0 : 74 }, { x: preview ? M : M + 78, w: bare ? CW : preview ? 292 : 214 }, { x: M + 296, w: preview && variants.every((v) => v.rows.length === 0) ? 0 : 82 }, { x: M + 382, w: bare ? 0 : CW - 382 }];
+  const cols = priceColumns(variants, preview);
   const head = () => {
     const y = doc.y;
     doc.rect(M, y, CW, 20).fill(PAPER);
@@ -318,17 +357,11 @@ function priceTable(doc: Doc, variants: PdfVariant[], column = "Variante", previ
   };
   head();
   for (const v of variants) {
-    // La Factory écrit une offre « N achetés + M offerts » comme valeur du conditionnement : la redire sous « Offre : » doublait la ligne.
-    const said = v.offer !== null && v.label.split(" · ").some((part) => part.endsWith(`: ${v.offer}`));
-    const label = [v.label, v.offer && !said ? `Offre : ${v.offer}` : ""].filter(Boolean).join("\n") || "-";
+    const label = tableLabel(v);
     v.rows.forEach((r, n) => {
-      // Un lot (axe de conditionnement ou offre X+Y publiée) a le prix du lot : jamais « / unité ».
-      const unit = r.amount === null ? r.status ?? "" : v.pack || v.offer ? r.amount : `${r.amount} / unité`;
+      const unit = unitText(v, r);
       // La référence et la variante sont imprimées sur la première ligne de la variante et redites en haut de page : la hauteur en tient compte.
-      const height = (withLabel: boolean) => {
-        doc.font(FONT).fontSize(9);
-        return Math.max(withLabel ? doc.heightOfString(T(label), { width: cols[1]!.w - 8 }) : 0, doc.heightOfString(T(r.quantity), { width: cols[2]!.w - 8 }), doc.heightOfString(T(unit), { width: cols[3]!.w - 8 }) + (r.reference ? 11 : 0), 11) + 10;
-      };
+      const height = (withLabel: boolean) => priceRowHeight(doc, cols, label, r, unit, withLabel);
       let first = n === 0;
       let h = height(first);
       if (doc.y + h > LIMIT) { doc.addPage(); head(); first = true; h = height(true); }
