@@ -1,9 +1,10 @@
 import { navigationOf } from "@/components/site/catalog-views";
 import { price } from "@/components/site/format";
+import { unpricedReasonLabel } from "@/lib/site-catalog/unpriced-label";
 import { serverNowUtc } from "@/lib/site-catalog/clock";
 import { lookUp, parseSlugs } from "@/lib/site-catalog/family-lookup";
 import { escapedJson as json } from "@/lib/site-catalog/json-response";
-import { familyPrice } from "@/lib/site-catalog/listing-price";
+import { familyPrice, familyUnpriced } from "@/lib/site-catalog/listing-price";
 import { catalogOrNull } from "@/lib/site-catalog/page";
 import { clientAddress, createLimiter } from "@/lib/site-ratelimit/limiter";
 
@@ -35,7 +36,7 @@ export async function GET(req: Request) {
   const nav = navigationOf(catalog);
   const { found, missing } = lookUp(
     slugs, (s) => catalog.familyBySlug(s), (f) => familyPrice(catalog, f, now),
-    (p) => (p === null ? "Sur devis" : `À partir de ${price(p.amount, p.basis)}${p.pack ? ` · ${p.pack}` : ""}`),
+    (p, f) => (p === null ? unpricedReasonLabel(familyUnpriced(catalog, f, now)) : `À partir de ${price(p.amount, p.basis)}${p.pack ? ` · ${p.pack}` : ""}`),
     (f) => nav.node(nav.anchor(f.primary_category_key) ?? "")?.name ?? null,
   );
   return json({ families: found, missing });

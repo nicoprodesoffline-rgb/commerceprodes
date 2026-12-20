@@ -5,6 +5,7 @@
 // Garde (revue BC3 F-13, durcie) : base dont le nom se termine par `_test`, hôte local seulement, jamais JARVIS ni une base de démo (`prodes_site_demo*`) : ces préparatifs
 // font `DROP SCHEMA`, suspendent le déclencheur d'immutabilité et réécrivent la génération ACTIVE.
 // Prérequis : `npm run bc2:build` (signature des PUT média avec le trousseau de TEST des fixtures C0).
+import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { migrate } from "../../scripts/db/migrate.mjs";
 
@@ -87,7 +88,7 @@ export async function addCloneFamilies(nameOrUrl, count) {
 }
 
 /**
- * Base de TEST seulement (décisions de l'Owner, 109e et 110e séries) : fait de la famille « gmce-demo » une famille MIXTE à la forme publiée par la Factory : axes « type »
+ * Base de TEST seulement (décisions de l'Owner, 109e série et DA5 du 03/12) : fait de la famille « gmce-demo » une famille MIXTE à la forme publiée par la Factory : axes « type »
  * puis « accessoire » (libellé « Choix de l'accessoire ») après ceux du produit ; les articles existants = « Produit » et « rv-none » sur « accessoire » ; un accessoire par
  * nom inventé de `names`, avec une clé PETITE (il vient AVANT les produits dans l'ordre des Items) et « rv-none » sur les axes du produit. Renvoie les clés des accessoires.
  */
@@ -279,7 +280,7 @@ async function addClones(nameOrUrl, count, ownCategory) {
 export async function installCommerce() {
   const { createRequire } = await import("node:module");
   const requireBuild = createRequire(import.meta.url);
-  const root = new URL("../../", import.meta.url).pathname;
+  const root = fileURLToPath(new URL("../../", import.meta.url));
   const commerce = requireBuild(`${root}.bc2-build/lib/site-commerce/document.js`);
   const { canonicalBytes } = requireBuild(`${root}.bc2-build/c0/ts/src/jsonc.js`);
   const d = {

@@ -68,7 +68,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "c24e9e2799b89a1184153ad545d20e962320b7c683f20ce6c5746a5145ba01d7"
+      "signature": "aefd08f52b1e06bb651d30f3e8e19b92a7c8e0b2a33bf37922873195ea2e204b"
     }
   },
   "notes": "V04: an unknown key is refused with its rule; nothing is activated.",

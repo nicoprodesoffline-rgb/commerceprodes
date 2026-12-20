@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { ROOT, activate, businessCase, enc, newPool, resetDb } from "./helpers.mjs";
+import { ROOT, activate, businessCase, enc, newPool, resetDb, siteRequest } from "./helpers.mjs";
 
 const requireBuild = createRequire(import.meta.url);
 const build = (rel) => requireBuild(join(ROOT, ".bc4-build", rel));
@@ -39,17 +39,17 @@ after(async () => { await pool.end(); });
 
 const NOW = "2026-10-20T09:00:00Z";
 const parse = (r) => JSON.parse(Buffer.from(r.body).toString("utf8"));
-const contact = { organisation: "", name: SECRETS.name, email: SECRETS.email, phone: "" };
+const contact = { organisation: "", name: SECRETS.name, email: SECRETS.email, phone: "04 00 00 00 00" };
 
 test("P05 : le parcours complet ne laisse aucune coordonnée dans la sortie du processus ni dans le journal en base", async () => {
   const lines = [];
   const saved = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug };
   for (const k of Object.keys(saved)) console[k] = (...args) => lines.push(args.map(String).join(" "));
   try {
-    const quoteBody = { ...JSON.parse(Buffer.from(businessCase("F_QUOTE_ORDER.quote_priced").bytes).toString("utf8")), idempotency_key: "quote:c5l:0001" };
+    const quoteBody = { ...siteRequest("F_QUOTE_ORDER.quote_priced"), idempotency_key: "quote:c5l:0001" };
     quoteBody.contact = { ...quoteBody.contact, contact_name: SECRETS.name, email: SECRETS.email };
     const quote = parse(await requests.submitRequest({ pool, now: () => NOW }, "quote_request", enc({ request: quoteBody, extras: { commerce_sequence: 1, privacy_notice: "m1" } })));
-    const orderBody = { ...JSON.parse(Buffer.from(businessCase("F_QUOTE_ORDER.order_valid").bytes).toString("utf8")), idempotency_key: "order:c5l:0001" };
+    const orderBody = { ...siteRequest("F_QUOTE_ORDER.order_valid"), idempotency_key: "order:c5l:0001" };
     const address = { name: SECRETS.name, line1: SECRETS.street, line2: "", postal_code: "00000", city: "Val-Fictif" };
     const order = parse(await requests.submitRequest({ pool, now: () => NOW }, "order", enc({ request: orderBody, extras: { commerce_sequence: 1, privacy_notice: "m1", total_ttc: "150.90", addresses: { delivery: address, billing: null }, customer_refs: { siret: "", order_number: "ENG-0001", service_code: "SVC-A" }, payment_method: "mandat_administratif", terms: { accepted: true, cgv_version: "c1" } } })));
     const message = parse(await requests.submitRequest({ pool, now: () => NOW }, "message", enc({ extras: { idempotency_key: "message:c5l:0001", commerce_sequence: 1, privacy_notice: "m1", contact, message: SECRETS.message, product: null } })));

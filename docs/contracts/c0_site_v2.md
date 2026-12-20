@@ -56,6 +56,7 @@ vaut `false` (cas `v2_own_range_absent_reads_false`). La Factory l'envoie toujou
 | Famille | `own_range` | `true` ou `false`. La Factory le donne toujours ; **absent, il vaut `false`**, et `null` ou un texte sont refusés. Ainsi un SITE déjà à jour accepte les catalogues d'une Factory d'avant CA-5, et un retour arrière de la Factory seule ne casse rien. Le SITE doit donc être mis à jour **avant la Factory, ou en même temps** : un SITE d'avant cette règle refuse un catalogue qui porte la clé. La famille est de la **gamme propre de Prodes** selon le réglage de l'écran « Relations de catalogue » (son fournisseur, ou son mot dans le nom de la famille ou la désignation d'un de ses produits). Jamais le réglage lui-même : ni le fournisseur, ni le mot. Changer le réglage republie le catalogue | `family.own_range` | CA-5 (Owner A.4-d1, 24/11) |
 | Famille | `documents` | `[{label, kind: TECHNICAL_SHEET\|NOTICE\|OTHER, sha256, mime: application/pdf, size ≤ 30 Mio}]`, triée par empreinte | `family.documents`, `family.documents_order` | 3.15 |
 | Variante | `pack` | `{paid_units, free_units}` (entiers ≥ 1) ou `null` | `item.pack` | 3.20 |
+| Variante | `commercial_state` | `null`, `"on_request"` ou `"unavailable"` — clé **facultative** (la Factory ne l’envoie que réglée pour ; absente = `null`), liste fermée ; non nul : `public_sell_price_windows` **vide** | `item.keys`, `item.commercial_state`, `item.commercial_state_windows` | p18 (Owner 18/12) |
 | Variante | `characteristics` | comme la famille : ce qui diffère d'une variante à l'autre | `item.characteristics`, `item.characteristics_unique` | 3.14 |
 | Fenêtre de prix | `price_nature` | `BASE`, `PROMOTION`, `URGENCE` ou `null` | `window.price_nature` | 3.20 |
 | Fenêtre de prix | `reference_unit_amount` | montant > 0 sur toute nature de fenêtre : le **prix barré fourni par le fichier du Calculateur** (lot à prix fixe d'abord, M02), sinon `null` ; la Factory n'en calcule jamais | `window.reference_unit_amount` | 3.20 |
@@ -99,8 +100,30 @@ ne lit un média). Mêmes prix, mêmes codes, mêmes résultats ; un catalogue v
 - **Prix barré** : `reference_unit_amount`, fourni par le fichier du Calculateur, jamais calculé ; économie = `reference_unit_amount −
   unit_amount` ; absent, rien n'est barré (M03).
 - **Lot** : `item.pack = {paid_units, free_units}` pour « N achetés + M offerts » d'un seul produit ; `null` pour tout autre article.
-- **Caractéristiques** (C01–C03) : pour la recherche seulement, jamais en tableau sur la fiche ; `label` et `value` s'affichent
-  toujours échappés. Ce que les variantes publiées partagent est sur la famille, le reste sur la variante. La Factory n'en transmet
+- **État commercial** (lot p18 ; décisions de l’Owner du 18/12 sur la page : p18-prix-sur-demande, p18-temporairement-indisponible ;
+  accord d'EC et d'EC-Commerce le 18/12) : `item.commercial_state`, posé et levé à la main dans la Factory.
+  - `"on_request"` — « Prix sur demande » : l'article est publié **sans prix** ; le SITE dit « Prix sur demande » avec la demande de devis,
+    sans panier. Le motif (« sans prix d'achat », « vente pas encore calculée ») reste interne à la Factory et n'est jamais envoyé. Il
+    tombe seul côté Factory dès qu'un prix de vente du Calculateur arrive après sa pose : le catalogue suivant porte alors `null` et ses
+    fenêtres.
+  - `"unavailable"` — « Temporairement indisponible » : l'article est publié avec la mention, **prix masqué** : ses prix ne sont pas
+    envoyés du tout (aucune fenêtre), panier fermé, devis possible. Les prix enregistrés dans la Factory ne changent pas.
+  - Non nul, `public_sell_price_windows` est **vide** (`item.commercial_state_windows` sinon) ; l'article reste `READY`, compté dans la
+    couverture, et n'est ni `SELL_MISSING` (`item_without_window`) ni `CATALOG_UNSAFE` pour cette absence : les deux règles de la v1
+    s'appliquent à tout autre article, inchangées (la v1 gelée n'est pas touchée).
+  - Prix sur devis de démonstration (`rq-`, D4) : `"on_request"` le remplace ; si la Factory avait les deux pour un article, l'état
+    l'emporte et aucune fenêtre ne part, `rq-` comprise.
+  - Le blocage du panier et de la commande est celui du SITE (`PRICE_WINDOW_UNAVAILABLE`) ; le devis non chiffré y est accepté. Une
+    famille mixte s'affiche selon les règles du SITE (EC-Commerce, 18/12), rien n'est calculé ici.
+  - Cas : `V2_CATALOGUE.v2_commercial_state_on_request`, `…_unavailable`, `…_absent` (acceptés ; clé absente = `null`) ;
+    `…_with_windows`, `…_unknown`, `…_instead_of_a_key` et `v2_item_unknown_key` (refusés : la clé facultative ne remplace pas une
+    clé obligatoire et n'en ouvre aucune autre).
+- **Caractéristiques** (C01–C03) : servies à la recherche **et affichées** sur la fiche (onglet), dans le comparateur et sur les
+  cartes (mention Matière) — décision de l'Owner a-f055f9 (13/12) : « Oui, champs publics seulement ». Le SITE n'affiche que ce
+  qu'il reçoit ici, avec le même filtre que la recherche (rien d'interne), **hors les libellés réservés de `site_filters_v1` qui ne
+  s'affichent jamais comme caractéristique** (`Pastille`, `Teinte`, `Reflet`) ; une famille sans caractéristique « Matière » n'a
+  aucune mention sur sa carte (le SITE n'en fabrique pas). Aucun champ ni schéma nouveau. `label` et `value` s'affichent toujours
+  échappés. Ce que les variantes publiées partagent est sur la famille, le reste sur la variante. La Factory n'en transmet
   aucune qui nomme ou cite un fournisseur, une marque, une référence, une norme, une garantie ou un prix (règle C03, garde éditoriale) ;
   une caractéristique écartée ne bloque jamais la famille.
 
@@ -148,7 +171,7 @@ le même canal que le catalogue : envoi, vérification, activation, accusé sign
 ```text
 { contract_version:"site_content.v2", publication_id, content_sequence:int>=1, generated_at_utc, catalogue_sequence:int|null,
   shop:{ phone|null, email|null, address|null, opening_hours|null, delivery_note|null, footer_links:[{label, path}],
-         novelty_days:1..365, novelty_count:1..200 },  (nouveautés N04 : au plus novelty_count familles arrivées depuis novelty_days jours ; départ 60 et 24)
+         novelty_days:1..365, novelty_count:1..200, tagline?:texte, legal_notice?:texte },  (nouveautés N04 : au plus novelty_count familles arrivées depuis novelty_days jours ; départ 60 et 24)
   announcement:{ text, link|null, starts_at_utc, ends_at_utc|null } | null,
   maintenance:{ active, message|null },            (active ⇒ message)
                                                    (CA-2 : « partielle » — le SITE garde le catalogue visible avec le message en bandeau et ferme seulement devis, commande et message ; la forme ne change pas)
@@ -161,6 +184,23 @@ le même canal que le catalogue : envoi, vérification, activation, accusé sign
                 extra_photos:0..8, retention_days:0..365, contact:texte|null } | null,
   payload_sha256 }
 ```
+
+**Maxime de l'accueil et bloc légal (`shop.tagline`, `shop.legal_notice`).** Deux clés facultatives de `shop`, indépendantes. Réglage
+rempli : la clé porte le texte ; réglage vide : la clé est **absente** (jamais `null`, jamais `""`).
+
+| Clé | Format | Absente |
+|---|---|---|
+| `tagline` | texte non blanc, sans retour à la ligne (CR, LF) ni tabulation, 120 points de code au plus | le SITE affiche sa maxime par défaut |
+| `legal_notice` | texte non blanc, retours à la ligne et tabulations admis, 2 000 points de code au plus | le SITE n'ajoute aucun bloc légal |
+
+`legal_notice` porte l'identité légale de l'éditeur du SITE ; le SITE l'affiche là où il montre cette identité (fiche produit PDF, page
+des mentions légales ; le choix des emplacements lui appartient) et ne la reconstruit pas des coordonnées. Texte littéral, jamais du
+HTML. La Factory n'en vérifie pas le fond ; le texte réel est confirmé par le propriétaire du SITE avant envoi, et aucun jeu d'essai
+ne porte de valeur réelle. Toute autre valeur refuse le contenu (`CONTENT_INVALID`, règle `shop.tagline` ou `shop.legal_notice`) ; toute
+autre clé reste refusée (`shop.keys`). Présentes, elles entrent dans `payload_sha256` ; absentes, l'envoi est identique à l'octet.
+L'aperçu d'une page (§4.5) ne porte pas `shop`. **Ordre de mise à jour** : un lecteur plus ancien refuse tout le contenu s'il reçoit
+l'une de ces clés ; le SITE qui les accepte est posé d'abord, puis la Factory ; avant de revenir à un SITE ancien, vider les réglages et
+envoyer le contenu.
 
 **Gabarit de fiche PDF (CA-8b).** `pdf_layout` est facultatif : absent ou `null`, le SITE ne propose pas de fiche PDF.
 Toutes les autres clés de l'enveloppe restent obligatoires ; une clé inconnue reste refusée (`envelope.keys`).
@@ -178,13 +218,15 @@ La forme est vérifiée après les champs existants, dans l'ordre : clés, blocs
 Tout écart refuse le contenu à l'étape `shape` avec `CONTENT_INVALID` et la première règle en échec. Le gabarit entier, y compris
 l'ordre des blocs, entre dans `payload_sha256` et donc dans la signature et l'accusé, comme les autres champs (§4.2).
 
-**Compatibilité et branchement différé.** Le lecteur TypeScript d'avant CA-8b refuse toute clé inconnue au niveau du document :
+**Compatibilité et branchement.** Le lecteur TypeScript d'avant CA-8b refuse toute clé inconnue au niveau du document :
 `c0v2/ts/src/content.ts:257` à la base `53425d64` appelle `f.exactKeys(value, ENVELOPE_KEYS)` (`envelope.keys`). Envoyer la nouvelle
-clé avant la mise à jour du SITE ferait donc refuser tout le contenu. Cette livraison prépare les validateurs jumeaux et
-`site_content/fiche_pdf_settings.py:build_pdf_layout`, fonction pure à partir de l'instantané `current()` des réglages `fiche_pdf.*` :
-elle filtre les blocs masqués dans l'ordre réglé, fixe Helvetica, convertit les coordonnées vides en `null` et refuse une valeur
-hors contrat sans la tronquer. Elle **n'est pas branchée** dans `site_content/channel.py:build_document` ; un test maintient cette
-absence. Le branchement viendra après la PR du SITE de c2. Aucun PDF n'est envoyé par ce contrat.
+clé avant la mise à jour du SITE ferait donc refuser tout le contenu. CA-8b a préparé les validateurs jumeaux et
+`site_content/fiche_pdf_settings.py`, conversion pure de l'instantané `current()` des réglages `fiche_pdf.*` : elle filtre les blocs
+masqués dans l'ordre réglé, fixe Helvetica et convertit les coordonnées vides en `null` (`wire_layout`) ; `build_pdf_layout` refuse en
+plus une valeur hors contrat sans la tronquer. Le SITE V5 lit la clé (`c0v2/ts/src/content.ts` l. 283 et 302 à `ccdaa685`, oui
+d'EC-Commerce du 14/12) : `site_content/channel.py:build_document` émet donc toujours `pdf_layout`, avant l'empreinte et la signature.
+Des réglages hors contrat ne sont ni omis ni tronqués : le document est enregistré `INVALID` par `record`, la règle
+`pdf_layout.<champ>` est gardée dans son détail, et rien ne part. Aucun PDF n'est envoyé par ce contrat : le SITE le fabrique.
 
 ### 4.1 Sections
 
@@ -275,6 +317,153 @@ ou à plus de 30 minutes de l'horloge du SITE (le SITE ne garde jamais un aperç
 Transport : `POST /api/site/content/preview`, corps = octets canoniques, en-têtes `x-c0-key-id`, `x-c0-signature` = `sign_preview` ;
 réponse `200 {accepted:true, outcome:"PREVIEW_STORED", path:"/apercu/<preview_id>", expires_at_utc}`, le jeton tiré au hasard par le SITE
 (le document n'en porte pas) ; refus `4xx` comme les contenus. La page d'aperçu est `noindex`, `no-store`, et répond 404 après expiration.
+
+### 4.6 Aperçu d'un produit non créé (`site_content_preview_family.v1`, Q18-062)
+
+Évaluateurs jumeaux `evaluate_family_preview`
+(`c0v2/python/c0_contracts_v2/content.py`) et `evaluateFamilyPreview` (`c0v2/ts/src/content.ts`), jeux `V2_FAMILY_PREVIEW`. Exemples inventés.
+
+#### 4.6.1 Objet
+
+L'opérateur voit « comme sur le site » un produit qu'il est en train de saisir. Rien n'est créé ni enregistré côté Factory ; le SITE ne
+publie rien, n'active rien, n'acquitte rien.
+
+#### 4.6.2 Enveloppe (jeu de clés exact)
+
+```text
+{ contract_version:"site_content_preview_family.v1", family:{…}, media:[…], generated_at_utc, expires_at_utc, payload_sha256 }
+```
+
+Octets canoniques C0, 1 Mio au plus. Empreinte `prodes.c0.site_content_preview_family.v1` (document sans `payload_sha256`). Signature avec la
+clé de publication, domaine `prodes.c0.sig.site_content_preview_family.v1`, contexte `{generated_at_utc, payload_sha256}`.
+
+#### 4.6.3 `family` (jeu de clés exact)
+
+| Clé | Valeur |
+|---|---|
+| `name` | texte, 200 au plus, **obligatoire** (sans désignation, le bouton attend) |
+| `description_short` | texte sur plusieurs lignes, 1000 au plus, ou `null` |
+| `description_long` | texte sur plusieurs lignes, 20 000 au plus, ou `null` |
+| `axes` | liste de `{axis_key, label}` (`label` 100 au plus), vide pour un produit simple |
+| `category_path` | liste de libellés (100 au plus chacun), de la racine à la rubrique ; vide pour « À classer » |
+| `image_main_sha256` | empreinte d'une image de `media`, ou `null` |
+| `characteristics` | liste de `{label, value}`, mêmes bornes que le catalogue, 200 au plus (Pastille, Teinte, Reflet compris) |
+| `delivery_delay` | texte, 120 au plus, ou `null` |
+| `documents` | liste de `{label, kind}` (`label` 200 au plus ; `kind` : `TECHNICAL_SHEET`, `NOTICE`, `OTHER`), 50 au plus ; des noms seuls, aucun fichier |
+| `items` | au moins 1 ; **l'ordre est celui de l'affichage** |
+
+Un texte non `null` n'est jamais vide ni fait d'espaces seuls ; une saisie vide s'envoie `null`.
+
+#### 4.6.4 Article
+
+Clés obligatoires : `variant_axes`, `media_refs`, `characteristics`. Clés facultatives : `pack`, `commercial_state` (absentes ou `null`
+quand elles ne sont pas saisies ; absente se lit `null`). Aucune autre clé.
+
+- `variant_axes` : objet, mêmes formes de clé et de valeur que `site_snapshot.v2` ; `{}` pour un produit simple. Une valeur absente s'écrit
+  `rv-none`, jamais un texte vide. Trois clés sont reconnues au mot exact par la fiche et s'envoient sous ce nom : `type` (valeurs `Produit` /
+  `Accessoire`), `accessoire`, `conditionnement`. Les autres clés sont libres. Aucune n'est gardée par le SITE ni rapprochée d'un axe publié.
+  **Aucune valeur n'est imposée** sur ces clés : un axe libre nommé « Type » ou « Accessoire » avec d'autres valeurs (« Pliant ») est accepté ; la
+  fiche ne met à part des accessoires que pour les articles dont `type` vaut `Accessoire`.
+- Règles du catalogue, mêmes noms : `axis_key` au format `AXIS_KEY` et uniques (`family.axes`) ; les clés de `variant_axes` sont exactement
+  celles de `axes` (`item.axes_match_family`) ; deux articles n'ont jamais la même combinaison (`family.combination_unique`).
+- `media_refs` : empreintes d'images de `media`, dans l'ordre d'affichage.
+- `characteristics` : comme la famille ; liste vide permise.
+- `pack` : `{paid_units, free_units}` comme au catalogue. `commercial_state` : `on_request` ou `unavailable`.
+
+Le SITE fabrique ses clés locales d'article (`apercu-1`…) ; il ne les affiche pas, ne les met ni dans l'adresse ni dans une mesure.
+
+#### 4.6.5 Images
+
+`media` : liste de `{sha256, mime, size}` sans doublon, `mime` `image/png`, `image/jpeg` ou `image/webp`, `size` de 1 à 20 Mio. Toute empreinte
+citée par `family` ou un article est dans `media`, et **toute entrée de `media` est citée** (la route d'image ne sert que ces empreintes).
+
+`sha256`, `mime` et `size` décrivent **les octets envoyés** (le dérivé public), jamais l'original, qui ne quitte pas la Factory (un original
+TIFF, GIF ou de plus de 20 Mio passe par son dérivé). La Factory fabrique le dérivé avant l'envoi ; si une image n'est pas prête, elle le dit à
+l'opérateur et n'envoie rien.
+
+La Factory envoie chaque image absente du SITE **avant** le document, par la route signée existante `PUT /api/site/publish/media/{sha256}`.
+Elle est servie seulement par `/apercu/<preview_id>/media/<sha>`, pour les empreintes du document et tant que l'aperçu vit.
+
+#### 4.6.6 Schéma fermé
+
+Comme partout en C0, chaque objet a son jeu de clés exact : une clé inconnue est refusée. Le format ne contient ni prix, ni clé publique, ni
+référence, ni slug, ni fournisseur : il n'y a pas de liste d'interdits à part. La Factory construit le document à partir des seuls champs
+ci-dessus, jamais en retirant des champs d'un objet plus riche.
+
+#### 4.6.7 Étapes et codes (ceux de §4.5, aucun code nouveau)
+
+Ordre : `parse`, `canonical`, `version`, `shape`, `semantic`, `integrity`, `signature`, `expiry`.
+
+| Cas | Étape | Code | `detail.rules` |
+|---|---|---|---|
+| Plus de 1 Mio, à la route | avant l'évaluateur | réponse 413 `BODY_TOO_LARGE` (transport) | |
+| Plus de 1 Mio (évaluateur seul, jeux communs), JSON illisible | parse | `PAYLOAD_MALFORMED` | |
+| Octets non canoniques | canonical | `INTEGRITY_MISMATCH` | |
+| Version inconnue, SITE antérieur | version | `SCHEMA_UNSUPPORTED` | |
+| Clé en trop ou manquante, valeur hors borne, `items` vide | shape | `CONTENT_INVALID` | `envelope.keys`, `family.keys`, `family.<clé>`, `item.keys`, `item.<clé>`, `media.<clé>` |
+| Axes non concordants, combinaison en double | shape | `CONTENT_INVALID` | `family.axes`, `item.axes_match_family`, `family.combination_unique` |
+| Image citée hors `media`, entrée non citée, doublon | shape | `CONTENT_INVALID` | `media.unlisted`, `media.unused`, `media.duplicate` |
+| Image de `media` que le SITE n'a pas (même empreinte **et** même taille) | semantic | `REFERENCE_MISSING` | |
+| Empreinte fausse | integrity | `INTEGRITY_MISMATCH` | |
+| Signature ou clé fausse | signature | `SIGNATURE_INVALID` | |
+| Expiré, ou expiration à plus de 30 min de l'horloge du SITE | expiry | `PREVIEW_EXPIRED` | |
+
+L'évaluateur (jumeaux Python et TypeScript) reçoit en entrée la liste des images détenues `{sha256, size}` : les jeux communs la portent.
+Le type servi est celui du document (celui gardé avec l'image n'est qu'indicatif).
+
+Accepté : `PREVIEW_VALID` ; réponse comme en §4.5 (`{accepted:true, outcome:"PREVIEW_STORED", path:"/apercu/<preview_id>", expires_at_utc}`).
+Au-delà de 1 Mio, la Factory le voit avant d'envoyer et le dit à l'opérateur ; elle ne tronque jamais la liste des articles.
+
+#### 4.6.8 Transport, vie, affichage
+
+La durée de 30 minutes au plus est celle, existante, de `site_content_preview.v2` (§4.5), reprise telle quelle : aucune règle nouvelle. Les types
+d'image et les 20 Mio viennent d'une cause technique (le SITE n'affiche pas un TIFF ; incident d'un fichier de 26 Mo le 18/12).
+
+Même route que l'aperçu de page, `POST /api/site/content/preview` ; le SITE choisit selon `contract_version`. Aucun retrait actif : 404 après
+expiration. Page `noindex`, `no-store` (route d'image comprise), bandeau « Aperçu : produit non publié », jamais au plan du site. Aucun prix,
+aucun « dès », aucun palier, aucun panier ni devis, aucun PDF sur cette page (la fiche PDF d'aperçu est un document à part, §4.7), aucun JSON-LD, aucun lien vers une fiche.
+
+#### 4.6.9 Jeux communs
+
+Acceptés : minimal (produit simple, sans image ni texte), complet (variantes, images, pack, état commercial). Refusés : clé inconnue, `items` vide, `name` vide,
+image non listée, image non citée, image absente du SITE, version inconnue, plus de 1 Mio, empreinte fausse, signature fausse, expiré,
+expiration trop longue, axes non concordants, combinaison en double, doublon dans `media`, type d'image interdit, taille différente de
+celle détenue, texte fait seulement d'espaces. Acceptés aussi : axe libre `type` à d'autres valeurs, famille à accessoires (`type`, `accessoire`, `rv-none`) et famille à conditionnement.
+
+#### 4.6.10 Limites et pose
+
+- Les images envoyées restent dans la base du SITE (aucune purge en v1) : dette à inscrire au registre.
+- Aucune migration côté SITE d'après l'étude (même table d'aperçu) : à confirmer au code du SITE.
+- L'ordre des valeurs suit l'ordre des articles envoyés. Le catalogue publié trie les articles par clé publique : cet ordre **ne sera pas
+  reproduit** après publication.
+- `pack` est accepté et n'est pas affiché sur la fiche (comme en ligne).
+- Pose : SITE d'abord, puis Factory.
+
+### 4.7 Fiche PDF d'un produit en préparation (`site_content_preview_family_pdf.v1`, Q18-012)
+
+La fiche PDF d'aperçu est dessinée par le SITE, avec le même moteur que sa fiche PDF : la Factory la relaie et ne la dessine plus
+elle-même. Rien n'est publié, rien n'est acquitté, aucun prix ni identifiant n'est inventé. Évaluateurs jumeaux
+`evaluate_family_pdf_preview` et `evaluateFamilyPdfPreview`, jeux `V2_FAMILY_PDF`.
+
+**Document** : les clés du §4.6 (mêmes règles) **plus** `pdf_layout`, objet obligatoire (jamais `null`) aux cinq clés et règles du §4
+(`pdf_layout.keys`, `pdf_layout.<clé>`) : la mise en page que l'opérateur regarde, réglage en cours compris. `retention_days` n'a pas
+d'effet ici : rien n'est gardé au-delà de l'aperçu. Empreinte `prodes.c0.site_content_preview_family_pdf.v1`, signature
+`prodes.c0.sig.site_content_preview_family_pdf.v1`, contexte `{generated_at_utc, payload_sha256}`, clé de publication.
+
+**Prix** (dans ce document seulement ; le §4.6 les refuse) : un article peut porter `price_windows`, liste de
+`{quantity_min, quantity_max, unit_amount, valid_from_utc, valid_until_utc}` : les fenêtres de prix de vente que le Calculateur a déjà
+données, ni saisies ni recalculées. `quantity_min` ≥ 1 ; `quantity_max` `null` ou ≥ `quantity_min` ; `unit_amount` montant C0 > 0, en
+euros hors taxes ; `valid_until_utc` `null` ou postérieur à `valid_from_utc` (règle `item.price_windows`). Un article `on_request` ou
+`unavailable` n'en porte aucune (`item.commercial_state_windows`). Le SITE montre les fenêtres valables à l'instant où il dessine le PDF
+(`valid_from_utc` compris, `valid_until_utc` exclu), dans l'ordre reçu ; clé absente ou aucune fenêtre valable : aucun prix.
+
+**Étapes, codes, transport** : ceux du §4.6 (même route `POST`, 1 Mio, images envoyées avant le document, 30 minutes au plus). Réponse
+`{accepted:true, outcome:"PREVIEW_STORED", path:"/apercu/<preview_id>/pdf", expires_at_utc}` ; `GET path` répond `application/pdf`,
+`no-store`, `noindex`, et 404 après expiration. Aucun fichier PDF n'est gardé. Une fiche qui ne se dessine pas répond une erreur : la
+Factory le dit, sans se rabattre sur un dessin à elle. La Factory lit le PDF côté serveur et le sert sous sa propre route.
+
+**Contenu servi** : le SITE ne lit que `shop.legal_notice` de son contenu ; le contact vient de `pdf_layout.contact`. Aucun catalogue.
+Pose : SITE d'abord.
 
 ## 5. Jeux d'essai
 

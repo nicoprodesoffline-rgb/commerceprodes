@@ -105,3 +105,34 @@ Ouvert / fermé : bases de recette, serveurs locaux, essais de navigateur et fic
 - **Limite** : 30 écritures acceptées par compte en 10 minutes. Un refus de validation ne compte pas, puisqu'il ne coûte rien au serveur. La limite par adresse réseau, commune aux gestes du compte, reste en place.
 - **Retrait** : « Retirer » demande une confirmation dans la page, avec « Annuler ». Les messages d'enregistrement et de refus s'affichent près du formulaire ou de l'adresse concernés.
 - **Non couvert** : la validité postale d'une adresse, l'existence d'une entreprise, un numéro SIRET à l'inscription le partage par organisme, et une adresse « par défaut » choisie par le client : le formulaire reprend la première adresse de livraison du carnet.
+
+## Fermer son compte (cercle C, PR 8)
+
+- **Ouverture** : `SITE_ACCOUNT_ERASURE_ENABLED=1`, en plus de `SITE_ACCOUNTS_ENABLED=1`. Éteint : la rubrique « Fermer mon compte » n'apparaît pas, `POST /api/compte/effacer` et le suivi répondent 404, et les deux routes de la Factory aussi, avant toute ouverture de base ou de trousseau (404, qu'elle lit « pas encore »). Les ordres déjà enregistrés restent, sans accusé, jusqu'à la réouverture.
+- **Réauthentification** : session confirmée, mot de passe actuel revérifié par BetterAuth, et code de l'application (ou code de secours) quand la deuxième preuve est active. Un refus ne touche à rien.
+- **Au clic, une seule transaction** (migration `032_site_account_erasure.sql`) :
+  - les demandes de même e-mail confirmé se rattachent d'abord (règle de « Mes demandes »), même jamais ouvertes dans le compte ;
+  - leurs références entrent dans un ordre `AE-AAAA-NNNNNN` (`site_account_erasure`), triées dans l'ordre des octets, 500 au plus par ordre ;
+  - leurs coordonnées, adresses, références du client et PDF sont effacés sur le site (`site_erase_request`) ; numéros, lignes et montants restent ;
+  - le compte est supprimé avec tout ce qui lui est rattaché : sessions de tous les appareils, mot de passe, deuxième preuve, liens, messages, panier du compte, carnet (coordonnées et adresses), rattachements, preuves en attente ; le brouillon du navigateur qui appartenait au compte est oublié, comme à la déconnexion ;
+  - les fichiers privés des messages du compte et des accusés de ses demandes, écrits en mode fichier même si le site est passé depuis au mode gardé, entrent par leur seul nom dans une file durable (`site_account_erasure_file`). Ils sont supprimés après la validation, et une suppression refusée se reprend au geste suivant : rien n'est perdu ni oublié.
+- **Suivi** : un lien privé `/compte/effacement#suivi=…` est donné une fois, au clic ; seule son empreinte est gardée. Il dit « effacement en cours » jusqu'à l'accusé de la Factory pour tous les ordres, puis « effacement effectué ».
+Un compte sans aucune demande est effacé par le site sans émettre d'ordre. « Sans aucune demande » : aucune demande n'est liée
+au compte, y compris une demande encore dans la boîte d'envoi et non lue ; la vérification se fait dans la même transaction que
+la suppression, et la clôture du compte n'attend alors aucun accusé.
+
+Son message de fin est alors la phrase courte « Votre compte PRODES est effacé. » (texte du site, pas celui réglé dans la Factory, qui parle des demandes).
+
+- **Factory** (contrat `site_account_erasure.v1`, jeux partagés recopiés à l'octet dans `lib/site-accounts/fixtures/site_account_erasure_v1`, empreintes dans `SHA256SUMS`) : `GET /api/site/accounts/erasures` (portée `site_accounts.erasures_read`) donne les 100 premiers ordres sans accusé ; `POST /api/site/accounts/erasures/ack` (portée `site_accounts.erasures_ack`) ferme un ordre. Mêmes signatures et même trousseau que les routes des demandes (`PRODES_SITE_REQUESTS_KEYRING_PATH`), réponse signée par la clé d'accusé du site, sans quoi aucun 200 ne part. Le même accusé renvoyé est accepté de nouveau ; un autre accusé pour un ordre fermé est refusé (409). Un ordre ne se réécrit ni ne se supprime.
+- **Message « effacement effectué »** (reco d'EC, en attente de l'Owner) : seule l'adresse est gardée, à part (`site_account_erasure_notice`), jusqu'à l'accusé et au plus sept jours. À l'accusé, en mode fichier, le message est écrit avec le texte `erased` réglé dans la Factory (sinon celui du site), puis l'adresse est supprimée ; le fichier du message entre dans la file, dû à la fin des sept jours. En mode gardé, rien n'est écrit et l'adresse est supprimée. Les accusés d'un même effacement passent un par un : le dernier écrit le message une seule fois. Passé sept jours, l'adresse est oubliée par l'entretien, repris à chaque geste de l'effacement et à chaque relève des événements par la Factory ; sans aucun de ces gestes, elle attend le suivant : le site n'a pas de tâche planifiée, la relève de la Factory en tient lieu tant qu'elle tourne. Ne rien garder : retirer la table et son appel `keepAddressForNotice`.
+- **Non couvert** : aucun e-mail ne part (B) ; le test de schéma exige que toute table rattachée à un compte, panier et carnet compris, s'efface avec lui ; les messages libres envoyés avec la même adresse ne sont pas rattachés au compte et gardent leur durée de 30 jours ; les sauvegardes de la base ne sont pas effacées.
+
+## Purge des comptes inactifs (migration `034_site_account_purge.sql`)
+
+- **Comptes confirmés : aucun effacement possible aujourd'hui** : le site n'a pas d'envoi réel. Un message écrit en fichier n'est pas un préavis reçu. Sans transport passé par l'appelant, la fonction n'écrit ni n'efface rien, même allumée et avec `--apply`.
+- **Ouverture** : `SITE_ACCOUNT_PURGE_ENABLED=1`, en plus des comptes et de la fermeture de compte ouverts.
+- **Inactif** (définition technique par défaut) : ni création, ni connexion, ni session, ni demande ou commande rattachée ou faite avec l'adresse confirmée, depuis 1 095 jours.
+- **Préavis** : 30 jours avant, un message qui donne la date ; sa preuve d'envoi est l'heure rendue par le transport. Un seul par activité ; toute connexion ou demande l'annule.
+- **Effacement** : 30 jours au moins après l'envoi prouvé, par le même chemin que la fermeture par le client (ordre pour la Factory compris).
+- **Jamais confirmés** : effacés 30 jours après l'inscription, sans préavis ni e-mail, avec `--apply` et la purge ouverte ; une confirmation avant ce délai les en sort. **Garde** : seulement si l'appelant fournit le transport réel (le site peut alors envoyer le lien de confirmation) ; sans lui, essai à blanc seulement, et le journal le dit. Il faut en plus, pour cette inscription, un lien dont l'envoi est prouvé depuis 30 jours (migration `035_site_account_confirm_delivery.sql`) : l'envoi réel, quand il existera, devra appeler `recordConfirmationDelivery`.
+- **Lancement** : `npm run accounts:purge` liste des identifiants de compte et des compteurs. Aucune tâche planifiée.

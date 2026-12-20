@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { codeMessage, reportCodes } from "@/components/site/codes";
 import { ReceiptDetails } from "@/components/checkout/receipt-details";
+import { ReceiptAmounts } from "@/components/checkout/receipt-amounts";
 import { money } from "@/components/site/format";
 import type { Outcome } from "@/components/checkout/submit";
 
@@ -12,7 +13,11 @@ import type { Outcome } from "@/components/checkout/submit";
  * — le code n'est conservé nulle part par le site, ni dans le panier ni dans le stockage du navigateur. Le lien
  * place le code après `#` : il n'est jamais transmis au serveur dans l'adresse de la page.
  */
-export function ResultPanel({ outcome, onRetry, cartKept = false, cartOrderable = true }: { outcome: Outcome; onRetry?: () => void; cartKept?: boolean; cartOrderable?: boolean }) {
+/**
+ * `devisASigner` (Q18-045) : commande d'une collectivité, état « Devis à signer » (fiche, mot pour mot) au lieu de « nous vous recontactons pour la confirmer ».
+ * « En attente de votre devis signé » n'est affiché qu'une fois le courrier réellement émis : pas ici. Le reçu consulté plus tard ne le sait pas (type non enregistré).
+ */
+export function ResultPanel({ outcome, onRetry, cartKept = false, cartOrderable = true, devisASigner = false }: { outcome: Outcome; onRetry?: () => void; cartKept?: boolean; cartOrderable?: boolean; devisASigner?: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => heading.current?.focus(), [outcome]);
@@ -34,17 +39,14 @@ export function ResultPanel({ outcome, onRetry, cartKept = false, cartOrderable 
           Référence : <span className="break-all font-mono font-semibold" data-testid="receipt-ref">{outcome.ref}</span>
         </p>
         {outcome.number && <p className="mt-1">Numéro : <span className="font-mono font-semibold" data-testid="receipt-number">{outcome.number}</span></p>}
-        {outcome.amounts && (
-          <p className="mt-1 text-sm" data-testid="receipt-amounts">
-            Total hors taxes {money(outcome.amounts.total_ht)} · TVA {money(outcome.amounts.total_tva)} · <strong>Total toutes taxes comprises {money(outcome.amounts.total_ttc)}</strong>
-            {outcome.amounts.excludes_quote_lines ? " (hors lignes sur devis)" : ""}
-          </p>
-        )}
-        {outcome.delivery && outcome.delivery.option === "rendez_vous" && <p className="mt-1 text-sm" data-testid="receipt-delivery">{outcome.delivery.label} : {money(outcome.delivery.amount_ht)} HT.</p>}
+        {outcome.amounts && <ReceiptAmounts amounts={outcome.amounts} delivery={outcome.delivery} lines={outcome.receipt?.lines ?? []} totalAmount={outcome.receipt?.total_amount} />}
+        {!outcome.amounts && outcome.delivery && outcome.delivery.option === "rendez_vous" && <p className="mt-1 text-sm" data-testid="receipt-delivery">{outcome.delivery.label} : {money(outcome.delivery.amount_ht)} HT.</p>}
         <p className="mt-1 text-sm text-ink-2">
           {message ? "Votre message est enregistré ; nous vous répondons rapidement."
             : quote
             ? "Votre demande est enregistrée ; nous vous répondons rapidement."
+            : devisASigner
+            ? "Devis à signer"
             : "Commande enregistrée ; nous vous recontactons pour la confirmer."}
           {outcome.replay ? " (Demande déjà reçue : même référence, rien n'a été enregistré deux fois.)" : ""}
         </p>

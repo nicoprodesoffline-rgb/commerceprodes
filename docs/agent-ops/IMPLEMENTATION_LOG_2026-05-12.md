@@ -51,7 +51,7 @@ Merge after:
 - JSON/settings checks pass
 - secret scan passes
 - review pack is generated
-- Nico accepts the baseline tooling caveat around `pnpm`/worktree dependencies
+- Owner accepts the baseline tooling caveat around `pnpm`/worktree dependencies
 
 ## Verification In Worktree
 

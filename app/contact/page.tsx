@@ -1,17 +1,21 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { turnstileSiteKey } from "@/lib/site-accounts/turnstile";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+import { telHref } from "@/components/site/format";
 import { getShopSettings } from "@/lib/site-shop/source";
 import { PageSections } from "@/components/content/sections";
-import { publishedAt } from "@/components/content/published-page";
+import { publishedAt, fixedPageMetadata } from "@/components/content/published-page";
 import { catalogForPage } from "@/lib/site-catalog/page";
 import { MaintenanceClosed } from "@/components/layout/maintenance-banner";
 import { MessageForm, type AboutProduct } from "@/components/contact/message-form";
+import "@/components/checkout/transaction.css";
 
-export const metadata: Metadata = { title: "Nous contacter" };
+export const generateMetadata = (): Promise<Metadata> => fixedPageMetadata("/contact", { title: "Nous contacter" });
 
 /**
- * Contact (V-E11, cercle 5 ligne 5.10) : présentation, horaires validés (C5) et le formulaire « Nous écrire », unique : coordonnées, message, et le produit concerné quand on vient d'une fiche
+ * Contact (V-E11, cercle 5 ligne 5.10 ; gabarit V5 03 UX-C17) : intro, horaires validés (C5) et le formulaire « Nous écrire », unique : coordonnées, message, et le produit concerné quand on vient d'une fiche
  * (`?produit=<adresse de la famille>`, cherchée dans le catalogue servi). Aucun téléphone, aucune adresse e-mail, aucune adresse postale en dur : les coordonnées sont pilotées depuis la Factory (S4).
  */
 export const dynamic = "force-dynamic";
@@ -26,37 +30,36 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
     if (family !== null) about = { label: family.name, url: `/famille/${family.slug}`, public_item_key: null };
   }
   const edited = await publishedAt("/contact");   // cercle 3, 3.24 : le texte de contact publié par la Factory, au-dessus des coordonnées des réglages
+  // Gabarit V5 (03 UX-C17) : intro, formulaire à gauche, encadré « Contact PRODES » à droite (empilés sur téléphone). Coordonnées : réglages publiés seulement, en texte.
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-4">
       <Breadcrumbs items={[{ label: "Accueil", href: "/" }, { label: "Nous contacter" }]} />
-      <h1 className="text-2xl font-semibold">Nous contacter</h1>
-      {edited && <PageSections page={{ ...edited, sections: edited.sections.filter(s => s.type !== "hero") }} catalog={await catalogForPage()} />}
-      <section className="space-y-3 rounded-[14px] border border-line bg-white p-5" aria-labelledby="presentation">
-        <h2 id="presentation" className="text-lg font-semibold">PRODES</h2>
-        <p className="text-ink-2">Au service des collectivités : mobilier, signalisation et équipements pour les organismes publics.</p>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-ink-3">Horaires</dt>
-          <dd>{shop.openingHours}</dd>
-          <dt className="text-ink-3">Livraison</dt>
-          <dd>{shop.deliveryNotice}</dd>
-          {shop.phone && <><dt className="text-ink-3">Téléphone</dt><dd data-testid="shop-phone">{shop.phone}</dd></>}
-          {shop.email && <><dt className="text-ink-3">E-mail</dt><dd data-testid="shop-email">{shop.email}</dd></>}
-          {shop.address && <><dt className="text-ink-3">Adresse</dt><dd className="whitespace-pre-line" data-testid="shop-address">{shop.address}</dd></>}
-        </dl>
-      </section>
-      <section className="space-y-3 rounded-[14px] border border-line bg-white p-5" aria-labelledby="nous-ecrire-h">
-        <h2 id="nous-ecrire-h" className="text-lg font-semibold">Nous écrire</h2>
-        <p className="text-ink-2">Une question, un prix, un produit ? Écrivez-nous : nous vous répondons rapidement.</p>
-        {shop.maintenance.active ? <MaintenanceClosed message={shop.maintenance.message} /> : <MessageForm product={about} />}
-      </section>
-      <section className="space-y-3 rounded-[14px] bg-surface p-5" aria-labelledby="devis-contact">
-        <h2 id="devis-contact" className="text-lg font-semibold">Un devis pour plusieurs produits ?</h2>
-        <p className="text-ink-2">Ajoutez les produits qui vous intéressent à votre panier, puis demandez votre devis : vous indiquez vos coordonnées et votre message.</p>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/recherche" className="inline-flex h-[44px] items-center rounded-[9px] bg-brand hover:bg-brand-dark px-5 font-medium text-white">Voir le catalogue</Link>
-          <Link href="/devis" className="inline-flex h-[44px] items-center rounded-[9px] border border-line-strong bg-white px-5 font-medium hover:bg-surface">Demander un devis</Link>
+      <div className="tx">
+        <div className="quote-intro-v4">
+          <span className="overline">À votre écoute</span>
+          <h1>Comment pouvons-nous vous aider ?</h1>
+          <p>Une question sur un produit, un projet ou votre commande ? Écrivez-nous.</p>
         </div>
-      </section>
+        {edited && <div className="mb-6"><PageSections page={{ ...edited, sections: edited.sections.filter(s => s.type !== "hero") }} catalog={await catalogForPage()} /></div>}
+        <div className="quote-v4-layout">
+          {shop.maintenance.active ? <div className="v4-form"><MaintenanceClosed message={shop.maintenance.message} /></div> : <MessageForm product={about} siteKey={turnstileSiteKey(process.env)} nonce={(await headers()).get("x-nonce") ?? undefined} />}
+          <aside className="quote-v4-aside" aria-labelledby="contact-prodes">
+            <h2 id="contact-prodes">Contact PRODES</h2>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              {shop.phone && <><dt className="text-ink-3">Téléphone</dt><dd className="font-semibold" data-testid="shop-phone"><a href={telHref(shop.phone)} className="inline-flex min-h-11 items-center underline">{shop.phone}</a></dd></>}
+              {shop.openingHours && <><dt className="text-ink-3">Horaires</dt><dd>{shop.openingHours}</dd></>}
+              {shop.email && <><dt className="text-ink-3">E-mail</dt><dd className="break-all" data-testid="shop-email">{shop.email}</dd></>}
+              {shop.address && <><dt className="text-ink-3">Adresse</dt><dd className="whitespace-pre-line" data-testid="shop-address">{shop.address}</dd></>}
+              {shop.deliveryNotice && <><dt className="text-ink-3">Livraison</dt><dd>{shop.deliveryNotice}</dd></>}
+            </dl>
+            <div className="quote-help">
+              <span>Un projet avec plusieurs produits ?</span>
+              {/* P2-1 PARCOURS : pas de lien vers /devis depuis le contact (/devis renvoie au contact sans article : boucle). */}
+              <Link href="/catalogue" className="v4-text-link">Un devis pour des articles du catalogue →</Link>
+            </div>
+          </aside>
+        </div>
+      </div>
     </div>
   );
 }

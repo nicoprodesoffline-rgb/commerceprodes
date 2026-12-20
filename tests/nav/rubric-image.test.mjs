@@ -33,10 +33,12 @@ test("aucune image choisie et aucune famille illustrée : pas d'image", () => {
   assert.equal(rubricImage(null, []), null);
 });
 
-test("la page de la rubrique et l'accueil prennent l'image par la même fonction, sur les familles rangées par orderRubric", () => {
-  for (const file of ["app/categorie/[key]/page.tsx", "app/page.tsx"]) {
+test("la page de la rubrique range les familles par orderRubric, sans illustration sous le titre (arbitrage a-8febc3) ; l'accueil n'emprunte plus d'image de famille", () => {
+  // V5, 01 UX-C03 §5 : l'index « Explorer le catalogue » de l'accueil n'a pas d'image par univers ; l'accueil ne calcule plus d'image de rubrique (accord EC du 13/12).
+  // Arbitrage a-8febc3 de l'Owner (14/12) : l'illustration sous le titre de la rubrique est retirée ; rubricImage n'y est plus appelée (tests/nav/l4-catalogue.test.mjs).
+  for (const file of ["app/categorie/[key]/page.tsx"]) {
     const source = readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
-    assert.match(source, /rubricImage\(/, `${file} appelle rubricImage`);
+    assert.doesNotMatch(source, /rubricImage\(/, `${file} n'affiche plus d'image de rubrique`);
     assert.match(source, /orderRubric\(/, `${file} range les familles dans l'ordre de la rubrique`);
   }
   const home = readFileSync(new URL("../../app/page.tsx", import.meta.url), "utf8");

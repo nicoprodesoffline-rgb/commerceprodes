@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { EditablePage, publishedAt } from "@/components/content/published-page";
+import { EditablePage, publishedAt, fixedPageMetadata } from "@/components/content/published-page";
 
 // Provisoire : page exclue des moteurs de recherche tant que son texte n'est pas celui du propriétaire.
-export const metadata: Metadata = { title: "Conditions générales de vente", robots: { index: false, follow: false } };
+export const generateMetadata = (): Promise<Metadata> => fixedPageMetadata("/conditions-generales-de-vente", { title: "Conditions générales de vente", robots: { index: false, follow: false } });
 
 /**
  * Cercle 5, 5.14 : les conditions générales de vente, page éditable comme les autres (contenu v2). Tant que le propriétaire n'a pas fourni le texte, un texte d'attente, écrit comme tel :

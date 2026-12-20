@@ -68,7 +68,7 @@
     },
     "transport": {
       "key_id": "c0-test-publish-02",
-      "signature": "e68d952b0aeff947b9b8d20c11a378bef4a6fc6ce2fa202fe24acdb21868b8cf"
+      "signature": "9ae7891be59f6f9a5a4f773a01222b72c1107f82ea332e5d5d5b0d61f2c41182"
     }
   },
   "notes": "A category image is a declared media, like a family image.",

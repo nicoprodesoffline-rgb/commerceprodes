@@ -1,0 +1,25 @@
+{
+  "case_id": "V2_CONTENT.tagline_120_code_points",
+  "data_label": "STAGING_FIXTURE",
+  "function": "evaluate_content",
+  "input": {
+    "ack_key_id": "c0-test-ack-01",
+    "active": null,
+    "catalogue": {
+      "$doc": "documents/V2_CATALOGUE/snapshot_v2_ready.json"
+    },
+    "content": {
+      "$bytes": "documents/V2_CONTENT/content_tagline_120_code_points.json"
+    },
+    "keyring": {
+      "$doc": "keys/test_keyring.json"
+    },
+    "now_utc": "2026-11-17T07:00:00Z",
+    "transport": {
+      "key_id": "c0-test-publish-02",
+      "signature": "54e4aab815d0da726826e00d90239eaddaf98532c4ffa989961819680e966ed3"
+    }
+  },
+  "notes": "A tagline of 120 code points is the longest admitted.",
+  "scenario": "V2_CONTENT"
+}

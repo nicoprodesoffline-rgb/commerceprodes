@@ -29,7 +29,7 @@ const { fullFlow, loadCase, newPool, resetDb } = await import("../bc2/helpers.mj
 const BASE = `http://127.0.0.1:${PORT}`;
 const NOTICE = "Commande enregistrée ; nous vous recontactons pour la confirmer.";
 const NO_TEST_WORDING = /fictiv|de test|aucun paiement/i;
-const CONTACT = { organisation_name: "STAGING_FIXTURE Organisation test", contact_name: "STAGING_FIXTURE Contact test", email: "test@example.invalid" };
+const CONTACT = { organisation_name: "STAGING_FIXTURE Organisation test", contact_name: "STAGING_FIXTURE Contact test", email: "test@example.invalid", phone: "04 00 00 00 00" };
 let browser, server, pool, exited = false, fixture;
 const contexts = new Set();
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -141,12 +141,15 @@ async function add(page, family, quantity = 1, item = family.items[0]) {
   assert.equal(await button.evaluate((el) => el === document.activeElement), true, "focus rendu à l'ajout");
 }
 async function cart(page) {
-  await activateKey(page, page.getByTestId("cart-button"));
+  // En-tête réduit au défilement à 390 px (V5 UX-C02) → le panier s'ouvre par la barre du bas, toujours affichée, au lieu du bouton de l'en-tête.
+  await activateKey(page, page.getByTestId("bottom-nav").getByRole("link", { name: /^Panier/ }));
   await page.getByTestId("cart-drawer").waitFor({ state: "visible" });
   await activateKey(page, page.getByTestId("cart-drawer").getByRole("link", { name: "Voir le panier complet" }));
   await page.getByTestId("go-quote").waitFor();
   await fits(page, "panier");
 }
+// Pendant « Vérification des prix… » le bouton est grisé : on attend la fin avant de juger qu'il n'est pas bloqué (échec après 10 s sinon).
+const priced = (page) => page.waitForFunction(() => document.querySelector('[data-testid="submit"]')?.disabled === false, null, { timeout: 10_000 });
 async function contact(page) {
   for (const [field, value] of Object.entries(CONTACT)) await typeKey(page, page.locator(`#f-${field}`), value);
 }
@@ -156,9 +159,10 @@ async function orderInfo(page) {
   // Idempotent : après un refus, le formulaire garde ses choix (la case des conditions ne doit pas être décochée en la rejouant).
   for (const id of ["#f-payment-cheque", "#f-terms"]) if (!(await page.locator(id).isChecked())) await activateKey(page, page.locator(id), "Space");
 }
+// Q18-040 (décision Owner) : plus de seconde case de confirmation ; confirmer = renseigner les informations obligatoires, CGV comprises.
 async function confirm(page) {
   await orderInfo(page);
-  await activateKey(page, page.getByTestId("order-confirm"), "Space");
+  assert.equal(await page.getByTestId("order-confirm").count(), 0, "plus de seconde case de confirmation");
 }
 async function send(page, mode) {
   const response = page.waitForResponse((r) => r.url() === `${BASE}/api/site/${mode}` && r.request().method() === "POST");
@@ -187,7 +191,7 @@ async function checkStored(page, receipt) {
     assert.ok(text.includes(shortOf(line.public_item_key)), "référence courte affichée (D6)");
     assert.ok(!text.includes(line.public_item_key), "la clé longue n'est pas affichée");
     assert.equal(await row.locator("td").first().getAttribute("data-key"), line.public_item_key, "la clé longue reste en donnée");
-    assert.equal(await row.locator("td").nth(2).innerText(), String(line.quantity));
+    assert.equal(await row.locator("td").nth(1).innerText(), String(line.quantity));
     for (const value of Object.values(line.variant_axes)) assert.ok(text.toLowerCase().includes(value.toLowerCase()));
     if (line.unit_amount) {
       assert.ok(text.includes(amount(line.unit_amount)), "prix enregistré");
@@ -260,7 +264,7 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     assert.equal(await count("site_quote_request"), 1);
     await lookup(page, created);
     await cart(page);
-    await activateKey(page, page.getByRole("button", { name: /^Retirer/ }).first());
+    await activateKey(page, page.getByRole("button", { name: /^Supprimer/ }).first());
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="cart-line"]').length === 1);
     await page.getByTestId("go-quote").waitFor();
     await fits(page, "panier après retrait");
@@ -273,7 +277,16 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     await activateKey(page, page.getByTestId("go-order"));
     await page.getByTestId("submit").waitFor();
     assert.doesNotMatch(await page.locator("main").innerText(), NO_TEST_WORDING, "la page de commande ne parle ni de test ni de coordonnées fictives");
-    assert.equal(await page.getByTestId("submit").isDisabled(), true);
+    // 58c25a35 (Q18-035/040 : seconde case retirée) → « Confirmer » n'est plus grisé avant saisie ; un envoi vide doit montrer les erreurs sans rien envoyer.
+    await priced(page);
+    let early = 0;
+    const counter = (request) => { if (request.method() === "POST" && request.url() === `${BASE}/api/site/order`) early++; };
+    page.on("request", counter);
+    await activateKey(page, page.getByTestId("submit"));
+    await page.getByTestId("error-summary").waitFor();
+    assert.equal(early, 0, "aucun envoi sans coordonnées, adresse, règlement ni conditions de vente");
+    assert.equal(await count("site_order"), 0);
+    page.off("request", counter);
     await fits(page, "commande");
     await contact(page);
     await confirm(page);
@@ -352,7 +365,9 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     await lookup(page, created);
   });
 
-  for (const mode of ["order", "quote"]) test(`catalogue changé avant l'envoi ${mode} : refus réel et vérification obligatoire`, async () => {
+  // Q18-035 (décision Owner), mis à jour sans exécution ; validé au gate PC du 23/12. Avant : refus CART_STALE/CATALOG_CHANGED et bandeau
+  // « J'ai vérifié les nouveaux prix ». Désormais : envoi accepté sur la génération servie, montants du serveur (ceux du navigateur ignorés) affichés.
+  for (const mode of ["order", "quote"]) test(`catalogue changé avant l'envoi ${mode} : accepté au prix du serveur, total serveur affiché, aucun bandeau`, async () => {
     await resetDb();
     const identity = await activate("F_IDENTITY.activate_gen_a");
     await installCommerce();
@@ -363,23 +378,23 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     await page.getByTestId("submit").waitFor();
     await contact(page);
     if (mode === "order") await confirm(page);
-    await activate("F_IDENTITY.activate_gen_b_same_keys");
-    const response = page.waitForResponse((r) => r.url() === `${BASE}/api/site/${mode}` && r.request().method() === "POST");
-    await activateKey(page, page.getByTestId("submit"));
-    const refusal = await (await response).json();
-    assert.ok(refusal.error_codes.some((c) => ["CART_STALE", "CATALOG_CHANGED"].includes(c)));
-    await page.getByTestId("cart-generation-changed").waitFor();
-    assert.equal(await page.getByTestId("submit").isDisabled(), true);
-    assert.match(await page.locator("main").innerText(), /vérifiez|Vérifiez/);
-    assert.equal(await count("site_order"), 0);
-    assert.equal(await count("site_quote_request"), 0);
+    const genB = await activate("F_IDENTITY.activate_gen_b_same_keys");
+    // 58c25a35 → plus de bandeau : les prix se revérifient seuls ; on attend la fin de « Vérification des prix… » avant de lire le bouton.
+    await priced(page);
+    assert.equal(await page.getByTestId("submit").isDisabled(), false, "aucun blocage côté navigateur");
+    const created = await send(page, mode);   // 200, reçu affiché ; checkStored : lignes et total du reçu SERVEUR à l'écran
+    if (mode === "order" || created.receipt.catalogue_sequence !== null) assert.equal(created.receipt.catalogue_sequence, genB.catalogue_sequence, "génération servie");
+    if (created.amounts && (await page.getByTestId("receipt-amounts").count()) > 0) {
+      assert.ok((await page.getByTestId("receipt-amounts").innerText()).replace(/\s/g, " ").includes(amount(created.amounts.total_ttc)), "TTC du serveur affiché");
+    }
+    assert.equal(await page.getByTestId("cart-generation-changed").count(), 0, "aucun bandeau « prix vérifiés »");
+    assert.equal(await count(mode === "order" ? "site_order" : "site_quote_request"), 1);
     await fits(page, "catalogue changé");
-    await activateKey(page, page.getByRole("button", { name: "J'ai vérifié les nouveaux prix" }));
-    if (mode === "order") { assert.equal(await page.getByTestId("order-confirm").isChecked(), false); await confirm(page); }
-    await send(page, mode);
   });
 
-  test("prix refusé à génération identique : le devis attend une vérification explicite", async () => {
+  // Q18-035 (décision Owner), mis à jour sans exécution ; validé au gate PC du 23/12. Un refus « prix » ne peut plus venir du serveur (il réécrit les
+  // montants) ; s'il arrivait, ni bandeau ni case : le refus est dit et l'envoi suivant part normalement.
+  test("refus « prix changé » simulé : refus dit, aucun bandeau ni vérification à cocher, renvoi possible", async () => {
     const page = await page390();
     await add(page, fixture.families[0]);
     await cart(page);
@@ -389,9 +404,10 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     // Faute ciblée du transport pour cette branche ; aucun succès ni reçu simulé.
     await page.route("**/api/site/quote", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ accepted: false, error_codes: ["PRICE_CHANGED"] }) }), { times: 1 });
     await activateKey(page, page.getByTestId("submit"));
-    await page.getByTestId("cart-generation-changed").waitFor();
-    assert.equal(await page.getByTestId("submit").isDisabled(), true);
-    await activateKey(page, page.getByRole("button", { name: "J'ai vérifié les nouveaux prix" }));
+    await page.getByTestId("result-refused").waitFor();
+    assert.equal(await page.getByTestId("cart-generation-changed").count(), 0);
+    await priced(page); // 58c25a35 : revérification automatique après le refus
+    assert.equal(await page.getByTestId("submit").isDisabled(), false);
     await send(page, "quote");
   });
 
@@ -402,13 +418,15 @@ describe("panier → devis → commande de test, 390 px et clavier seul", { conc
     await page.goto(`${BASE}/panier`);
     await page.getByTestId("preview-problem").waitFor();
     assert.equal(await page.getByTestId("go-order").count(), 0);
-    assert.equal(await page.getByTestId("cart-total").innerText(), "…");
+    // UX-C15 (8840ae99, 13/12) : une panne de l'aperçu se dit « non vérifiable », distincte de la vérification en cours « … » (cart-summary.tsx).
+    assert.equal(await page.getByTestId("cart-total").innerText(), "non vérifiable");
     await fits(page, "503");
     await page.unroute("**/api/site/cart/preview");
     await page.route("**/api/site/cart/preview", (route) => route.abort("internetdisconnected"));
     await activateKey(page, page.getByRole("button", { name: "Réessayer", exact: true }));
     await page.getByText("Connexion indisponible", { exact: true }).waitFor();
     assert.equal(await page.getByTestId("cart-line").count(), 1);
+    assert.equal(await page.getByTestId("cart-total").innerText(), "non vérifiable", "réseau coupé : panne, pas vérification en cours (UX-C15)");
     await fits(page, "réseau coupé");
     await page.unroute("**/api/site/cart/preview");
     await activateKey(page, page.getByRole("button", { name: "Réessayer", exact: true }));

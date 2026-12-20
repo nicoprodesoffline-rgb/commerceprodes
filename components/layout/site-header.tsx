@@ -1,40 +1,42 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { CartDrawerButton } from "@/components/cart/cart-drawer";
 import { CategoryMenu, type MenuCategory } from "@/components/layout/category-menu";
+import { HeaderActions, HeaderCompaction } from "@/components/layout/header-actions";
 import { LiveSearch } from "@/components/layout/live-search";
-import { TopCategories } from "@/components/layout/top-categories";
 import { UtilityBar } from "@/components/layout/utility-bar";
-import { UniverseBar, type ShopEntry } from "@/components/layout/universe-bar";
-import type { PublishedPage } from "@/lib/site-content/pages";
 import { DEFAULT_SHOP, type ShopSettings } from "@/lib/site-shop/settings";
 
-export function SiteHeader({ categories, universe = [], shop = DEFAULT_SHOP, shopEntries = [] }: { categories: MenuCategory[]; universe?: PublishedPage[]; shop?: ShopSettings; shopEntries?: ShopEntry[] }) {
+export type ShopEntry = { href: string; label: string };
+
+/**
+ * En-tête V5 (spec 01 UX-C02 §2.1) : trois lignes blanches séparées d'un trait fin.
+ * 1. Ligne utilitaire. 2. Logo, recherche, gestes (sélection, devis, panier). 3. Catalogue (méga-menu), puis PRO-INTENS®, Promotions et
+ * Nouveautés seulement quand il y a quelque chose à y voir (`shopEntries` : own_range publié, M07, N06). Les pages éditoriales sont listées dans le pied de page.
+ */
+export function SiteHeader({ categories, shop = DEFAULT_SHOP, shopEntries = [], quoteHref = "/devis" }: { categories: MenuCategory[]; shop?: ShopSettings; shopEntries?: ShopEntry[]; quoteHref?: "/devis" | "/contact" }) {
   return (
-    <header className="sticky top-0 z-40 w-full min-w-0 bg-white">
+    <header className="site-header">
+      <HeaderCompaction />
       <UtilityBar shop={shop} />
-      <div className="border-b border-line">
-        <div className="relative mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-3 px-4 py-4 lg:flex-nowrap lg:px-8 lg:py-5">
-          <Link href="/" className="inline-flex min-h-12 shrink-0 items-center gap-2.5 text-[28px] font-extrabold tracking-tight text-ink lg:text-[32px]" aria-label="PRODES — accueil du catalogue">
-            <Image src="/logo-prodes.png" alt="" width={48} height={48} className="h-12 w-12 object-contain" priority />
+      <div className="site-header-main">
+        <div className="site-frame site-header-row">
+          <Link href="/" className="site-brand" aria-label="PRODES — accueil du catalogue">
+            <Image src="/logo-prodes.png" alt="" width={37} height={37} priority />
             <span>PRODES</span>
           </Link>
-          <Suspense fallback={null}><LiveSearch /></Suspense>
-          <Link href="/devis" className="hidden min-h-12 shrink-0 items-center px-2 text-sm font-semibold text-ink hover:text-brand lg:inline-flex">
-            Demande de devis
-          </Link>
-          <CartDrawerButton />
+          <Suspense fallback={<div className="site-search invisible" aria-hidden="true" data-testid="search-placeholder" />}><LiveSearch /></Suspense>
+          <HeaderActions quoteHref={quoteHref} />
         </div>
       </div>
-      <nav aria-label="Navigation principale" className="relative border-b border-line bg-white">
-        <div className="mx-auto flex max-w-[1440px] items-center gap-4 px-4 lg:px-8">
+      <nav aria-label="Navigation principale" className="site-nav">
+        <div className="site-frame site-nav-row">
           <CategoryMenu categories={categories} />
-          {categories.length > 0 && <TopCategories categories={categories.map(({ key, name }) => ({ key, name }))} />}
-          <Link href="/devis" className="ml-auto inline-flex min-h-12 items-center text-sm font-semibold text-brand lg:hidden">Demande de devis</Link>
+          {shopEntries.map(({ href, label }) => (
+            <Link key={href} href={href} className={href === "/gamme-pro-intens" ? "site-nav-link site-nav-range" : "site-nav-link"}>{label}</Link>
+          ))}
         </div>
       </nav>
-      <UniverseBar entries={universe} shopEntries={shopEntries} />
     </header>
   );
 }

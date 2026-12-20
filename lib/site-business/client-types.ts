@@ -1,4 +1,6 @@
 /** Formes JSON des réponses serveur lues par les composants clients (aucune logique). */
+import type { CommercialState } from "@/lib/site-catalog/commercial-state";
+
 export type PreviewSelection = {
   rate_id: string;
   unit_amount: string;
@@ -20,6 +22,8 @@ export type PreviewLineJson = {
   lot?: { bought: number; free: number } | null;
   /** Cercle 9, 9.8 : le minimum de commande (plus petit palier publié), absent quand il vaut 1. */
   minimum_quantity?: number;
+  /** Lot E1 (contrat ee4a7f8e1) : « Prix sur demande » ou « Temporairement indisponible » ; absent quand l'article est vendable. */
+  commercial_state?: CommercialState;
 };
 
 export type PreviewJson = {

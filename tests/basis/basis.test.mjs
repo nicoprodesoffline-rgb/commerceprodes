@@ -14,25 +14,19 @@ test("jamais de regroupement pour une base qualifiée, inconnue, mêlée ou abse
   }
 });
 
-test("le bandeau dit ce que la publication dit : non précisée, ni HT ni TTC, taxes et port non calculés", () => {
+// Réalignés le 13/12/2026 sur d5449845 (1/11, « plain price labels », issue #74), qui a rendu volontairement vides la formule neutre et la
+// mention d'une base non déclarée (tests/nav/basis.test.mjs suivi dans ce commit, celui-ci oublié). La règle gardée : une base n'est
+// jamais affirmée si la publication ne la déclare pas, et « HT » n'est jamais dit sur un total qui mêle des lignes d'autres bases.
+test("le bandeau ne commente pas une base non déclarée : ni texte, ni HT, ni TTC (d5449845)", () => {
   const text = basisNoticeText();
-  assert.match(text, /non précisée/);
-  assert.match(text, /ni HT ni TTC/);
-  assert.match(text, /non calculés/);
+  assert.equal(text, "");
+  assert.doesNotMatch(text, /HT|TTC/);
 });
 
-test("la base d'un TOTAL est toujours dite : unique → celle des lignes ; aucune ligne ne porte de base → « non précisée » ; plusieurs → les bases réellement présentes, nommées", () => {
-  const NP = "(base fiscale non précisée)";
-  assert.equal(totalBasisLabel([]), NP, "aucune ligne chiffrée");
-  assert.equal(totalBasisLabel([null]), NP, "aucune base portée (null)");
-  assert.equal(totalBasisLabel([undefined, ""]), NP, "aucune base portée (absente, vide)");
+test("la base d'un TOTAL : « HT » seulement si toutes les lignes chiffrées sont HT ; sinon rien, jamais une base affirmée à tort (d5449845)", () => {
   assert.equal(totalBasisLabel(["HT", "HT"]), "HT");
-  assert.equal(totalBasisLabel(["UNQUALIFIED", "UNQUALIFIED"]), NP);
-  assert.equal(totalBasisLabel(["TTC"]), "(base inconnue)");
-  assert.equal(totalBasisLabel(["HT", "UNQUALIFIED"]), "(bases fiscales différentes : HT et non précisée)");
-  assert.equal(totalBasisLabel(["UNQUALIFIED", "HT"]), "(bases fiscales différentes : HT et non précisée)", "l'ordre des lignes ne change pas le libellé");
-  assert.equal(totalBasisLabel(["HT", null]), "(bases fiscales différentes : HT et inconnue)", "le libellé ne prétend plus « HT et non précisée »");
-  assert.equal(totalBasisLabel(["HT", "TTC"]), "(bases fiscales différentes : HT et inconnue)");
-  assert.equal(totalBasisLabel(["UNQUALIFIED", null]), "(bases fiscales différentes : non précisée et inconnue)");
-  assert.equal(totalBasisLabel(["HT", "UNQUALIFIED", "TTC"]), "(bases fiscales différentes : HT, non précisée et inconnue)");
+  assert.equal(totalBasisLabel(["HT"]), "HT");
+  for (const bases of [[], [null], [undefined, ""], ["UNQUALIFIED", "UNQUALIFIED"], ["TTC"], ["HT", "UNQUALIFIED"], ["UNQUALIFIED", "HT"], ["HT", null], ["HT", "TTC"], ["UNQUALIFIED", null], ["HT", "UNQUALIFIED", "TTC"]]) {
+    assert.equal(totalBasisLabel(bases), "", JSON.stringify(bases));
+  }
 });

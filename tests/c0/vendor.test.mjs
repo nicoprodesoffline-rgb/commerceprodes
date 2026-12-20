@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CHECK = join(ROOT, "scripts", "c0", "check.mjs");
 const SYNC = join(ROOT, "scripts", "c0", "sync.mjs");
-const FROZEN = "f58f71baed4ec7deb88dea99316155b20863f53b";  // 49e série : plafond du snapshot à 128 Mio, v1 et v2
+const FROZEN = "45125a4e6dd5f5413bfd20c5952fff605fac6bd7";  // tête Factory #784 (integ 2012-final, provisoire) : contient le main 5cd124d2f (plafond retiré 20ba45193, organisation null e3884e16f) ; arbres inchangés
 const TARGET = "c0/fixtures/VERDICTS.json";
 
 // Valeurs attendues ÉPINGLÉES (F-02) : elles ne changent que dans un commit de re-sync revu (nouvelle
@@ -20,15 +20,15 @@ const TARGET = "c0/fixtures/VERDICTS.json";
 const PINNED = {
   factory_repo: "nicoprodesoffline-rgb/prodes-data-factory-poc",
   frozen_code_sha: FROZEN,
-  archived_from_sha: "182414c80b932b058769b225f16f7dd2b0c0a03e",
-  file_count: 454,
-  // Regel du 27/10 (fusion officielle W5+W6) : selectPriceIn (Owner A14) fait partie du code gelé, aucun amendement local.
-  tree_digest: "e405a13a8a37e627088d6d74bf9c1b68a54a8d2ae158d9b7bb13488bcf06cdae",
+  archived_from_sha: "45125a4e6dd5f5413bfd20c5952fff605fac6bd7",
+  file_count: 458,
+  // Valeurs calculées depuis la recopie (scripts/c0/sync.mjs, C0_VENDOR_OK) et recoupées avec git rev-parse côté Factory.
+  tree_digest: "a1c967323672f2b790e46a5003b3c6bc39d2a6912628ca5bfd19ecb39126fbbe",
   contract_version: ["site_snapshot.v1", "site_activation.v1", "site_business.v1", "site_events.v1"],
   trees: {
-    "c0/fixtures": "c2bf3496239b3e92e4a45f67ba55237495041208",
-    "c0/python": "7ae688241d519fd78b7029bc1a5a67ad8a4ffe61",
-    "c0/ts/src": "68c7f59a7613299c1f69e3fd2f979ac9d2e811e8",
+    "c0/fixtures": "5fbb166bae8113238c558507f880481b075ef0bb",
+    "c0/python": "e559839bec9ac142f54d1958e90ada78a540f27a",
+    "c0/ts/src": "051fc0d9b11408afb60f57ba2ce1cc87d734800f",
     "c0/ts/test": "165ef502e8af2e4414e68b5ad9380e4288d24d10",
   },
 };
@@ -112,7 +112,7 @@ test("(b) un drift simulé (octet modifié, fichier ajouté, dist/ ou node_modul
   }
 });
 
-test("(c) C0_SOURCE.json correspond aux valeurs épinglées (gel 728c4b07…, archive f208bca8…, trees, tree_digest)", () => {
+test("(c) C0_SOURCE.json correspond aux valeurs épinglées (gel et archive 45125a4e6…, trees, tree_digest)", () => {
   assertPinned(JSON.parse(readFileSync(join(ROOT, "c0", "C0_SOURCE.json"), "utf8")));
 });
 

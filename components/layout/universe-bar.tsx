@@ -7,26 +7,25 @@ import type { PublishedPage } from "@/lib/site-content/pages";
 
 export type ShopEntry = { href: string; label: string };
 
-/** `shopEntries` : les univers du catalogue (Promotions, Nouveautés) ; absents du menu quand il n'y a rien à y montrer. */
+/**
+ * Pages éditoriales publiées (`/p/…`) et, si on les passe, les univers de la boutique (Promotions, Nouveautés) ; absent quand il n'y a rien à montrer.
+ * V5 (spec 01 UX-C02 §2.4, décision du pilote du 13/12) : la liste vit dans le pied de page, colonne « Informations » ; aucune entrée n'est perdue.
+ */
 export function UniverseBar({ entries, currentSlug, shopEntries = [] }: { entries: PublishedPage[]; currentSlug?: string; shopEntries?: ShopEntry[] }) {
   const pathname = usePathname();
   const activeSlug = currentSlug ?? (pathname?.startsWith("/p/") ? editorialSlug(pathname.slice(3).split("/"))?.slice(1) : undefined);
   if (entries.length === 0 && shopEntries.length === 0) return null;
   return (
-    <nav aria-label="Univers" data-testid="universe-bar" className="min-w-0 w-full border-b border-line bg-white">
-      <ul className="mx-auto flex w-full max-w-[1440px] flex-nowrap items-center gap-1 overflow-x-auto px-4 py-1 lg:px-8">
+    <nav aria-label="Univers" data-testid="universe-bar" className="site-footer-pages">
+      <ul>
         {shopEntries.map(({ href, label }) => (
-          <li key={href} className="flex-none">
-            <Link href={href} aria-current={pathname === href ? "page" : undefined} className={`inline-flex min-h-[44px] min-w-[44px] items-center whitespace-nowrap border-b-2 px-3 text-sm text-ink-2 hover:text-ink ${pathname === href ? "border-signal" : "border-transparent"}`}>{label}</Link>
+          <li key={href}>
+            <Link href={href} aria-current={pathname === href ? "page" : undefined}>{label}</Link>
           </li>
         ))}
         {entries.map(({ slug, title }) => (
-          <li key={slug} className="flex-none">
-            <Link
-              href={`/p/${slug.split("/").map(encodeURIComponent).join("/")}`}
-              aria-current={slug === activeSlug ? "page" : undefined}
-              className={`inline-flex min-h-[44px] min-w-[44px] items-center whitespace-nowrap border-b-2 px-3 text-sm text-ink-2 hover:text-ink ${slug === activeSlug ? "border-signal" : "border-transparent"}`}
-            >
+          <li key={slug}>
+            <Link href={`/p/${slug.split("/").map(encodeURIComponent).join("/")}`} aria-current={slug === activeSlug ? "page" : undefined}>
               {title}
             </Link>
           </li>

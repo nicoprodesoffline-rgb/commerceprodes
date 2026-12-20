@@ -2,7 +2,7 @@
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 declare global { interface Window { turnstile?: { render: (el: HTMLElement, options: Record<string, unknown>) => string; remove: (id: string) => void } } }
-export function Turnstile({ siteKey, action, nonce, onToken }: { siteKey: string; action: "signup" | "reset"; nonce?: string; onToken: (token: string) => void }) {
+export function Turnstile({ siteKey, action, nonce, onToken }: { siteKey: string; action: "signup" | "reset" | "quote" | "contact"; nonce?: string; onToken: (token: string) => void }) {
   const el = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);

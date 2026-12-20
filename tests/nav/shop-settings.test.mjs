@@ -43,3 +43,13 @@ test("E03 : un réglage contenant du HTML reste du texte (la page de maintenance
   assert.equal(s.deliveryNotice, "<b>Livraison</b> <script>x</script>");
   assert.equal(escapeHtml(s.maintenance.message), "&lt;img src=x onerror=alert(1)&gt;");
 });
+
+test("Q18-003 / Q18-014 : maxime et bloc légal facultatifs — absents = vides ; présents = le texte littéral, lignes conservées, sans coupe d'un caractère", () => {
+  assert.deepEqual([DEFAULT_SHOP.tagline, DEFAULT_SHOP.legalNotice], ["", ""]);
+  assert.deepEqual([parseShop({ shop: {} }).tagline, parseShop({ shop: {} }).legalNotice], ["", ""]);
+  const s = parseShop({ shop: { tagline: "Maxime d'essai", legal_notice: "Société d'essai\n<b>00000</b> Ville-Essai" } });
+  assert.equal(s.tagline, "Maxime d'essai");
+  assert.equal(s.legalNotice, "Société d'essai\n<b>00000</b> Ville-Essai");
+  const widest = parseShop({ shop: { tagline: "𝔸".repeat(120), legal_notice: "𝔸".repeat(2000) } });
+  assert.deepEqual([Array.from(widest.tagline).length, Array.from(widest.legalNotice).length], [120, 2000]);
+});

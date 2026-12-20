@@ -17,15 +17,22 @@ const message = (text: string, status: number, extra: Record<string, string> = {
   status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...extra },
 });
 
+export type PdfGate = { active: number };
+
+/** Le compteur du processus : la fiche publique et la fiche d'aperçu (Q18-012) partagent la même limite de fabrications en cours. */
+export function processPdfGate(): PdfGate {
+  const scope = globalThis as typeof globalThis & { __sitePdfGate?: PdfGate };
+  return (scope.__sitePdfGate ??= { active: 0 });
+}
+
 /** Un seul handler par processus de route. Le compteur couvre aussi les lectures et les réponses conservées. */
-export function createPdfHandler(deps: PdfDeps, maxParallel: number = MAX_PARALLEL): (req: Request, key: string) => Promise<Response> {
-  let active = 0;
+export function createPdfHandler(deps: PdfDeps, maxParallel: number = MAX_PARALLEL, gate: PdfGate = { active: 0 }): (req: Request, key: string) => Promise<Response> {
   const limiter = createLimiter({ limit: 60, windowMs: 60_000, maxKeys: 10_000 });
   return async (req, key) => {
-    if (active >= maxParallel) return message("La fiche est momentanément indisponible. Réessayez dans quelques secondes.", 503, { "retry-after": "5" });
+    if (gate.active >= maxParallel) return message("La fiche est momentanément indisponible. Réessayez dans quelques secondes.", 503, { "retry-after": "5" });
     const limit = limiter.take(clientAddress(req.headers), Date.now());
     if (!limit.ok) return message("Veuillez patienter avant de redemander une fiche.", 429, { "retry-after": String(limit.retryAfterSeconds) });
-    active++;
+    gate.active++;
     try {
       const input = await deps.resolve(key);
       try { await deps.purge?.(); }
@@ -42,6 +49,6 @@ export function createPdfHandler(deps: PdfDeps, maxParallel: number = MAX_PARALL
     } catch {
       console.error("[site-pdf] GENERATION_UNAVAILABLE");
       return message("La fiche est momentanément indisponible. Réessayez dans quelques secondes.", 503, { "retry-after": "5" });
-    } finally { active--; }
+    } finally { gate.active--; }
   };
 }

@@ -4,7 +4,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { ROOT, activate, businessCase, enc, newPool, resetDb } from "./helpers.mjs";
+import { ROOT, activate, businessCase, enc, newPool, resetDb, siteRequest } from "./helpers.mjs";
 
 const requireBuild = createRequire(import.meta.url);
 const build = (rel) => requireBuild(join(ROOT, ".bc4-build", rel));
@@ -33,8 +33,8 @@ async function install(doc) {
   await pool.query("INSERT INTO site_commerce_active (singleton, commerce_sequence, publication_id, payload_sha256, document_bytes, ack_bytes) VALUES (1, $1, $2, $3, $4, $5)", [doc.commerce_sequence, doc.publication_id, doc.payload_sha256, Buffer.from(bytes), Buffer.from("{}")]);
 }
 
-const orderRequest = (key) => ({ ...JSON.parse(Buffer.from(businessCase("F_QUOTE_ORDER.order_valid").bytes).toString("utf8")), idempotency_key: key });
-const quoteRequest = (key) => ({ ...JSON.parse(Buffer.from(businessCase("F_QUOTE_ORDER.quote_priced").bytes).toString("utf8")), idempotency_key: key });
+const orderRequest = (key) => ({ ...siteRequest("F_QUOTE_ORDER.order_valid"), idempotency_key: key });
+const quoteRequest = (key) => ({ ...siteRequest("F_QUOTE_ORDER.quote_priced"), idempotency_key: key });
 const address = { name: "Mairie de Val-Fictif", line1: "7 allée Fictive", line2: "", postal_code: "00000", city: "Val-Fictif" };
 const orderExtras = (over = {}) => ({ commerce_sequence: 1, privacy_notice: "m1", total_ttc: "150.90", addresses: { delivery: address, billing: null }, customer_refs: { siret: "", order_number: "ENG-0001", service_code: "SVC-A" }, payment_method: "mandat_administratif", terms: { accepted: true, cgv_version: "c1" }, ...over });
 const quoteExtras = (over = {}) => ({ commerce_sequence: 1, privacy_notice: "m1", ...over });
@@ -60,14 +60,6 @@ test("M04 : réglages d'une autre séquence → à reconfirmer, rien d'écrit", 
   assert.deepEqual(r.body.error_codes, ["COMMERCE_CHANGED"]);
   assert.equal(r.body.commerce_sequence, 1);
   assert.equal(await n("site_order"), 0);
-});
-
-test("M05 : un TTC falsifié est refusé comme un prix falsifié ; aucun numéro consommé", async () => {
-  const r = await send("order", { request: orderRequest("order:v2:0002"), extras: orderExtras({ total_ttc: "1.00" }) });
-  assert.equal(r.status, 409);
-  assert.deepEqual(r.body.error_codes, ["PRICE_CHANGED"]);
-  assert.equal(await n("site_order"), 0);
-  assert.equal(await counter("CMD"), 0);
 });
 
 test("C01, C03, C04, C06 : adresse, SIRET, règlement, case des conditions ; refus nommés, rien d'écrit, aucun numéro consommé", async () => {
@@ -163,8 +155,24 @@ test("Q01, Q02 : devis → DEV-2026-000001 ; deux envois simultanés → deux nu
   assert.ok(events.every((e) => e.contract_version === "site_events.v2"));
 });
 
+test("Q18-032/048 : sans téléphone, devis, commande et demande libre sont refusés par le serveur ; rien d'écrit, aucun numéro", async () => {
+  const state = async () => ({ orders: await n("site_order"), events: await n("site_outbox_event"), cmd: await counter("CMD"), dev: await counter("DEV"), msg: await n("site_message") });
+  const before = await state();
+  const sans = (request) => ({ ...request, contact: { ...request.contact, phone: null } });
+  const attempts = [
+    await send("order", { request: sans(orderRequest("order:v2:tel1")), extras: orderExtras() }),
+    await send("quote_request", { request: sans(quoteRequest("quote:v2:tel1")), extras: quoteExtras() }),
+    await send("message", { extras: { idempotency_key: "message:v2:tel1", commerce_sequence: 1, privacy_notice: "m1", contact: { name: "Camille Exemple", email: "camille@val-fictif.example", phone: "" }, message: "Bonjour" } }),
+  ];
+  for (const r of attempts) {
+    assert.equal(r.status, 422, JSON.stringify(r.body).slice(0, 200));
+    assert.deepEqual(r.body.detail.rules, ["contact_phone"]);
+  }
+  assert.deepEqual(await state(), before);
+});
+
 test("Q05, Q06 : demande libre MSG-2026-000001 avec le produit ; sans message refusée ; rejouée = même numéro", async () => {
-  const body = (over = {}) => ({ extras: { idempotency_key: "message:v2:0001", commerce_sequence: 1, privacy_notice: "m1", contact: { organisation: "", name: "Camille Exemple", email: "camille@val-fictif.example", phone: "" }, message: "Pouvez-vous confirmer le délai ?", product: { public_item_key: "PI-000000CHJ", label: "Banc d'essai", url: "/famille/banc-d-essai" }, ...over } });
+  const body = (over = {}) => ({ extras: { idempotency_key: "message:v2:0001", commerce_sequence: 1, privacy_notice: "m1", contact: { organisation: "", name: "Camille Exemple", email: "camille@val-fictif.example", phone: "04 00 00 00 00" }, message: "Pouvez-vous confirmer le délai ?", product: { public_item_key: "PI-000000CHJ", label: "Banc d'essai", url: "/famille/banc-d-essai" }, ...over } });
   const empty = await send("message", body({ message: "  " }));
   assert.equal(empty.status, 422);
   assert.ok(empty.body.detail.rules.includes("message_required"));
@@ -195,7 +203,7 @@ test("Q04 : champ piège rempli → réponse d'apparence normale, rien d'enregis
   assert.equal(r.status, 200);
   assert.equal(r.body.accepted, true);
   assert.match(r.body.number, /^CMD-2026-\d{6}$/);
-  const m = await send("message", { extras: { idempotency_key: "message:v2:0099", commerce_sequence: 1, privacy_notice: "m1", website: "x", contact: { name: "Robot", email: "r@bot.example" }, message: "pub" } });
+  const m = await send("message", { extras: { idempotency_key: "message:v2:0099", commerce_sequence: 1, privacy_notice: "m1", website: "x", contact: { name: "Robot", email: "r@bot.example", phone: "04 00 00 00 00" }, message: "pub" } });
   assert.equal(m.status, 200);
   assert.deepEqual({ orders: await n("site_order"), events: await n("site_outbox_event"), cmd: await counter("CMD"), msg: await n("site_message") }, before);
 });
@@ -210,4 +218,14 @@ test("clé inconnue dans extras, corps illisible, `request` manquante : refus ne
 test("journal : aucune coordonnée ni texte saisi", async () => {
   const text = JSON.stringify((await pool.query("SELECT operation, outcome, object_ref, detail, error_codes FROM site_transaction_log")).rows);
   assert.doesNotMatch(text, /example\.invalid|val-fictif|Camille|Mairie|ENG-0001|spam/);
+});
+
+// M05, mis à jour pour Q18-035 (décision Owner) : le TTC envoyé par le navigateur n'est plus contrôlé ; il est IGNORÉ. La garde d'argent reste,
+// plus forte : le TTC retenu et enregistré est celui du serveur, jamais celui du navigateur. Placé en dernier : il consomme un numéro.
+test("M05 (Q18-035) : un TTC falsifié est ignoré, le TTC retenu et enregistré est celui du serveur", async () => {
+  const r = await send("order", { request: orderRequest("order:v2:0002"), extras: orderExtras({ total_ttc: "1.00" }) });
+  assert.equal(r.status, 200, JSON.stringify(r.body).slice(0, 300));
+  assert.equal(r.body.amounts.total_ttc, "150.90");
+  const row = (await pool.query("SELECT amounts FROM site_order WHERE number = $1", [r.body.number])).rows[0];
+  assert.equal(row.amounts.total_ttc, "150.90", "jamais 1,00");
 });

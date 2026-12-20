@@ -1,0 +1,26 @@
+{
+  "case_id": "V2_FAMILY_PDF.pdf_price_in_family",
+  "data_label": "STAGING_FIXTURE",
+  "function": "evaluate_family_pdf_preview",
+  "input": {
+    "keyring": {
+      "$doc": "keys/test_keyring.json"
+    },
+    "now_utc": "2026-11-17T07:00:00Z",
+    "preview": {
+      "$bytes": "documents/V2_FAMILY_PDF/content_pdf_price_in_family.json"
+    },
+    "stored_media": [
+      {
+        "sha256": "20992dad3fef3b12baee2cd2761d6481399b50a1d4b21cfcb778309c05416a3b",
+        "size": 132
+      }
+    ],
+    "transport": {
+      "key_id": "c0-test-publish-02",
+      "signature": "139f2be3bcae741896f408a1b84eb7cf181cf3a5379ca41a0df734d9dfeab8d2"
+    }
+  },
+  "notes": "No price travels.",
+  "scenario": "V2_FAMILY_PDF"
+}
