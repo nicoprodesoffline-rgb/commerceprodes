@@ -40,6 +40,9 @@ function fold(s: string): string {
   return s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr-FR").replace(/\s+/g, " ").trim();
 }
 
+/** Écritures tenues pour égales par la recherche de mots : « 183 × 76 », « 183x76 » et « 183*76 » ; « mange-debout » et « mange debout » (les chiffres gardent leur tiret). */
+const loose = (s: string): string => fold(s).replace(/(\d) ?[×x*] ?(?=\d)/g, "$1x").replace(/(?<=\p{L})-(?=\p{L})/gu, " ");
+
 export const SEARCH_MAX = 100;
 
 /**
@@ -59,9 +62,9 @@ export function searchFamilies(catalog: Catalog, raw: string): Family[] {
     const asked = compact(q.replace(/[\s.,;:!?]+$/, ""));
     return catalog.families.filter((f) => (fold(characteristicsText(f)).match(/(?<![a-z0-9])pi[\s-]*\d+(?![a-z0-9-]|[.,]\d)/g) ?? []).some((m) => compact(m) === asked));
   }
-  const words = q.split(" ");
+  const words = loose(q).split(" ");
   return catalog.families.filter((f) => {
-    const hay = `${fold(f.name)} ${f.slug.replace(/-/g, " ")} ${fold(characteristicsText(f))}`;   // C02 : les caractéristiques se cherchent, sans s'afficher en tableau
+    const hay = `${loose(f.name)} ${f.slug.replace(/-/g, " ")} ${loose(characteristicsText(f))}`;   // C02 : les caractéristiques se cherchent, sans s'afficher en tableau
     return words.every((w) => hay.includes(w));
   });
 }
