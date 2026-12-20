@@ -41,7 +41,11 @@ function fold(s: string): string {
 }
 
 /** Écritures tenues pour égales par la recherche de mots : « 183 × 76 », « 183x76 » et « 183*76 » ; « mange-debout » et « mange debout » (les chiffres gardent leur tiret). */
-const loose = (s: string): string => fold(s).replace(/(\d) ?[×x*] ?(?=\d)/g, "$1x").replace(/(?<=\p{L})-(?=\p{L})/gu, " ");
+const loose = (s: string): string =>
+  fold(s)
+    .replace(/(\d) ?(?:(?:mm|cm|m) ?)?[×x*] ?(?=\d)/g, "$1x")      // l'unité répétée avant le signe ne compte pas
+    .replace(/(\dx\d+(?:,\d+)?) ?(?:mm|cm|m)(?![\p{L}²³])/gu, "$1") // ni celle qui suit la dimension
+    .replace(/(?<=\p{L})-(?=\p{L})/gu, " ");
 
 export const SEARCH_MAX = 100;
 
