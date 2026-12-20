@@ -102,3 +102,8 @@ const COUNT = new Intl.NumberFormat("fr-FR");
 export function count(n: number): string {
   return COUNT.format(n);
 }
+
+/** Numéro à composer depuis le téléphone publié (texte libre des réglages) : avec un indicatif, le « (0) » facultatif ne se compose pas. */
+export function telHref(phone: string): string {
+  return `tel:${phone.replace(/^(\s*\+.*?)\(\s*0\s*\)/, "$1").replace(/[^+\d]/g, "")}`;
+}

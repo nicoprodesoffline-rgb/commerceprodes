@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { turnstileSiteKey } from "@/lib/site-accounts/turnstile";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+import { telHref } from "@/components/site/format";
 import { getShopSettings } from "@/lib/site-shop/source";
 import { PageSections } from "@/components/content/sections";
 import { publishedAt, fixedPageMetadata } from "@/components/content/published-page";
@@ -45,7 +46,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
           <aside className="quote-v4-aside" aria-labelledby="contact-prodes">
             <h2 id="contact-prodes">Contact PRODES</h2>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              {shop.phone && <><dt className="text-ink-3">Téléphone</dt><dd className="font-semibold" data-testid="shop-phone"><a href={`tel:${shop.phone.replace(/[^+\d]/g, "")}`} className="inline-flex min-h-11 items-center underline">{shop.phone}</a></dd></>}
+              {shop.phone && <><dt className="text-ink-3">Téléphone</dt><dd className="font-semibold" data-testid="shop-phone"><a href={telHref(shop.phone)} className="inline-flex min-h-11 items-center underline">{shop.phone}</a></dd></>}
               {shop.openingHours && <><dt className="text-ink-3">Horaires</dt><dd>{shop.openingHours}</dd></>}
               {shop.email && <><dt className="text-ink-3">E-mail</dt><dd className="break-all" data-testid="shop-email">{shop.email}</dd></>}
               {shop.address && <><dt className="text-ink-3">Adresse</dt><dd className="whitespace-pre-line" data-testid="shop-address">{shop.address}</dd></>}
