@@ -9,6 +9,10 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { FamilyCard } from "@/components/home/family-card";
+import { onlineRequestClosed } from "@/components/checkout/closed-notice";
+import { activePublicCommerce } from "@/lib/site-commerce/active-public";
+import { paymentNote } from "@/lib/site-commerce/payment-note";
+import { getShopSettings } from "@/lib/site-shop/source";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { drawnOf, isReservedLabel } from "@/lib/site-catalog/pastille";
 import { FamilyBuyBox } from "@/components/product/family-buy-box";
@@ -133,6 +137,9 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
     ...(longText !== "" ? [{ id: "description", label: "Description", content: <p className="max-w-[95ch] whitespace-pre-line leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{longText}</p> }] : []),
     ...(documents.length > 0 ? [{ id: "documents", label: "Documents", content: <ProductDocuments items={documents} bare /> }] : []),
   ];
+  // Q18-018 : les moyens de paiement, seulement quand on peut commander (réglages publiés, demande ouverte, hors maintenance).
+  const open = !onlineRequestClosed() && !(await getShopSettings()).maintenance.active;
+  const payment = paymentNote(open ? await activePublicCommerce() : { ready: false }, open, items);
   // Aucun bouton fixe sur mobile (01 UX-C01, décision EC du 13/12) : pas d'espace réservé en bas de page.
   return (
     <div className="min-w-0">
@@ -172,6 +179,7 @@ export default async function FamilyPage({ params, searchParams }: { params: Pro
         delivery={delivery && <p className="text-sm" data-testid="delivery-delay">{delivery}</p>}
         tabs={tabs}
       >
+        {payment && <p className="text-xs text-ink-2 [overflow-wrap:anywhere] print:hidden" data-testid="payment-note">{payment}</p>}
         {secondary.length > 0 && (
           <p className="text-sm text-ink-2 [&_a]:inline-flex [&_a]:min-h-[44px] [&_a]:items-center" data-testid="secondary-categories">
             Également dans :{" "}
