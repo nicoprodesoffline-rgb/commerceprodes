@@ -23,10 +23,10 @@ export function ReceiptDetails({ receipt, isOrder, hideTotal = false }: { receip
   const anyPack = lines.some((l) => lotValue(l.variant_axes) !== null); // conditionnement : montant de l'article entier, pas un prix unitaire
   // Reçu relu (/recu) : les totaux figés, comme à la confirmation (qui les affiche au-dessus : `hideTotal`). Ancien reçu sans montants : rien d'inventé.
   const amounts = !hideTotal && receipt.amounts ? receipt.amounts : null;
-  // Q18-047 : le nom du produit, figé dans le reçu au moment de la demande (`item_label`). Un ancien reçu sans nom figé garde sa variante, rien d'inventé.
-  const named = lines.some((l) => typeof l.item_label === "string" && l.item_label !== "");
+  // Q18-047 : le produit d'abord, au nom figé dans le reçu à la demande (`item_label`, qui porte déjà la variante), la référence dessous.
+  // Un ancien reçu sans nom figé le dit et garde sa variante à côté de la référence : rien d'inventé.
   const variantText = (l: ReceiptLine): string =>
-    Object.entries(l.variant_axes).filter(([, v]) => v !== "" && v !== NO_AXIS_VALUE).map(([k, v]) => `${axisValue(k.replace(/_/g, " "))} : ${axisValue(v)}`).join(" · ") || "Modèle unique";
+    Object.entries(l.variant_axes).filter(([, v]) => v !== "" && v !== NO_AXIS_VALUE).map(([k, v]) => `${axisValue(k.replace(/_/g, " "))} : ${axisValue(v)}`).join(" · ");
   return (
     <div className="min-w-0 space-y-3" data-testid="receipt-details">
       {receipt.created_at_utc && (
@@ -37,8 +37,7 @@ export function ReceiptDetails({ receipt, isOrder, hideTotal = false }: { receip
           <caption className="sr-only">Articles de votre demande</caption>
           <thead>
             <tr className="border-b border-line-strong text-left text-xs text-ink-3">
-              <th scope="col" className="py-2 pr-2 font-medium">Référence</th>
-              <th scope="col" className="py-2 pr-2 font-medium">{named ? "Article" : "Variante"}</th>
+              <th scope="col" className="py-2 pr-2 font-medium">Produit</th>
               <th scope="col" className="py-2 pr-2 text-right font-medium">Quantité</th>
               <th scope="col" className="py-2 pr-2 text-right font-medium">{anyPack ? "Prix" : "Prix unitaire"}</th>
               {isOrder && <th scope="col" className="py-2 text-right font-medium">Total ligne</th>}
@@ -47,8 +46,11 @@ export function ReceiptDetails({ receipt, isOrder, hideTotal = false }: { receip
           <tbody>
             {lines.map((l) => (
               <tr key={`${l.public_item_key}${JSON.stringify(l.variant_axes)}`} className="h-[34px] border-b border-line" data-testid="receipt-line">
-                <td className="py-1 pr-2 font-mono text-xs" data-key={l.public_item_key}>{shortRef(l.public_item_key)}</td>
-                <td className="py-1 pr-2">{l.item_label ? <span className="font-medium" data-testid="receipt-item-name">{l.item_label}</span> : variantText(l)}{l.lot && <span className="block text-xs font-medium" data-testid="receipt-lot">{lotText(l.lot)}</span>}</td>
+                <td className="py-1 pr-2" data-key={l.public_item_key}>
+                  {l.item_label ? <span className="block font-medium" data-testid="receipt-item-name">{l.item_label}</span> : <span className="block text-ink-2">Désignation non enregistrée</span>}
+                  <span className="block text-xs text-ink-3">Réf. <span className="font-mono">{shortRef(l.public_item_key)}</span>{!l.item_label && variantText(l) && ` · ${variantText(l)}`}</span>
+                  {l.lot && <span className="block text-xs font-medium" data-testid="receipt-lot">{lotText(l.lot)}</span>}
+                </td>
                 <td className="py-1 pr-2 text-right">{l.quantity}</td>
                 <td className="py-1 pr-2 text-right">{l.unit_amount ? (common.uniform ? money(l.unit_amount) : price(l.unit_amount, l.tax_basis_or_status)) : "sans prix (à chiffrer)"}</td>
                 {isOrder && <td className="py-1 text-right">{l.line_total ? (common.uniform ? money(l.line_total) : price(l.line_total, l.tax_basis_or_status)) : "—"}</td>}
