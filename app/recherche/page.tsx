@@ -49,7 +49,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <div className="cx-main">
       <Breadcrumbs items={[{ label: "Accueil", href: "/" }, { label: all ? "Catalogue" : "Recherche" }]} />
-      <div className="cx-title"><div><h1>{all ? "Tous les produits" : <>Résultats pour « <span data-testid="search-term">{q}</span> »</>}</h1></div></div>
+      <div className="cx-title"><div><h1>{all ? "Tous les produits" : <>Résultats pour «&nbsp;<span data-testid="search-term">{q}</span>&nbsp;»</>}</h1></div></div>
       <CatStrip roots={nav.menu.map((n) => ({ key: n.key, name: n.name }))} current="tous" />
       <FilterLayout
         filters={<ListingControls formId="search-filters" action="/recherche" query={query} basis={catalogBasis(catalog.families, catalog.meta.payload_sha256)} hidden={{ ...(all ? {} : { q }), ...(query.view === "liste" ? { vue: "liste" } : {}) }} />}
