@@ -262,3 +262,16 @@ test("carte promotion : l'image reste dans sa case, la grille a une ligne et une
   assert.match(regle, /grid-template-rows: minmax\(0, 1fr\)/);
   assert.match(regle, /grid-template-columns: minmax\(0, 1fr\)/);
 });
+
+// Produits très consultés : la saisie d'une dimension ou d'un nom à trait d'union ne doit pas dépendre de l'écriture du catalogue (noms inventés).
+const nomme = (n, name) => ({ ...fam(n, "a"), name, slug: `produit-${n}`, characteristics: [] });
+const rayon = { ...catalog, families: [nomme(60, "Table inventée 183×76 cm"), nomme(61, "Table inventée 183x76cm pliante"), nomme(62, "Mange debout inventé"), nomme(63, "Mange-debout d'essai 80 cm"), nomme(64, "Table inventée 76 × 183")], resolveItem: () => ({ kind: "ABSENT" }) };
+const cherche = (q) => searchFamilies(rayon, q).map((f) => f.slug.slice(8));
+
+test("recherche : une dimension est trouvée qu'elle s'écrive 183×76, 183x76, 183 x 76 ou 183*76", () => {
+  for (const q of ["183×76", "183x76", "183 x 76", "183 X 76", "183*76", "table 183 × 76 cm"]) assert.deepEqual(cherche(q), ["60", "61"], q);
+});
+
+test("recherche : « mange-debout » et « mange debout » trouvent les mêmes produits", () => {
+  for (const q of ["mange debout", "mange-debout", "Mange-Debout"]) assert.deepEqual(cherche(q), ["62", "63"], q);
+});
