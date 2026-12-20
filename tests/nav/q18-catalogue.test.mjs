@@ -280,3 +280,11 @@ test("recherche : « 183 76 », « 183cm x 76cm » et « 183 cm x 76 cm » trouv
   for (const q of ["183cm x 76cm", "183 cm x 76 cm", "183 cm × 76 cm", "183x76cm", "table 183cm x 76cm"]) assert.deepEqual(cherche(q), ["60", "61"], q);
   assert.deepEqual(cherche("183 76").filter((n) => n !== "64"), ["60", "61"], "sans signe, l'ordre des deux nombres n'est pas exigé");
 });
+
+test("recherche : apostrophe droite ou typographique, « 80cm » ou « 80 cm », « Ø80 » ou « Ø 80 » (noms inventés)", () => {
+  const rayon2 = { ...rayon, families: [nomme(70, "Grille d’exposition inventée"), nomme(71, "Mange debout inventé Ø 80cm"), nomme(72, "Borne inventée 80 cm")] };
+  const q = (saisie) => searchFamilies(rayon2, saisie).map((f) => f.slug.slice(8));
+  for (const saisie of ["grille d'exposition", "grille d’exposition"]) assert.deepEqual(q(saisie), ["70"], saisie);
+  for (const saisie of ["80 cm", "80cm"]) assert.deepEqual(q(saisie), ["71", "72"], saisie);
+  for (const saisie of ["mange debout ø80", "mange debout ø 80", "mange debout 80"]) assert.deepEqual(q(saisie), ["71"], saisie);
+});
