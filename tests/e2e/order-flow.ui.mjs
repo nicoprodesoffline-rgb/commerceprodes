@@ -191,7 +191,7 @@ async function checkStored(page, receipt) {
     assert.ok(text.includes(shortOf(line.public_item_key)), "référence courte affichée (D6)");
     assert.ok(!text.includes(line.public_item_key), "la clé longue n'est pas affichée");
     assert.equal(await row.locator("td").first().getAttribute("data-key"), line.public_item_key, "la clé longue reste en donnée");
-    assert.equal(await row.locator("td").nth(2).innerText(), String(line.quantity));
+    assert.equal(await row.locator("td").nth(1).innerText(), String(line.quantity));
     for (const value of Object.values(line.variant_axes)) assert.ok(text.toLowerCase().includes(value.toLowerCase()));
     if (line.unit_amount) {
       assert.ok(text.includes(amount(line.unit_amount)), "prix enregistré");

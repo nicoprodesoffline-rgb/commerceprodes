@@ -171,7 +171,7 @@ test("sélecteur : un axe qui ne porte que « rv-none » n'est pas affiché du t
   assert.deepEqual(nodes(tree, (n) => n.type === "fieldset").map((n) => n.props["data-axis"]), ["type"]);
 });
 
-test("panier, devis, reçu : la ligne n'affiche pas l'axe sans valeur ; une ligne sans aucun axe à montrer se lit « Modèle unique »", () => {
+test("panier, devis, reçu : la ligne n'affiche pas l'axe sans valeur ; sans aucun axe à montrer, le panier lit « Modèle unique » et un ancien reçu dit la désignation absente", () => {
   assert.equal(axesText([{ label: "Type", value: "Accessoire" }, { label: "Dimensions", value: "rv-none" }]), "Type : Accessoire");
   assert.equal(axesText([{ label: "Dimensions", value: "rv-none" }]), "Modèle unique");
   assert.deepEqual(shownAxes([{ label: "Dimensions", value: "rv-none" }, { label: "Couleur", value: "" }, { label: "Type", value: "Option" }]), [{ label: "Type", value: "Option" }]);
@@ -186,7 +186,7 @@ test("panier, devis, reçu : la ligne n'affiche pas l'axe sans valeur ; une lign
   assert.equal(html.includes("rv-none"), false);
   assert.match(html, /Type : Accessoire/);
   assert.equal(html.includes("Dimensions"), false);
-  assert.match(html, /Modèle unique/);
+  assert.match(html, /Désignation non enregistrée/);
 });
 
 test("favoris et comparateur : l'article unique ne porte pas l'axe sans valeur, mais garde ses axes complets pour le panier côté serveur", () => {
